@@ -5,11 +5,11 @@ Ergebnis zu Issue #14. Grundlage ist das Prüfskript unter [`tools/spielstand-pr
 ## Kurzfassung & Empfehlungen
 
 - **Für den Fabrikplaner (#12): Ja, automatische Übernahme ist zuverlässig machbar.**
-  Weltraumaufzug-Phase, höchster freigeschalteter Tier, alle HUB-Meilensteine, MAM-Forschungsbäume und -Knoten sowie sämtliche Alternativrezepte lassen sich eindeutig und vollständig aus dem Spielstand auslesen. Eine manuelle Checkliste ist höchstens noch als Fallback sinnvoll (z. B. wenn gerade kein aktueller Spielstand hochgeladen ist).
+  Weltraumaufzug-Phase, höchster verfügbarer sowie höchster gekaufter HUB-Tier, alle HUB-Meilensteine, MAM-Forschungsbäume und -Knoten sowie sämtliche Alternativrezepte lassen sich eindeutig und vollständig aus dem Spielstand auslesen. Eine manuelle Checkliste ist höchstens noch als Fallback sinnvoll (z. B. wenn gerade kein aktueller Spielstand hochgeladen ist).
 - **Für die Stadtkarte (#13): Ja, die Positionsdaten reichen voll aus – mit einer wichtigen Korrektur gegenüber `docs/stadtkarte.md`.**
   Positionen (`X, Y, Z` in cm), Rotationen (Quaternion → Yaw) und `mSplineData`-Kurven von Bändern/Rohren sind zentimetergenau vorhanden. **Wichtiger Praxisfund:** Rund **65 % aller gebauten Strukturen** (Fundamente, Wände, Pfeiler, Dächer) liegen seit Satisfactory 1.0 nicht als `SaveEntity` vor, sondern in `FGLightweightBuildableSubsystem` – inklusive gelöschter „Tombstone“-Einträge, die gefiltert werden müssen.
 - **Laufzeit & RAM (VPS mit 8 GB):**
-  Unser Spielstand (2,9 MB `.sav`, 37 196 Objekte, 36 875 aktive Bauteile) wird im **Batch-Stream-Modus in ~2,0 s** bei **152 MB Peak-Heap / 456 MB Peak-RSS** gelesen (vs. 222 MB Heap / 580 MB RSS beim vollständigen Laden). Für späte Spielstände (30–100 MB `.sav`) bleibt die Empfehlung aus #13 bestehen: **im Browser (Web Worker) extrahieren** oder serverseitig nur seriell im Stream-Modus mit kleinem Batch-Fenster.
+  Unser Spielstand (2,9 MB `.sav`, 37 196 Objekte, 36 875 aktive Bauteile) wird im **Batch-Stream-Modus in ~2,0 s** bei **152 MB Stichproben-Max. Heap / 456 MB Stichproben-Max. RSS** gelesen (vs. 222 MB Heap / 580 MB RSS beim vollständigen Laden). Für späte Spielstände (30–100 MB `.sav`) bleibt die Empfehlung aus #13 bestehen: **im Browser (Web Worker) extrahieren** oder serverseitig nur seriell im Stream-Modus mit kleinem Batch-Fenster.
 
 ---
 
@@ -36,7 +36,7 @@ Der Parser liest den Satisfactory-1.2-Spielstand fehlerfrei ein.
 | **Sitzung, Spielzeit, Zeitstempel** | `SatisfactorySaveHeader` | `RECO6`, `42h 12m 36s`, `2026-12-07T00:13:24Z` | Sehr hoch (immer im Header) |
 | **Spielernamen** | `BP_GameState_C.mPlayerInfoCache` (`PerPlatformInfo[].PlayerName`) + `BP_PlayerState_C` | `4` Spieler mit Plattformnamen erkannt, `4` `BP_PlayerState_C` | Hoch (enthält Steam-/Epic-Anzeigenamen; Zuordnung zu IBSO-Profilen über Mapping-Tabelle nötig) |
 | **Weltraumaufzug-Phase** | `BP_GamePhaseManager_C` (`mCurrentGamePhase`, `mTargetGamePhase`) | Aktuell **Phase 2** (`GP_Project_Assembly_Phase_2`), Ziel **Phase 3** | Sehr hoch (eindeutiger Klassenpfad) |
-| **Tier & HUB-Meilensteine** | `BP_SchematicManager_C.mPurchasedSchematics` (`/Schematics/Progression/Schematic_<tier>-<nr>`) | Höchster Tier **6** (`6` Tutorial- + `27` Progression-Meilensteine: T1: 3, T2: 4, T3: 4, T4: 5, T5: 8, T6: 3) | Sehr hoch |
+| **Tier & HUB-Meilensteine** | `BP_SchematicManager_C.mPurchasedSchematics` (`/Schematics/Progression/Schematic_<tier>-<nr>`) **und** `BP_GamePhaseManager_C.mCurrentGamePhase` | Höchster Tier mit gekauftem Meilenstein: **6** (`highestPurchasedTier`); höchster verfügbarer HUB-Tier: **6** (`highestAvailableTier`, freigeschaltet über Phase 2). Im Spielstand: `6` Tutorial- + `27` Progression-Meilensteine (T1: 3, T2: 4, T3: 4, T4: 5, T5: 8, T6: 3) | Sehr hoch (beide Werte getrennt führen, s. u.) |
 | **MAM-Forschungen** | `BP_ResearchManager_C.mUnlockedResearchTrees` + `mPurchasedSchematics` (`/Schematics/Research/`) | `10` freigeschaltete Bäume, `55` erforschte Knoten, `2` nicht eingelöste Festplatten | Sehr hoch |
 | **Alternativrezepte** | `mPurchasedSchematics` (`/Schematics/Alternate/`) **und** `FGRecipeManager.mAvailableRecipes` (`/Recipes/AlternateRecipes/`) | `5` Festplatten-Schematics, `7` verfügbare Alternativrezepte im `FGRecipeManager` (`405` Rezepte gesamt) | Sehr hoch – beide Quellen beachten (s. u.) |
 | **AWESOME-Shop-Freischaltungen** | `mPurchasedSchematics` (`/Schematics/ResourceSink/`) | `60` Freischaltungen | Sehr hoch |
@@ -50,8 +50,17 @@ Der Parser liest den Satisfactory-1.2-Spielstand fehlerfrei ein.
 - **Achsen:** `X` von West (`-`) nach Ost (`+`), `Y` von Nord (`-`) nach Süd (`+`), `Z` = Höhe (`+` nach oben).
 - **Rotation:** 3D-Quaternion `(x, y, z, w)`, aus dem sich der 2D-Drehwinkel (Yaw) direkt berechnen lässt.
 - **Förderbänder / Rohre:** `mSplineData` liefert Kontrollpunkte relativ zu `transform.translation` (erster Punkt liegt bei `(0, 0, 0)`, weitere Punkte mit `ArriveTangent` und `LeaveTangent` in cm). Weltkoordinaten ergeben sich durch einfache Addition zu `transform.translation`.
-- **Beobachteter Ausdehnungsbereich im Test-Spielstand:**
+- **Gemessene Gebäudegrenzen im Test-Spielstand (`measuredBuildingBoundsMeters`):**
   `X: -3 358,7 m … -352,8 m` (Spanne `3,01 km`), `Y: -1 973,1 m … +1 661,0 m` (Spanne `3,63 km`), `Z: -114,9 m … +256,8 m` (Spanne `371,6 m`).
+- **Kartenreferenzwerte (`mapReferenceBoundsCm`):**
+  Die im Satisfactory-Wiki genannten Weltgrenzen (`NW: -324 600, -375 000 cm`, `SO: +425 300, +375 000 cm`, Quelle: [Satisfactory Wiki – World](https://satisfactory.wiki.gg/wiki/World)) sind nur Richtwerte der Spielwelt. Bereits in unserem Test-Spielstand liegt das westlichste Bauteil bei `X = -335 873 cm` und damit außerhalb von `-324 600 cm`. Eine Kartenansicht für #13 sollte ihren sichtbaren Bereich daher aus den **gemessenen Gebäudegrenzen** (`measuredBuildingBoundsCm` / `measuredBuildingBoundsMeters`) ableiten.
+
+### Trennung von gekauftem und verfügbarem HUB-Tier
+
+Für den Fabrikplaner (#12) reicht das Maximum der bereits gekauften Meilensteine allein nicht aus: Nach Abschluss einer Weltraumaufzug-Phase sind neue HUB-Tiers sofort verfügbar, auch wenn darin noch kein einziger Meilenstein gekauft wurde (z. B. nach Abschluss von Phase 2 sind Tiers 5 und 6 verfügbar, selbst wenn der höchste gekaufte Meilenstein noch in Tier 4 liegt). Das Prüfskript weist deshalb zwei Werte getrennt aus:
+
+- `highestPurchasedTier`: höchster HUB-Tier mit mindestens einem gekauften Meilenstein aus `mPurchasedSchematics`.
+- `highestAvailableTier`: Maximum aus `highestPurchasedTier` und der Freischaltung über Onboarding bzw. `BP_GamePhaseManager_C.mCurrentGamePhase` (Onboarding abgeschlossen → Tier 2, Phase 1 → Tier 4, Phase 2 → Tier 6, Phase 3 → Tier 8, Phase 4+ → Tier 9; Quelle: [Satisfactory Wiki – Milestones](https://satisfactory.wiki.gg/wiki/Milestones)). Im geprüften Test-Spielstand fallen beide Werte auf **Tier 6** zusammen.
 
 ---
 
@@ -82,12 +91,12 @@ Diese vier Punkte fielen erst beim Testen am echten 1.2-Spielstand auf:
 
 Gemessen auf dem IBSO-VPS (2 vCPU, 8 GB RAM, Node.js `v24.23.0`) mit `RECO6_071226-011324.sav` (`2,9 MB` komprimiert, `53,4 MB` entpackt, `37 196` Objekte):
 
-| Modus | Gesamtzeit | Datei lesen | Inflate (zlib) | Objekte parsen | Peak Heap | Peak RSS |
+| Modus | Gesamtzeit | Datei lesen | Inflate (zlib) | Objekte parsen | Stichproben-Max. Heap | Stichproben-Max. RSS |
 | --- | --- | --- | --- | --- | --- | --- |
 | **Batch-Stream** (`--mode stream`, 1 000er-Batches) | `2 001 ms` | `5 ms` | `440 ms` | `1 555 ms` | **`151,8 MB`** | **`456,0 MB`** |
 | **Vollständig** (`--mode full`, `Parser.ParseSave`) | `2 003 ms` | `2 ms` | `380 ms` | `1 620 ms` | `221,6 MB` | `579,7 MB` |
 
-Beide Modi liefern **bit-identische** Extraktionsergebnisse.
+Beide Modi liefern **bit-identische** Extraktionsergebnisse. Hinweis zur Speichermessung: Heap und RSS werden über `process.memoryUsage()` an festen Messpunkten (Start, nach Lesen, nach Inflate, nach jedem Parse-Batch bzw. nach `Parser.ParseSave`, Ende) abgefragt. Die angegebenen Werte sind daher **Stichprobenmaxima**; kurzzeitige Spitzen innerhalb eines einzelnen Schritts können darüber liegen.
 
 ### Einordnung für den 8-GB-Server
 

@@ -140,6 +140,79 @@ function parseGamePhaseNumber(pathName: string | null): number | null {
   return match ? Number(match[1]) : null;
 }
 
+function deriveAvailableTierFromGamePhase(
+  currentPhase: number | null,
+  hasCompletedOnboarding: boolean,
+): number {
+  if (currentPhase !== null) {
+    if (currentPhase >= 4) return 9;
+    if (currentPhase === 3) return 8;
+    if (currentPhase === 2) return 6;
+    if (currentPhase === 1) return 4;
+  }
+  return hasCompletedOnboarding ? 2 : 0;
+}
+
+function isFsErrorCode(error: unknown, codes: readonly string[]): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    typeof error.code === "string" &&
+    codes.includes(error.code)
+  );
+}
+
+function assertOutputDoesNotOverwriteInput(
+  resolvedSavePath: string,
+  resolvedOutPath: string,
+): void {
+  const inputRealPath = fs.realpathSync(resolvedSavePath);
+  const inputStat = fs.statSync(resolvedSavePath, { bigint: true });
+
+  if (
+    resolvedOutPath === resolvedSavePath ||
+    resolvedOutPath === inputRealPath
+  ) {
+    throw new Error(
+      `Ausgabepfad darf nicht mit der Eingabedatei identisch sein: ${resolvedOutPath}`,
+    );
+  }
+
+  try {
+    const outRealPath = fs.realpathSync(resolvedOutPath);
+    const outStat = fs.statSync(resolvedOutPath, { bigint: true });
+    if (
+      outRealPath === inputRealPath ||
+      (outStat.dev === inputStat.dev && outStat.ino === inputStat.ino)
+    ) {
+      throw new Error(
+        `Ausgabepfad verweist auf dieselbe Datei wie die Eingabedatei und würde den Spielstand überschreiben: ${resolvedOutPath}`,
+      );
+    }
+    return;
+  } catch (error) {
+    if (!isFsErrorCode(error, ["ENOENT", "ENOTDIR"])) {
+      throw error;
+    }
+  }
+
+  const outDir = path.dirname(resolvedOutPath);
+  try {
+    const realOutDir = fs.realpathSync(outDir);
+    if (
+      path.join(realOutDir, path.basename(resolvedOutPath)) === inputRealPath
+    ) {
+      throw new Error(
+        `Ausgabepfad darf nicht mit der Eingabedatei identisch sein: ${resolvedOutPath}`,
+      );
+    }
+  } catch (dirError) {
+    if (!isFsErrorCode(dirError, ["ENOENT", "ENOTDIR"])) {
+      throw dirError;
+    }
+  }
+}
+
 function getObjectRefArray(props: PropertiesMap, key: string): string[] {
   const prop = props[key];
   if (prop?.type !== "ArrayProperty" || !Array.isArray(prop.values)) {
@@ -565,10 +638,23 @@ class SaveProbeAccumulator {
     progressionMilestones.sort(
       (a, b) => a.tier - b.tier || a.milestone - b.milestone,
     );
-    const highestUnlockedTier =
+    const currentGamePhase = parseGamePhaseNumber(this.currentGamePhasePath);
+    const targetGamePhase = parseGamePhaseNumber(this.targetGamePhasePath);
+    const highestPurchasedTier =
       progressionMilestones.length > 0
         ? Math.max(...progressionMilestones.map((m) => m.tier))
         : 0;
+    const hasCompletedOnboarding =
+      tutorialMilestones.includes("Schematic_Tutorial5_C") ||
+      progressionMilestones.length > 0;
+    const highestAvailableTierByPhase = deriveAvailableTierFromGamePhase(
+      currentGamePhase,
+      hasCompletedOnboarding,
+    );
+    const highestAvailableTier = Math.max(
+      highestPurchasedTier,
+      highestAvailableTierByPhase,
+    );
 
     const alternateRecipesFromRecipeManager = this.availableRecipes
       .filter((r) => /Alternate/i.test(r))
@@ -626,13 +712,14 @@ class SaveProbeAccumulator {
       },
       progression: {
         spaceElevator: {
-          currentPhase: parseGamePhaseNumber(this.currentGamePhasePath),
+          currentPhase: currentGamePhase,
           currentPhasePath: this.currentGamePhasePath,
-          targetPhase: parseGamePhaseNumber(this.targetGamePhasePath),
+          targetPhase: targetGamePhase,
           targetPhasePath: this.targetGamePhasePath,
           isSpaceElevatorBuilt: this.isSpaceElevatorBuilt,
         },
-        highestUnlockedTier,
+        highestPurchasedTier,
+        highestAvailableTier,
         milestones: {
           tutorialCount: tutorialMilestones.length,
           tutorial: tutorialMilestones,
@@ -680,7 +767,9 @@ class SaveProbeAccumulator {
         coordinateSystem: {
           units: "Zentimeter (Unreal Units; 100 cm = 1 m)",
           axes: "X = West(-) nach Ost(+), Y = Nord(-) nach Süd(+), Z = Höhe (positiv nach oben)",
-          worldBoundsCm: {
+          mapReferenceBoundsCm: {
+            source: "https://satisfactory.wiki.gg/wiki/World",
+            note: "Kartenreferenzwerte der Spielwelt laut Wiki (ca. 7,5 × 7,5 km); einzelne Bauwerke können darüber hinausreichen – für Kartenansichten die gemessenen Gebäudegrenzen (measuredBuildingBoundsCm / measuredBuildingBoundsMeters) verwenden.",
             northWest: { x: -324600, y: -375000 },
             southEast: { x: 425300, y: 375000 },
           },
@@ -689,8 +778,8 @@ class SaveProbeAccumulator {
           splines:
             "mSplineData enthält Kontrollpunkte (Location, ArriveTangent, LeaveTangent) relativ zur Entity-Position (transform.translation) für kubische Hermite-Kurven",
         },
-        boundsCm,
-        boundsMeters,
+        measuredBuildingBoundsCm: boundsCm,
+        measuredBuildingBoundsMeters: boundsMeters,
         samples: {
           buildings: this.buildingSamples,
           lightweightBuildings: this.lightweightSamples,
@@ -926,19 +1015,23 @@ function parseArgs(argv: string[]): {
 function main(): void {
   const { savePath, outPath, mode } = parseArgs(process.argv.slice(2));
   const resolvedSavePath = path.resolve(savePath);
+  const resolvedOutPath = outPath ? path.resolve(outPath) : null;
 
   if (!fs.existsSync(resolvedSavePath)) {
     throw new Error(`Spielstand nicht gefunden: ${resolvedSavePath}`);
   }
+  if (resolvedOutPath) {
+    assertOutputDoesNotOverwriteInput(resolvedSavePath, resolvedOutPath);
+  }
 
   const memStart = getMemoryMb();
-  let peakRss = memStart.rss;
-  let peakHeapUsed = memStart.heapUsed;
+  let sampledMaxRss = memStart.rss;
+  let sampledMaxHeapUsed = memStart.heapUsed;
 
-  const trackPeak = () => {
+  const trackSampledMaxMemory = () => {
     const m = getMemoryMb();
-    if (m.rss > peakRss) peakRss = m.rss;
-    if (m.heapUsed > peakHeapUsed) peakHeapUsed = m.heapUsed;
+    if (m.rss > sampledMaxRss) sampledMaxRss = m.rss;
+    if (m.heapUsed > sampledMaxHeapUsed) sampledMaxHeapUsed = m.heapUsed;
   };
 
   const tTotalStart = performance.now();
@@ -950,19 +1043,19 @@ function main(): void {
   );
   const readFileMs = performance.now() - tReadStart;
   const memAfterRead = getMemoryMb();
-  trackPeak();
+  trackSampledMaxMemory();
 
   const acc = new SaveProbeAccumulator();
   const saveFileName = path.basename(resolvedSavePath);
 
   const parsed =
     mode === "stream"
-      ? parseStreaming(arrayBuffer, acc, trackPeak)
-      : parseFull(saveFileName, arrayBuffer, acc, trackPeak);
+      ? parseStreaming(arrayBuffer, acc, trackSampledMaxMemory)
+      : parseFull(saveFileName, arrayBuffer, acc, trackSampledMaxMemory);
 
   const totalMs = performance.now() - tTotalStart;
   const memEnd = getMemoryMb();
-  trackPeak();
+  trackSampledMaxMemory();
 
   const sections = acc.buildReportSections();
 
@@ -1006,22 +1099,24 @@ function main(): void {
         parseObjects: Math.round(parsed.parseObjectsMs),
       },
       memoryMb: {
+        measurementMethod:
+          "Stichprobenmaxima über process.memoryUsage() an festen Messpunkten (Start, nach Lesen, nach Inflate, pro Parse-Batch bzw. nach ParseSave, Ende); kurzzeitige Spitzen innerhalb einzelner Schritte können höher liegen.",
         start: memStart,
         afterRead: memAfterRead,
         end: memEnd,
-        peakRss,
-        peakHeapUsed,
+        sampledMaxRss,
+        sampledMaxHeapUsed,
       },
     },
   };
 
   const json = `${JSON.stringify(report, null, 2)}\n`;
-  if (outPath) {
-    const resolvedOut = path.resolve(outPath);
-    fs.mkdirSync(path.dirname(resolvedOut), { recursive: true });
-    fs.writeFileSync(resolvedOut, json, "utf8");
+  if (resolvedOutPath) {
+    assertOutputDoesNotOverwriteInput(resolvedSavePath, resolvedOutPath);
+    fs.mkdirSync(path.dirname(resolvedOutPath), { recursive: true });
+    fs.writeFileSync(resolvedOutPath, json, "utf8");
     console.error(
-      `Bericht geschrieben nach ${resolvedOut} (${report.performance.durationMs.total} ms, Peak RSS ${report.performance.memoryMb.peakRss} MB, Peak Heap ${report.performance.memoryMb.peakHeapUsed} MB).`,
+      `Bericht geschrieben nach ${resolvedOutPath} (${report.performance.durationMs.total} ms, Stichproben-Max. RSS ${report.performance.memoryMb.sampledMaxRss} MB, Stichproben-Max. Heap ${report.performance.memoryMb.sampledMaxHeapUsed} MB).`,
     );
   } else {
     process.stdout.write(json);
