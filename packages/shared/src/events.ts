@@ -8,4 +8,8 @@ export type EventType =
   | "profile.updated"
   | "session.started"
   | "auth.failed"
-  | "tafel.viewed";
+  | "tafel.viewed"
+  | "feed.post_created"
+  | "feed.post_edited"
+  | "feed.post_deleted"
+  | "feed.reacted";

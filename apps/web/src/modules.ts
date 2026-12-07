@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import type { RouteObject } from "react-router";
+import { manifest as feed } from "./modules/feed";
 import { manifest as normen } from "./modules/normen";
 import { manifest as tafeln } from "./modules/tafeln";
 import { manifest as team } from "./modules/team";
@@ -56,4 +57,4 @@ export interface WebModule {
   shell?: ShellSlots;
 }
 
-export const modules: readonly WebModule[] = [normen, team, tafeln];
+export const modules: readonly WebModule[] = [normen, team, feed, tafeln];
