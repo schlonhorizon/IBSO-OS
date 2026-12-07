@@ -1,0 +1,19 @@
+{
+  "name": "spielstand-probe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Prüfskript zum Auslesen von Satisfactory-Spielständen (.sav) für IBSO-OS",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "probe": "node src/probe.ts"
+  },
+  "dependencies": {
+    "@etothepii/satisfactory-file-parser": "^4.1.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0"
+  }
+}
