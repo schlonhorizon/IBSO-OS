@@ -11,5 +11,5 @@ export const manifest: WebModule = {
     { path: "/feed", Component: FeedPage },
     { path: "/feed/:id", Component: ThreadPage },
   ],
-  nav: { label: "Feed", order: 4 },
+  nav: { label: "Feed", order: 3 },
 };

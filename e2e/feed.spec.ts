@@ -48,10 +48,32 @@ async function openFeed(page: Page, isMobile: boolean) {
     });
     await launcher.getByRole("link", { name: /Feed/ }).click();
   } else {
-    await page
-      .getByRole("navigation", { name: "Hauptnavigation" })
-      .getByRole("link", { name: "Feed", exact: true })
-      .click();
+    const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
+    const normenTrigger = nav.getByRole("button", { name: "Normensystem" });
+    const teamLink = nav.getByRole("link", { name: "Team", exact: true });
+    const feedLink = nav.getByRole("link", { name: "Feed", exact: true });
+    const newNormLink = nav.getByRole("link", {
+      name: "+ Neue Norm",
+      exact: true,
+    });
+    await expect(normenTrigger).toBeVisible();
+    await expect(teamLink).toBeVisible();
+    await expect(feedLink).toBeVisible();
+    await expect(newNormLink).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Bausteine" })).toHaveCount(0);
+
+    const normenBox = await normenTrigger.boundingBox();
+    const teamBox = await teamLink.boundingBox();
+    const feedBox = await feedLink.boundingBox();
+    const newNormBox = await newNormLink.boundingBox();
+    expect(normenBox && teamBox && feedBox && newNormBox).toBeTruthy();
+    if (normenBox && teamBox && feedBox && newNormBox) {
+      expect(normenBox.x).toBeLessThan(teamBox.x);
+      expect(teamBox.x).toBeLessThan(feedBox.x);
+      expect(feedBox.x).toBeLessThan(newNormBox.x);
+    }
+
+    await feedLink.click();
   }
   await expect(
     page.getByRole("heading", { name: "Feed", exact: true }),

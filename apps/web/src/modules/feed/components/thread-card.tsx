@@ -13,6 +13,7 @@ export interface ThreadCardProps {
   profiles: readonly FeedProfile[];
   norms: readonly FeedNormRef[];
   onRootDeleted?: () => void;
+  onReplyDeleted?: (deletedId: number) => void;
 }
 
 export function ThreadCard({
@@ -21,6 +22,7 @@ export function ThreadCard({
   profiles,
   norms,
   onRootDeleted,
+  onReplyDeleted,
 }: ThreadCardProps) {
   return (
     <Card className="p-4 sm:p-6">
@@ -54,6 +56,7 @@ export function ThreadCard({
                   profiles={profiles}
                   norms={norms}
                   isReply
+                  onDeleted={(deletedId) => onReplyDeleted?.(deletedId)}
                 />
               </div>
             ))}

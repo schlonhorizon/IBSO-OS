@@ -65,7 +65,7 @@ export function ReactionBar({
             />
             <span className="wrap-anywhere">{label}</span>
             {reaction.count > 0 && (
-              <span className="font-mono text-[11px] font-extrabold tabular-nums">
+              <span className="font-mono text-xs font-extrabold tabular-nums">
                 {reaction.count}
               </span>
             )}

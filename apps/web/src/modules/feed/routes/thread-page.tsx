@@ -1,14 +1,10 @@
-import type { SessionProfile } from "@ibso/shared";
+import type { FeedPostsResponse, SessionProfile } from "@ibso/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
 import { sessionQueryKey } from "../../../core/auth/gate";
 import { Button, EmptyState, ErrorState, LoadingState } from "../../../ui";
-import {
-  useFeedNormRefsQuery,
-  useFeedPostsQuery,
-  useFeedThreadQuery,
-} from "../api";
+import { feedKeys, useFeedNormRefsQuery, useFeedThreadQuery } from "../api";
 import { ThreadCard } from "../components/thread-card";
 
 export function ThreadPage() {
@@ -22,10 +18,12 @@ export function ThreadPage() {
     queryClient.getQueryData<SessionProfile | null>(sessionQueryKey) ?? null;
 
   const threadQuery = useFeedThreadQuery(postId);
-  const postsQuery = useFeedPostsQuery();
   const normsQuery = useFeedNormRefsQuery();
 
-  const profiles = postsQuery.data?.profiles ?? [];
+  const cachedFeed = queryClient.getQueryData<FeedPostsResponse>(
+    feedKeys.posts,
+  );
+  const profiles = cachedFeed?.profiles ?? [];
   const norms = normsQuery.data ?? [];
 
   if (postId <= 0) {
@@ -96,6 +94,11 @@ export function ThreadPage() {
           profiles={profiles}
           norms={norms}
           onRootDeleted={() => navigate("/feed", { replace: true })}
+          onReplyDeleted={(deletedId) => {
+            if (deletedId === postId) {
+              navigate(`/feed/${threadQuery.data.id}`, { replace: true });
+            }
+          }}
         />
       )}
     </div>
