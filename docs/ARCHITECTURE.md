@@ -95,7 +95,7 @@ ibso-os/
 | `sessions` | `id` (zufällig), `profile_id`, `created_at`, `expires_at`, `last_seen_at`, `user_agent` |
 | `events` | `id`, `type`, `actor_id`, `subject_type`, `subject_id`, `data` (JSON), `created_at` |
 
-Modul-Tabellen (Plan): Normen `groups`, `series`, `norms`; Team `profile_details` (Akte, 1:1 zu `profiles`); später Coins `ledger`, Shop `shop_items`, `inventory`; Feed `posts`, `reactions`, `mentions`; Medien `media_files`; Gebäude `buildings`; Planer `game_progress`. Fremdschlüssel aus Modulen zeigen nur auf Kern-Tabellen oder auf Tabellen desselben Moduls.
+Modul-Tabellen (Plan): Normen `groups`, `series`, `norms` (ohne Status: jede eingetragene Norm ist gültig); Team `profile_details` (Akte, 1:1 zu `profiles`); später Coins `ledger`, Shop `shop_items`, `inventory`; Feed `posts`, `reactions`, `mentions`; Medien `media_files`; Gebäude `buildings`; Planer `game_progress`. Fremdschlüssel aus Modulen zeigen nur auf Kern-Tabellen oder auf Tabellen desselben Moduls.
 
 ## 6. Module
 
@@ -116,7 +116,7 @@ Regeln:
 
 `core/events.ts` bindet `emit(type, { actorId, subjectType, subjectId, data })` an die Datenbank. Modul-Routen greifen über `c.var.emit` darauf zu. Das Ereignis wird gespeichert, danach ruft der Server die Abonnenten aus den Modul-Manifesten im selben Prozess auf.
 
-Namensschema: `<objekt>.<verb>` in englischer Kleinschreibung, z. B. `norm.created`, `norm.updated`, `norm.status_changed`, `series.created`, `profile.updated`, `session.started`, `tafel.viewed`. Neue Typen werden in `packages/shared/src/events.ts` als Union-Typ gepflegt.
+Namensschema: `<objekt>.<verb>` in englischer Kleinschreibung, z. B. `norm.created`, `norm.updated`, `norm.deleted`, `series.created`, `profile.updated`, `session.started`, `tafel.viewed`. Neue Typen werden in `packages/shared/src/events.ts` als Union-Typ gepflegt.
 
 Wofür: Coins (Buchungen auf Ereignisse), Feed (automatische Beiträge), Abzeichen, „Mitarbeiter des Monats“, Daten-Tafeln, Statistiken.
 
