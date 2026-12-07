@@ -37,7 +37,7 @@ function Home() {
         <p className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
           INTERGALAKTISCHE BAUSTANDARD ORGANISATION
         </p>
-        <h1 className="text-4xl font-black font-wider uppercase leading-[0.95] tracking-[-0.02em] text-fg sm:text-6xl">
+        <h1 className="wrap-anywhere text-3xl font-black font-wider uppercase leading-[0.95] tracking-[-0.02em] text-fg sm:text-6xl">
           IBSO-OS
         </h1>
         <p className="max-w-2xl text-base text-fg-dim">
@@ -46,7 +46,7 @@ function Home() {
         </p>
       </section>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Panel accent="orange">
           <PanelHeader>
             <PanelTitle>Systemstatus</PanelTitle>
@@ -91,7 +91,7 @@ function Home() {
 
         <Card>
           <CardHeader>
-            <div>
+            <div className="min-w-0">
               <CardTitle>Design-System</CardTitle>
               <CardDescription>
                 Alle IBSO-Bausteine, Tokens und Zustände im Überblick.

@@ -104,7 +104,7 @@ export function PinPad({
       aria-label={label}
       onKeyDown={handleKeyDown}
       className={cn(
-        "w-full max-w-[var(--pinpad-width)] border-[length:var(--border)] border-line bg-surface p-5",
+        "w-full min-w-0 max-w-[var(--pinpad-width)] border-[length:var(--border)] border-line bg-surface p-5",
         status === "error" && "border-danger",
         status === "success" && "border-success",
         className,
@@ -171,7 +171,7 @@ export function PinPad({
         role="status"
         aria-live="polite"
         className={cn(
-          "mb-4 flex min-h-5 items-center font-mono text-xs font-bold uppercase tracking-[0.06em]",
+          "mb-4 flex min-h-5 items-center wrap-anywhere font-mono text-xs font-bold uppercase tracking-[0.06em]",
           status === "error" || status === "locked"
             ? "text-danger"
             : status === "success"

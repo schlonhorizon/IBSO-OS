@@ -18,7 +18,7 @@ export function Card({
   return (
     <Comp
       className={cn(
-        "block bg-surface text-fg border-[length:var(--border)] border-line p-6",
+        "block min-w-0 bg-surface text-fg border-[length:var(--border)] border-line p-6",
         interactive &&
           "no-underline hover:no-underline fx-transition hover:fx-lift hover:border-strong hover:fx-shadow-hard focus-visible:fx-glow-focus",
         className,
@@ -35,7 +35,7 @@ export function CardHeader({
   return (
     <div
       className={cn(
-        "mb-4 flex items-start justify-between gap-4 border-b border-line-soft pb-3",
+        "mb-4 flex flex-wrap items-start justify-between gap-4 border-b border-line-soft pb-3",
         className,
       )}
       {...props}
@@ -50,7 +50,7 @@ export function CardTitle({
   return (
     <h3
       className={cn(
-        "text-lg font-black font-wide uppercase tracking-[0.02em] leading-tight text-fg",
+        "min-w-0 wrap-anywhere text-lg font-black font-wide uppercase tracking-[0.02em] leading-tight text-fg",
         className,
       )}
       {...props}

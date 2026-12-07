@@ -79,13 +79,13 @@
   background-image:
     repeating-linear-gradient(
       45deg,
-      transparent 0 calc(var(--space-4) - 1px),
-      var(--truss-line) calc(var(--space-4) - 1px) var(--space-4)
+      transparent 0 calc(var(--space-4) - var(--border-thin)),
+      var(--truss-line) calc(var(--space-4) - var(--border-thin)) var(--space-4)
     ),
     repeating-linear-gradient(
       -45deg,
-      transparent 0 calc(var(--space-4) - 1px),
-      var(--truss-line) calc(var(--space-4) - 1px) var(--space-4)
+      transparent 0 calc(var(--space-4) - var(--border-thin)),
+      var(--truss-line) calc(var(--space-4) - var(--border-thin)) var(--space-4)
     );
 }
 /* Warnstreifen (z. B. Fehlerzustand) */

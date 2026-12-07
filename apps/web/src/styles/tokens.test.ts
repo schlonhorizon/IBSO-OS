@@ -144,4 +144,13 @@ describe("Design-Tokens & Kontrast (WCAG AA >= 4,5:1)", () => {
     const snippet = EFFECTS_CSS.slice(start, start + 260);
     expect(snippet).not.toMatch(/\btranslate\s*:/);
   });
+
+  it("verwendet in fx-truss das Token --border-thin statt fester px-Werte", () => {
+    const start = EFFECTS_CSS.indexOf("@utility fx-truss");
+    expect(start).toBeGreaterThan(-1);
+    const end = EFFECTS_CSS.indexOf("}", start);
+    const snippet = EFFECTS_CSS.slice(start, end + 1);
+    expect(snippet).toContain("var(--border-thin)");
+    expect(snippet).not.toMatch(/\b\d+px\b/);
+  });
 });

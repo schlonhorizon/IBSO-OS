@@ -30,7 +30,7 @@ export function Tile({
     return (
       <Comp
         className={cn(
-          "flex w-full items-center justify-center gap-2 border-[length:var(--border)] border-dashed border-line bg-transparent px-4 py-3.5 text-center font-mono text-sm font-bold text-fg-faint no-underline hover:no-underline fx-transition hover:border-orange hover:text-accent hover:fx-glow-soft",
+          "flex w-full min-w-0 items-center justify-center gap-2 border-[length:var(--border)] border-dashed border-line bg-transparent px-4 py-3.5 text-center font-mono text-sm font-bold text-fg-faint no-underline hover:no-underline fx-transition hover:border-orange hover:text-accent hover:fx-glow-soft",
           className,
         )}
         {...props}
@@ -41,7 +41,7 @@ export function Tile({
   return (
     <Comp
       className={cn(
-        "relative block bg-tile text-tile-ink border-[length:var(--border)] border-tile-frame outline-[length:var(--border)] outline-solid outline-line py-3.5 pr-4 pl-6 no-underline hover:no-underline fx-transition hover:fx-lift hover:outline-neon hover:fx-glow before:content-[''] before:absolute before:inset-y-0 before:left-0 before:w-[var(--stripe)]",
+        "relative block min-w-0 bg-tile text-tile-ink border-[length:var(--border)] border-tile-frame outline-[length:var(--border)] outline-solid outline-line py-3.5 pr-4 pl-6 no-underline hover:no-underline fx-transition hover:fx-lift hover:outline-neon hover:fx-glow before:content-[''] before:absolute before:inset-y-0 before:left-0 before:w-[var(--stripe)]",
         accentClasses[accent],
         className,
       )}
@@ -69,7 +69,7 @@ export function TileTitle({
   return (
     <div
       className={cn(
-        "mt-1 mb-2.5 text-[17px] font-extrabold font-wide leading-snug text-tile-ink",
+        "mt-1 mb-2.5 wrap-anywhere text-[17px] font-extrabold font-wide leading-snug text-tile-ink",
         className,
       )}
       {...props}
@@ -84,7 +84,7 @@ export function TileMeta({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-2 text-xs font-semibold text-tile-dim",
+        "flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-tile-dim",
         className,
       )}
       {...props}

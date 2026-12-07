@@ -28,7 +28,7 @@ export function SegmentedControl<T extends string>({
       : options.length > 4
         ? "grid-cols-2 sm:grid-cols-none sm:grid-flow-col sm:auto-cols-fr"
         : options.length === 3
-          ? "grid-cols-3"
+          ? "grid-cols-1 sm:grid-cols-3"
           : options.length === 2
             ? "grid-cols-2"
             : "grid-cols-1";
@@ -54,7 +54,7 @@ export function SegmentedControl<T extends string>({
           key={option.value}
           value={option.value}
           disabled={option.disabled}
-          className="min-w-0 bg-surface px-2 py-2.5 text-center text-xs font-extrabold font-wide uppercase tracking-[0.06em] text-fg-dim fx-transition-fast hover:bg-hover hover:text-fg data-[state=on]:bg-strong data-[state=on]:text-bg data-[state=on]:hover:bg-strong data-[state=on]:hover:text-bg disabled:opacity-45 disabled:pointer-events-none sm:px-3"
+          className="min-w-0 wrap-anywhere bg-surface px-2 py-2.5 text-center text-xs font-extrabold font-wide uppercase tracking-[0.06em] text-fg-dim fx-transition-fast hover:bg-hover hover:text-fg data-[state=on]:bg-strong data-[state=on]:text-bg data-[state=on]:hover:bg-strong data-[state=on]:hover:text-bg disabled:opacity-45 disabled:pointer-events-none sm:px-3"
         >
           {option.label}
         </ToggleGroup.Item>

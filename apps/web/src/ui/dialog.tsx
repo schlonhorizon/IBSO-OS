@@ -64,7 +64,7 @@ export function DialogTitle({
   return (
     <RadixDialog.Title
       className={cn(
-        "text-2xl font-black font-wider uppercase leading-none text-fg",
+        "wrap-anywhere text-2xl font-black font-wider uppercase leading-tight text-fg",
         className,
       )}
       {...props}

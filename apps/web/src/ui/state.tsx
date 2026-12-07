@@ -18,18 +18,20 @@ export function LoadingState({
     <output
       aria-live="polite"
       className={cn(
-        "block border-[length:var(--border)] border-line bg-surface p-6",
+        "block min-w-0 border-[length:var(--border)] border-line bg-surface p-6",
         className,
       )}
     >
-      <div className="mb-3 flex items-center justify-between gap-4 font-mono text-xs font-bold uppercase tracking-[0.08em] text-accent">
-        <span>{label}</span>
-        <span className="text-fg-faint">IBSO-OS</span>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-xs font-bold uppercase tracking-[0.08em] text-accent">
+        <span className="min-w-0 wrap-anywhere">{label}</span>
+        <span className="shrink-0 text-fg-faint">IBSO-OS</span>
       </div>
       <div className="relative h-2 w-full overflow-hidden border border-line bg-surface-2">
         <div className="h-full w-2/5 bg-orange fx-load" />
       </div>
-      {detail && <p className="mt-3 text-sm text-fg-dim">{detail}</p>}
+      {detail && (
+        <p className="mt-3 wrap-anywhere text-sm text-fg-dim">{detail}</p>
+      )}
     </output>
   );
 }
@@ -55,7 +57,7 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "border-[length:var(--border)] border-danger bg-surface text-fg",
+        "min-w-0 border-[length:var(--border)] border-danger bg-surface text-fg",
         className,
       )}
     >
@@ -68,10 +70,12 @@ export function ErrorState({
             aria-hidden="true"
           />
           <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-black font-wider uppercase leading-tight text-danger">
+            <h2 className="wrap-anywhere text-xl font-black font-wider uppercase leading-tight text-danger">
               {title}
             </h2>
-            <p className="mt-2 text-base text-fg-dim">{message}</p>
+            <p className="mt-2 wrap-anywhere text-base text-fg-dim">
+              {message}
+            </p>
             {(onRetry || action) && (
               <div className="mt-5 flex flex-wrap gap-3">
                 {onRetry && (
@@ -105,7 +109,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center border-[length:var(--border)] border-dashed border-line bg-surface px-6 py-12 text-center",
+        "flex min-w-0 flex-col items-center justify-center border-[length:var(--border)] border-dashed border-line bg-surface px-6 py-12 text-center",
         className,
       )}
     >
@@ -114,13 +118,15 @@ export function EmptyState({
         strokeWidth={2}
         aria-hidden="true"
       />
-      <strong className="text-xl font-black font-wider uppercase text-fg">
+      <strong className="max-w-full wrap-anywhere text-xl font-black font-wider uppercase text-fg">
         {title}
       </strong>
       {description && (
-        <p className="mt-1.5 max-w-md text-sm text-fg-dim">{description}</p>
+        <p className="mt-1.5 max-w-md wrap-anywhere text-sm text-fg-dim">
+          {description}
+        </p>
       )}
-      {action && <div className="mt-5">{action}</div>}
+      {action && <div className="mt-5 max-w-full">{action}</div>}
     </div>
   );
 }

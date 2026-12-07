@@ -1,8 +1,17 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Field } from "./field";
 import { Input } from "./input";
-import { Select, SelectTrigger, SelectValue } from "./select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./select";
 import { Textarea } from "./textarea";
 
 describe("Field Barrierefreiheit", () => {
@@ -88,5 +97,70 @@ describe("Field Barrierefreiheit", () => {
     );
 
     expect(html).toContain('aria-describedby="extra-help code-hint"');
+  });
+
+  it("blockiert ein Formular ohne Auswahl bei einem Pflicht-Select aus Field", () => {
+    (
+      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      act(() => {
+        root.render(
+          <form>
+            <Field label="Serie" htmlFor="norm-series-required" required>
+              <Select name="series">
+                <SelectTrigger id="norm-series-required">
+                  <SelectValue placeholder="Serie wählen …" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="100">100er · Rohbau</SelectItem>
+                  <SelectItem value="200">200er · Logistik</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+          </form>,
+        );
+      });
+
+      const form = container.querySelector("form");
+      const nativeSelect = container.querySelector('select[name="series"]');
+      const trigger = container.querySelector('[id="norm-series-required"]');
+
+      expect(form).not.toBeNull();
+      expect(nativeSelect).not.toBeNull();
+      expect((nativeSelect as HTMLSelectElement).required).toBe(true);
+      expect((nativeSelect as HTMLSelectElement).value).toBe("");
+      expect(trigger?.getAttribute("aria-required")).toBe("true");
+      expect(form?.checkValidity()).toBe(false);
+
+      act(() => {
+        root.render(
+          <form>
+            <Field label="Serie" htmlFor="norm-series-selected" required>
+              <Select key="selected" name="series" defaultValue="100">
+                <SelectTrigger id="norm-series-selected">
+                  <SelectValue placeholder="Serie wählen …" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="100">100er · Rohbau</SelectItem>
+                  <SelectItem value="200">200er · Logistik</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+          </form>,
+        );
+      });
+
+      expect(form?.checkValidity()).toBe(true);
+    } finally {
+      act(() => {
+        root.unmount();
+      });
+      container.remove();
+    }
   });
 });

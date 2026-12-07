@@ -132,10 +132,10 @@ function SectionHeading({
         {index} · BAUSTEINE
       </p>
       <div className="flex flex-wrap items-end justify-between gap-4 border-b-[length:var(--border)] border-line pb-3">
-        <h2 className="text-2xl font-black font-wider uppercase leading-none text-fg sm:text-3xl">
+        <h2 className="min-w-0 wrap-anywhere text-2xl font-black font-wider uppercase leading-tight text-fg sm:text-3xl">
           {title}
         </h2>
-        <p className="text-sm text-fg-dim">{subtitle}</p>
+        <p className="min-w-0 text-sm text-fg-dim">{subtitle}</p>
       </div>
     </div>
   );
@@ -183,8 +183,8 @@ export function UiShowcase() {
           IBSO-OS · DESIGN-SYSTEM · /UI
         </p>
         <div className="flex flex-wrap items-end justify-between gap-6">
-          <div>
-            <h1 className="text-4xl font-black font-wider uppercase leading-[0.95] tracking-[-0.02em] text-fg sm:text-6xl">
+          <div className="min-w-0">
+            <h1 className="wrap-anywhere text-3xl font-black font-wider uppercase leading-[0.95] tracking-[-0.02em] text-fg sm:text-6xl">
               Bausteine &amp; Tokens
             </h1>
             <p className="mt-3 max-w-2xl text-base text-fg-dim">
@@ -218,14 +218,14 @@ export function UiShowcase() {
             {CORE_SWATCHES.map((swatch) => (
               <div
                 key={swatch.token}
-                className="border-[length:var(--border)] border-line bg-surface"
+                className="min-w-0 border-[length:var(--border)] border-line bg-surface"
               >
                 <div
-                  className={`flex h-16 items-end p-2.5 font-mono text-xs font-bold ${swatch.className}`}
+                  className={`flex h-16 items-end p-2.5 wrap-anywhere font-mono text-xs font-bold ${swatch.className}`}
                 >
                   {swatch.token}
                 </div>
-                <div className="px-2.5 py-2 text-xs font-extrabold font-wide uppercase text-fg">
+                <div className="px-2.5 py-2 wrap-anywhere text-xs font-extrabold font-wide uppercase text-fg">
                   {swatch.name}
                 </div>
               </div>
@@ -236,7 +236,7 @@ export function UiShowcase() {
             {SURFACE_SWATCHES.map((swatch) => (
               <div
                 key={swatch.token}
-                className="border-[length:var(--border)] border-line bg-surface"
+                className="min-w-0 border-[length:var(--border)] border-line bg-surface"
               >
                 <div
                   className={`flex h-14 items-end border-b border-line-soft p-2 font-mono text-[11px] font-bold ${swatch.className}`}
@@ -244,10 +244,10 @@ export function UiShowcase() {
                   Aa 4.5:1
                 </div>
                 <div className="p-2">
-                  <div className="text-xs font-extrabold font-wide uppercase text-fg">
+                  <div className="wrap-anywhere text-xs font-extrabold font-wide uppercase text-fg">
                     {swatch.name}
                   </div>
-                  <div className="font-mono text-[11px] text-fg-faint">
+                  <div className="wrap-anywhere font-mono text-[11px] text-fg-faint">
                     {swatch.token}
                   </div>
                 </div>
@@ -265,15 +265,15 @@ export function UiShowcase() {
           subtitle="Archivo variabel lokal · IBM Plex Mono für Kennzahlen und IDs"
         />
         <Panel>
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="space-y-3">
-              <p className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div className="min-w-0 space-y-3">
+              <p className="wrap-anywhere font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
                 ÜBERSCHRIFTEN · ARCHIVO 800–900 · 112–125 %
               </p>
-              <p className="text-4xl font-black font-wider uppercase leading-none text-fg">
+              <p className="wrap-anywhere text-2xl font-black font-wider uppercase leading-none text-fg sm:text-4xl">
                 IBSO-104 Normtafel
               </p>
-              <p className="text-2xl font-black font-wide uppercase leading-tight text-fg">
+              <p className="wrap-anywhere text-xl font-black font-wide uppercase leading-tight text-fg sm:text-2xl">
                 Sektor West · Haupttrasse
               </p>
               <p className="text-base text-fg-dim">
@@ -282,17 +282,17 @@ export function UiShowcase() {
                 Lesbarkeit in beiden Modi.
               </p>
             </div>
-            <div className="space-y-3 border-t border-line-soft pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-6">
-              <p className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
+            <div className="min-w-0 space-y-3 border-t border-line-soft pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-6">
+              <p className="wrap-anywhere font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
                 KENNZEICHEN · IBM PLEX MONO
               </p>
-              <p className="font-mono text-2xl font-bold text-accent">
+              <p className="wrap-anywhere font-mono text-xl font-bold text-accent sm:text-2xl">
                 IBSO-204-A · REV 03
               </p>
-              <p className="font-mono text-sm font-medium text-fg">
+              <p className="wrap-anywhere font-mono text-sm font-medium text-fg">
                 KOORDINATEN: -142 880 / +64 120 · HÖHE +48 M
               </p>
-              <p className="font-mono text-xs uppercase tracking-[0.08em] text-fg-faint">
+              <p className="wrap-anywhere font-mono text-xs uppercase tracking-[0.08em] text-fg-faint">
                 AKTENVERMERK · PRÜFUNG DURCH HAUPTQUARTIER MASSAGE-2(A-B)B
               </p>
             </div>
@@ -307,7 +307,7 @@ export function UiShowcase() {
           title="Buttons & Badges"
           subtitle="Harte Schatten, dosiertes Leuchten bei Hover, keine Sprünge"
         />
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Panel>
             <PanelHeader>
               <PanelTitle>Buttons</PanelTitle>
@@ -389,7 +389,7 @@ export function UiShowcase() {
           subtitle="Kacheln bleiben im Dunkelmodus dunkel · Hover-Lift ohne Layoutsprung"
         />
         <div className="space-y-6">
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
             {SAMPLE_TILES.map((tile) => (
               <Tile key={tile.code} accent={tile.accent}>
                 <TileCode>{tile.code}</TileCode>
@@ -418,10 +418,10 @@ export function UiShowcase() {
             </Tile>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <Card interactive>
               <CardHeader>
-                <div>
+                <div className="min-w-0">
                   <CardTitle>Interaktive Karte</CardTitle>
                   <CardDescription>
                     Harter Schatten und kontrolliertes Anheben beim Überfahren.
@@ -475,13 +475,13 @@ export function UiShowcase() {
           title="Formulare & Auswahl"
           subtitle="Kein Glow im Ruhezustand · Blauer Fokusrahmen bei Eingabe"
         />
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Panel className="space-y-4">
             <PanelHeader>
               <PanelTitle>Eingabefelder</PanelTitle>
             </PanelHeader>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field
                 label="Norm-Kennung"
                 htmlFor="demo-code"
@@ -598,7 +598,7 @@ export function UiShowcase() {
 
             <div
               data-theme="dark"
-              className="border-[length:var(--border)] border-line bg-black p-4 text-white"
+              className="min-w-0 border-[length:var(--border)] border-line bg-black p-4 text-white"
             >
               <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-fg-dim">
                 Vorschau im dunklen Kopf-Kontext
@@ -622,7 +622,7 @@ export function UiShowcase() {
           title="Avatare, Dialog & Toast"
           subtitle="Eckige Rahmen, klares Fokusmanagement ohne Milchglas"
         />
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Panel className="space-y-5">
             <PanelHeader>
               <PanelTitle>Avatare</PanelTitle>
@@ -704,7 +704,7 @@ export function UiShowcase() {
                       Spalten.
                     </DialogDescription>
                   </DialogHeader>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Field label="Präfix" htmlFor="dlg-prefix">
                       <Input id="dlg-prefix" mono defaultValue="IBSO-400" />
                     </Field>
@@ -825,7 +825,7 @@ export function UiShowcase() {
           title="Lade-, Fehler- & Leerzustände"
           subtitle="Einheitliche Rückmeldungen in Shell und Modulen"
         />
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <LoadingState
             label="Normverzeichnis wird abgerufen …"
             detail="Verbindung zum lokalen IBSO-Speicher besteht."

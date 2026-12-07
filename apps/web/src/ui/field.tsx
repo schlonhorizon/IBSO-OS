@@ -99,7 +99,7 @@ export function Field({
 
   return (
     <FieldContext.Provider value={contextValue}>
-      <div className={cn("flex flex-col gap-1.5", className)}>
+      <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
         <Label.Root
           htmlFor={htmlFor}
           className="text-[11px] font-extrabold font-wide uppercase tracking-[0.1em] text-fg-dim"

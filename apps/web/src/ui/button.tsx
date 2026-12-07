@@ -43,7 +43,7 @@ export function Button({
     <Comp
       type={asChild ? undefined : type}
       className={cn(
-        "inline-flex items-center justify-center border-[length:var(--border)] font-extrabold font-wide uppercase tracking-[0.06em] leading-none no-underline hover:no-underline select-none fx-transition-fast disabled:opacity-45 disabled:pointer-events-none [&_svg]:shrink-0",
+        "inline-flex max-w-full items-center justify-center border-[length:var(--border)] text-center font-extrabold font-wide uppercase tracking-[0.06em] leading-tight no-underline hover:no-underline select-none fx-transition-fast disabled:opacity-45 disabled:pointer-events-none [&_svg]:shrink-0",
         variantClasses[variant],
         sizeClasses[size],
         className,

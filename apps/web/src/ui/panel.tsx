@@ -15,7 +15,7 @@ export function Panel({ accent = "none", className, ...props }: PanelProps) {
   return (
     <section
       className={cn(
-        "bg-surface text-fg border-[length:var(--border)] border-line p-6",
+        "min-w-0 bg-surface text-fg border-[length:var(--border)] border-line p-6",
         accentClasses[accent],
         className,
       )}
@@ -46,7 +46,7 @@ export function PanelTitle({
   return (
     <h2
       className={cn(
-        "text-xl font-black font-wider uppercase tracking-[-0.01em] leading-none text-fg",
+        "min-w-0 wrap-anywhere text-xl font-black font-wider uppercase tracking-[-0.01em] leading-tight text-fg",
         className,
       )}
       {...props}
