@@ -65,6 +65,11 @@ it("liefert nur Anmeldeprofile ohne Sicherheitsdaten und schützt private Routen
       { slug: "grill", name: "Grill", photo: "/team/grill.jpg" },
       { slug: "schlon", name: "Schlon", photo: "/team/schlon.jpg" },
       { slug: "tom", name: "Tom", photo: "/team/tom.jpg" },
+      {
+        slug: "rudolf",
+        name: "Rudolf der Schneemann",
+        photo: "/team/rudolf.jpg",
+      },
     ],
   });
   expect((await app.request(`${authRoot}/me`)).status).toBe(401);
@@ -279,8 +284,13 @@ it("lässt Admins PINs zurücksetzen und Sperren aufheben, ohne alte Sitzungen z
       .status,
   ).toBe(200);
   expect(
-    (await post("/admin/profiles/rudolf/reset-pin", { pin: startPin }, admin))
-      .status,
+    (
+      await post(
+        "/admin/profiles/unbekannt/reset-pin",
+        { pin: startPin },
+        admin,
+      )
+    ).status,
   ).toBe(404);
   expect(
     (await app.request(`${authRoot}/me`, { headers: { cookie: employee } }))
@@ -289,6 +299,64 @@ it("lässt Admins PINs zurücksetzen und Sperren aufheben, ohne alte Sitzungen z
   expect(await (await signIn("tom")).json()).toMatchObject({
     profile: { pinMustChange: true },
   });
+});
+
+it("erlaubt Rudolf die Anmeldung ohne Wechselpflicht und überlässt die PIN der Verwaltung", async () => {
+  const admin = await setupSession("schlon");
+  const resetPath = "/admin/profiles/rudolf/reset-pin";
+  expect((await post(resetPath, { pin: startPin }, admin)).status).toBe(200);
+  const response = await signIn("rudolf");
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    profile: { slug: "rudolf", pinMustChange: false, isAdmin: false },
+  });
+  const cookie = getCookie(response);
+  expect((await app.request("/api/ping", { headers: { cookie } })).status).toBe(
+    200,
+  );
+
+  expect(
+    (await post("/pin", { pin: personalPin, currentPin: startPin }, cookie))
+      .status,
+  ).toBe(403);
+  expect((await post(resetPath, { pin: personalPin }, cookie)).status).toBe(
+    403,
+  );
+  expect((await signIn("rudolf", personalPin)).status).toBe(401);
+  expect((await signIn("rudolf")).status).toBe(200);
+  expect((await post(resetPath, { pin: personalPin }, admin)).status).toBe(200);
+  expect(
+    (await app.request(`${authRoot}/me`, { headers: { cookie } })).status,
+  ).toBe(401);
+  expect((await signIn("rudolf")).status).toBe(401);
+  expect((await signIn("rudolf", personalPin)).status).toBe(200);
+});
+
+it("sperrt nach fünf Fehlversuchen alle Rudolf-Sitzungen bis zur Entsperrung", async () => {
+  const admin = await setupSession("schlon");
+  await setStartPin(database.db, "rudolf", startPin);
+  const cookies = [
+    getCookie(await signIn("rudolf")),
+    getCookie(await signIn("rudolf")),
+  ];
+  for (const cookie of cookies) {
+    expect(cookie).toMatch(/^ibso_session=.+/);
+  }
+  expect(new Set(cookies).size).toBe(2);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    expect((await signIn("rudolf", personalPin)).status).toBe(401);
+  }
+  expect((await signIn("rudolf", personalPin)).status).toBe(423);
+  expect((await signIn("rudolf")).status).toBe(423);
+  for (const cookie of cookies) {
+    expect(
+      (await app.request(`${authRoot}/me`, { headers: { cookie } })).status,
+    ).toBe(401);
+  }
+  expect(
+    (await post("/admin/profiles/rudolf/unlock", undefined, admin)).status,
+  ).toBe(204);
+  expect((await signIn("rudolf")).status).toBe(200);
 });
 
 it("speichert das quadratische Profilfoto und liefert es zur Profilauswahl aus", async () => {
