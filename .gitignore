@@ -8,6 +8,7 @@ data/
 *.db
 *.db-wal
 *.db-shm
+*.sav
 .env
 .env.*
 !.env.example
