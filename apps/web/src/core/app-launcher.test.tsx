@@ -272,10 +272,9 @@ describe("Shell App-Übersicht & Tastaturbedienung", () => {
       });
 
       expect(trigger?.getAttribute("aria-expanded")).toBe("true");
-      const menu = document.body.querySelector(
-        '[role="menu"][aria-label="Normensystem-Navigation"]',
-      );
+      const menu = document.body.querySelector('[role="menu"]');
       expect(menu).not.toBeNull();
+      expect(menu?.getAttribute("aria-labelledby")).toBe(trigger?.id);
 
       const items = Array.from(
         menu?.querySelectorAll<HTMLAnchorElement>('a[role="menuitem"]') ?? [],

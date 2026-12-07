@@ -243,7 +243,7 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
       }
       await normenTrigger.click();
       const normenMenu = page.getByRole("menu", {
-        name: "Normensystem-Navigation",
+        name: "Normensystem",
       });
       await expect(
         normenMenu.getByRole("menuitem", { name: "Normtafel" }),

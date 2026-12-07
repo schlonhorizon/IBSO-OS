@@ -323,10 +323,7 @@ function NavGroupMenu({
       <DropdownMenuTrigger asChild>
         <NavMenuTrigger active={active}>{entry.label}</NavMenuTrigger>
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        data-theme="dark"
-        aria-label={`${entry.label}-Navigation`}
-      >
+      <DropdownMenuContent data-theme="dark">
         {entry.items?.map((sub) => {
           const subActive = Boolean(
             matchPath({ path: sub.to, end: sub.end ?? false }, pathname),
