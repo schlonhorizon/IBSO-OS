@@ -12,9 +12,12 @@ import {
 import type { NavEntry } from "./shell";
 import { useTheme } from "./theme";
 
+const tileSelector = '[data-launcher-tile="true"]';
+
 export interface AppLauncherProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus: (event: Event) => void;
   entries: readonly NavEntry[];
   isEntryActive: (entry: NavEntry) => boolean;
   mobileTafelControl?: ReactNode;
@@ -34,6 +37,7 @@ function resolveGridColumns(): number {
 export function AppLauncher({
   open,
   onOpenChange,
+  onCloseAutoFocus,
   entries,
   isEntryActive,
   mobileTafelControl,
@@ -46,14 +50,24 @@ export function AppLauncher({
       ? "Zum hellen Modus wechseln"
       : "Zum dunklen Modus wechseln";
 
+  function handleOpenAutoFocus(event: Event) {
+    const grid = gridRef.current;
+    const target =
+      grid?.querySelector<HTMLAnchorElement>(
+        `${tileSelector}[aria-current="page"]`,
+      ) ?? grid?.querySelector<HTMLAnchorElement>(tileSelector);
+    if (target) {
+      event.preventDefault();
+      target.focus();
+    }
+  }
+
   function handleGridKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const grid = gridRef.current;
     if (!grid) {
       return;
     }
-    const tiles = Array.from(
-      grid.querySelectorAll<HTMLElement>('[data-launcher-tile="true"]'),
-    );
+    const tiles = Array.from(grid.querySelectorAll<HTMLElement>(tileSelector));
     if (tiles.length === 0) {
       return;
     }
@@ -98,6 +112,8 @@ export function AppLauncher({
         size="xl"
         mobileFullscreen
         aria-label="App-Übersicht"
+        onOpenAutoFocus={handleOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
         className="bg-bg fx-truss"
       >
         <DialogHeader className="mb-[var(--space-2)]">

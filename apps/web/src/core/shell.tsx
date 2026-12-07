@@ -1,6 +1,7 @@
 import { Layers, LayoutGrid, Menu, Moon, Sun } from "lucide-react";
 import {
   type ComponentType,
+  type MouseEvent,
   type ReactNode,
   type SVGProps,
   useEffect,
@@ -227,11 +228,23 @@ export function Shell({
       : "Zum dunklen Modus wechseln";
 
   const [launcherOpen, setLauncherOpen] = useState(false);
+  const launcherTriggerRef = useRef<HTMLButtonElement>(null);
   const [visibleCount, setVisibleCount] = useState<number>(() =>
     Math.min(navEntries.length, MAX_INLINE_NAV_ITEMS),
   );
   const navRef = useRef<HTMLElement>(null);
   const measureRowRef = useRef<HTMLDivElement>(null);
+
+  function openLauncher(event: MouseEvent<HTMLButtonElement>) {
+    launcherTriggerRef.current = event.currentTarget;
+    setLauncherOpen(true);
+  }
+
+  function restoreLauncherFocus(event: Event) {
+    event.preventDefault();
+    launcherTriggerRef.current?.focus();
+    launcherTriggerRef.current = null;
+  }
 
   // Bei Routenwechsel App-Übersicht schließen.
   const prevPathRef = useRef(location.pathname);
@@ -426,7 +439,7 @@ export function Shell({
 
             <button
               type="button"
-              onClick={() => setLauncherOpen(true)}
+              onClick={openLauncher}
               aria-label="Alle Apps und Menü öffnen"
               title="Alle Apps"
               aria-haspopup="dialog"
@@ -478,7 +491,7 @@ export function Shell({
               {showAllApps && (
                 <button
                   type="button"
-                  onClick={() => setLauncherOpen(true)}
+                  onClick={openLauncher}
                   aria-haspopup="dialog"
                   aria-expanded={launcherOpen}
                   className={cn(
@@ -545,6 +558,7 @@ export function Shell({
       <AppLauncher
         open={launcherOpen}
         onOpenChange={setLauncherOpen}
+        onCloseAutoFocus={restoreLauncherFocus}
         entries={navEntries}
         isEntryActive={(entry) =>
           isNavEntryActive(entry, location.pathname, moduleById)

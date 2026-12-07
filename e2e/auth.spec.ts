@@ -144,8 +144,16 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
     });
     await expect(mobileMenuBtn).toBeVisible();
     await mobileMenuBtn.tap();
-    const launcher = page.getByRole("dialog", { name: "App-Übersicht" });
+    const launcher = page.getByRole("dialog", {
+      name: "Alle Apps",
+      exact: true,
+    });
     await expect(launcher).toBeVisible();
+    const tiles = launcher.getByRole("link");
+    await expect(tiles.first()).toHaveAttribute("aria-current", "page");
+    await expect(tiles.first()).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(tiles.nth(1)).toBeFocused();
     await expect(launcher.locator(".tafel-toggle")).toBeVisible();
     const themeBefore = await page.evaluate(() =>
       document.documentElement.getAttribute("data-theme"),
@@ -157,6 +165,7 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
     expect(themeAfter).not.toBe(themeBefore);
     await page.keyboard.press("Escape");
     await expect(launcher).toHaveCount(0);
+    await expect(mobileMenuBtn).toBeFocused();
     if (originalViewport) {
       await page.setViewportSize(originalViewport);
     }

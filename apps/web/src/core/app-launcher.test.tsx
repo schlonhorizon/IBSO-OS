@@ -3,7 +3,7 @@ import { Boxes } from "lucide-react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WebModule } from "../modules";
 import { Shell } from "./shell";
 import { ThemeProvider } from "./theme";
@@ -39,7 +39,7 @@ describe("Shell App-Übersicht & Tastaturbedienung", () => {
     document.body.innerHTML = "";
   });
 
-  it("öffnet die App-Übersicht über „Alle Apps“, navigiert per Pfeiltasten und schließt mit Esc", () => {
+  it("fokussiert über „Alle Apps“ die aktive Kachel und gibt den Fokus bei Esc zurück", async () => {
     const container = document.createElement("div");
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -66,6 +66,11 @@ describe("Shell App-Übersicht & Tastaturbedienung", () => {
       expect(allAppsBtn).toBeDefined();
 
       act(() => {
+        container
+          .querySelector<HTMLButtonElement>(
+            'button[aria-label="Alle Apps und Menü öffnen"]',
+          )
+          ?.focus();
         allAppsBtn?.click();
       });
 
@@ -82,29 +87,25 @@ describe("Shell App-Übersicht & Tastaturbedienung", () => {
       );
       expect(tiles).toHaveLength(8);
       expect(tiles[1]?.getAttribute("aria-current")).toBe("page");
+      expect(document.activeElement).toBe(tiles[1]);
 
       // Tastatursteuerung per Pfeiltasten, Pos1 und Ende.
       act(() => {
-        tiles[0]?.focus();
-      });
-      expect(document.activeElement).toBe(tiles[0]);
-
-      act(() => {
-        tiles[0]?.dispatchEvent(
+        document.activeElement?.dispatchEvent(
           new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
         );
       });
-      expect(document.activeElement).toBe(tiles[1]);
+      expect(document.activeElement).toBe(tiles[2]);
 
       act(() => {
-        tiles[1]?.dispatchEvent(
+        document.activeElement?.dispatchEvent(
           new KeyboardEvent("keydown", { key: "End", bubbles: true }),
         );
       });
       expect(document.activeElement).toBe(tiles[7]);
 
       act(() => {
-        tiles[7]?.dispatchEvent(
+        document.activeElement?.dispatchEvent(
           new KeyboardEvent("keydown", { key: "Home", bubbles: true }),
         );
       });
@@ -128,7 +129,7 @@ describe("Shell App-Übersicht & Tastaturbedienung", () => {
 
       // Escape schließt die Übersicht.
       act(() => {
-        dialog?.dispatchEvent(
+        document.activeElement?.dispatchEvent(
           new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
         );
       });
@@ -137,6 +138,7 @@ describe("Shell App-Übersicht & Tastaturbedienung", () => {
           '[role="dialog"][aria-label="App-Übersicht"]',
         ),
       ).toBeNull();
+      await vi.waitFor(() => expect(document.activeElement).toBe(allAppsBtn));
     } finally {
       act(() => {
         root.unmount();
@@ -145,7 +147,7 @@ describe("Shell App-Übersicht & Tastaturbedienung", () => {
     }
   });
 
-  it("öffnet die App-Übersicht über den Handy-Menüknopf", () => {
+  it("fokussiert über den Handy-Menüknopf die erste Kachel ohne aktive App und gibt den Fokus bei Esc zurück", async () => {
     const container = document.createElement("div");
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -153,9 +155,12 @@ describe("Shell App-Übersicht & Tastaturbedienung", () => {
     try {
       act(() => {
         root.render(
-          <MemoryRouter initialEntries={["/"]}>
+          <MemoryRouter initialEntries={["/unbekannt"]}>
             <ThemeProvider initialTheme="light">
-              <Shell modules={createTestModules(3)}>
+              <Shell
+                modules={createTestModules(3)}
+                tafelControl={<button type="button">Werbung-Test</button>}
+              >
                 <div>Inhalt</div>
               </Shell>
             </ThemeProvider>
@@ -177,9 +182,25 @@ describe("Shell App-Übersicht & Tastaturbedienung", () => {
       );
       expect(dialog).not.toBeNull();
       expect(dialog?.className).toContain("h-dvh");
-      expect(
-        dialog?.querySelectorAll('[data-launcher-tile="true"]'),
-      ).toHaveLength(4);
+      const tiles = dialog?.querySelectorAll('[data-launcher-tile="true"]');
+      expect(tiles).toHaveLength(4);
+      expect(dialog?.querySelector('[aria-current="page"]')).toBeNull();
+      expect(document.activeElement).toBe(tiles?.[0]);
+
+      act(() => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+        );
+      });
+      expect(document.activeElement).toBe(tiles?.[1]);
+
+      act(() => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+      });
+      expect(dialog?.isConnected).toBe(false);
+      await vi.waitFor(() => expect(document.activeElement).toBe(mobileBtn));
     } finally {
       act(() => {
         root.unmount();

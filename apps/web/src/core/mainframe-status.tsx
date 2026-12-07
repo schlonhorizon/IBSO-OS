@@ -11,6 +11,7 @@ import { cn } from "../ui";
 import {
   formatMainframeStatus,
   MAINFRAME_LONGEST_STATUS,
+  MAINFRAME_NODE,
   type MainframeState,
   useMainframeStatus,
 } from "./mainframe";
@@ -104,6 +105,8 @@ export function MainframeStatus({
   );
   const state = overrideState ?? live.state;
   const fullStatus = formatMainframeStatus(state);
+  const hasLongLatency =
+    state.status === "connected" && state.latencyMs >= 10_000;
 
   const [open, setOpen] = useState(false);
   const [popoverSpacing, setPopoverSpacing] = useState({
@@ -206,12 +209,22 @@ export function MainframeStatus({
           >
             <output
               aria-live="polite"
+              title={hasLongLatency ? fullStatus : undefined}
               className={cn(
                 "col-start-1 row-start-1 whitespace-nowrap",
                 isDisconnected ? "text-danger" : "text-white",
               )}
             >
-              {fullStatus}
+              {hasLongLatency ? (
+                <>
+                  <span className="sr-only">{fullStatus}</span>
+                  <span aria-hidden="true">
+                    MAINFRAME {MAINFRAME_NODE} · VERBUNDEN · ≥10 s
+                  </span>
+                </>
+              ) : (
+                fullStatus
+              )}
             </output>
           </span>
 
