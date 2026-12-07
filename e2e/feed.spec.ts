@@ -127,6 +127,9 @@ test("Feed: Beitrag (140/141 Zeichen), Antwort, Bearbeiten, Reaktionen, Reiterwe
   const normgerechtBtn = article.getByRole("button", {
     name: /^Normgerecht/,
   });
+  await expect(
+    article.getByRole("button", { name: /^Nicht konform/ }),
+  ).toBeVisible();
   await normgerechtBtn.click();
   await expect(normgerechtBtn).toHaveAttribute("aria-pressed", "true");
   await expect(normgerechtBtn).toContainText("1");
@@ -140,7 +143,8 @@ test("Feed: Beitrag (140/141 Zeichen), Antwort, Bearbeiten, Reaktionen, Reiterwe
   await expect(page.getByText(`Antwort ${uniqueTag}`)).toBeVisible();
 
   // Beitrag bearbeiten -> „bearbeitet“ wird angezeigt
-  await article.getByRole("button", { name: "Bearbeiten" }).click();
+  await article.getByRole("button", { name: "Beitragsmenü" }).click();
+  await page.getByRole("menuitem", { name: "Bearbeiten" }).click();
   const editBox = article.getByRole("textbox", { name: "Beitrag bearbeiten" });
   await editBox.fill(`Bearbeitet @Tom #1101 (${uniqueTag})`);
   await article.getByRole("button", { name: "Speichern" }).click();
@@ -223,7 +227,8 @@ test("Feed: Beitrag (140/141 Zeichen), Antwort, Bearbeiten, Reaktionen, Reiterwe
   const updatedArticle = page
     .locator("article", { hasText: `Bearbeitet @Tom #1101 (${uniqueTag})` })
     .first();
-  await updatedArticle.getByRole("button", { name: "Löschen" }).click();
+  await updatedArticle.getByRole("button", { name: "Beitragsmenü" }).click();
+  await page.getByRole("menuitem", { name: "Löschen" }).click();
   await page.getByRole("button", { name: "Endgültig löschen" }).click();
   await expect(
     page.getByText(`Bearbeitet @Tom #1101 (${uniqueTag})`),

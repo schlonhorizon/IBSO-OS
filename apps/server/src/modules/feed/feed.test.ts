@@ -375,18 +375,12 @@ describe("Feed-API (/api/feed)", () => {
       },
     );
 
-    // Auch "spaghetti" und "rudolf_schmilzt" und "abweichung" testen
-    for (const type of [
-      "abweichung",
-      "spaghetti",
-      "rudolf_schmilzt",
-    ] as const) {
-      const res = await grill.client.api.feed.posts[":id"].reactions.$post({
-        param: { id: String(post.id) },
-        json: { type },
-      });
-      expect(res.status).toBe(200);
-    }
+    // Auch "abweichung" testen
+    const res = await grill.client.api.feed.posts[":id"].reactions.$post({
+      param: { id: String(post.id) },
+      json: { type: "abweichung" },
+    });
+    expect(res.status).toBe(200);
 
     // Erneutes Klicken entfernt die Reaktion wieder
     const toggleOff = await tom.client.api.feed.posts[":id"].reactions.$post({
@@ -403,31 +397,89 @@ describe("Feed-API (/api/feed)", () => {
       reactedByMe: false,
     });
 
-    // Unbekannte Reaktion ablehnen
-    const invalidRes = await tom.request(
-      `/api/feed/posts/${post.id}/reactions`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "unbekannt" }),
-      },
-    );
-    expect(invalidRes.status).toBe(400);
+    // Unbekannte oder entfernte Reaktion ablehnen
+    for (const invalidType of [
+      "unbekannt",
+      "spaghetti",
+      "rudolf_schmilzt",
+    ] as const) {
+      const invalidRes = await tom.request(
+        `/api/feed/posts/${post.id}/reactions`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: invalidType }),
+        },
+      );
+      expect(invalidRes.status).toBe(400);
+    }
 
     // Unbekannter Beitrag -> 404
     const missingRes = await tom.client.api.feed.posts[":id"].reactions.$post({
       param: { id: "99999" },
-      json: { type: "spaghetti" },
+      json: { type: "abweichung" },
     });
     expect(missingRes.status).toBe(404);
 
-    expect(database.db.select().from(reactions).all()).toHaveLength(4);
+    expect(database.db.select().from(reactions).all()).toHaveLength(2);
     const reactedEvents = database.db
       .select()
       .from(events)
       .where(eq(events.type, "feed.reacted"))
       .all();
-    expect(reactedEvents).toHaveLength(6);
+    expect(reactedEvents).toHaveLength(4);
+  });
+
+  it("filtert alte Reaktionstypen (spaghetti, rudolf_schmilzt) aus der Datenbank sauber heraus", async () => {
+    const app = createTestApp();
+    const tom = await createAuthenticatedClient(app, "tom");
+    const grillRow = database.db
+      .select()
+      .from(profiles)
+      .where(eq(profiles.slug, "grill"))
+      .get();
+    expect(grillRow).toBeDefined();
+    if (!grillRow) return;
+
+    const postRes = await tom.client.api.feed.posts.$post({
+      json: { body: "Altbestand prüfen" },
+    });
+    const post = (await postRes.json()) as FeedPost;
+
+    // Alte Reaktionstypen direkt in der DB hinterlegen
+    database.db
+      .insert(reactions)
+      .values([
+        {
+          postId: post.id,
+          profileId: grillRow.id,
+          type: "spaghetti" as never,
+        },
+        {
+          postId: post.id,
+          profileId: grillRow.id,
+          type: "rudolf_schmilzt" as never,
+        },
+      ])
+      .run();
+
+    const listRes = await tom.client.api.feed.posts.$get();
+    expect(listRes.status).toBe(200);
+    const listData = (await listRes.json()) as FeedPostsResponse;
+    expect(listData.threads[0]?.reactions.map((r) => r.type)).toEqual([
+      "normgerecht",
+      "abweichung",
+    ]);
+
+    const threadRes = await tom.client.api.feed.posts[":id"].$get({
+      param: { id: String(post.id) },
+    });
+    expect(threadRes.status).toBe(200);
+    const threadData = (await threadRes.json()) as FeedThread;
+    expect(threadData.reactions.map((r) => r.type)).toEqual([
+      "normgerecht",
+      "abweichung",
+    ]);
   });
 
   it("liefert automatische Meldungen getrennt aus dem Kern-Ereignisprotokoll", async () => {

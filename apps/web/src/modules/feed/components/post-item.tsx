@@ -5,7 +5,13 @@ import type {
   FeedReactionType,
   SessionProfile,
 } from "@ibso/shared";
-import { CornerDownRight, MessageSquare, Pencil, Trash2 } from "lucide-react";
+import {
+  CornerDownRight,
+  MessageSquare,
+  MoreVertical,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import {
@@ -19,6 +25,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   useToast,
 } from "../../../ui";
 import {
@@ -116,7 +126,7 @@ export function PostItem({
       className="min-w-0 space-y-3"
       aria-label={`Beitrag von ${post.author.name}`}
     >
-      <header className="flex flex-wrap items-center justify-between gap-2">
+      <header className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Link
             to={`/profil/${encodeURIComponent(post.author.slug)}`}
@@ -151,6 +161,50 @@ export function PostItem({
             </Badge>
           )}
         </div>
+
+        {canManage && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="Beitragsmenü"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center border-[length:var(--border-mid)] border-transparent bg-transparent text-fg-faint fx-transition-fast hover:border-line hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link data-[state=open]:border-line data-[state=open]:text-fg"
+              >
+                <MoreVertical
+                  className="h-4 w-4"
+                  strokeWidth={2.25}
+                  aria-hidden="true"
+                />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-44">
+              <DropdownMenuItem
+                onSelect={() => {
+                  setIsReplying(false);
+                  setIsEditing(true);
+                }}
+              >
+                <Pencil
+                  className="h-3.5 w-3.5 shrink-0"
+                  strokeWidth={2.25}
+                  aria-hidden="true"
+                />
+                <span>Bearbeiten</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => setDeleteOpen(true)}
+                className="text-danger data-[highlighted]:text-danger"
+              >
+                <Trash2
+                  className="h-3.5 w-3.5 shrink-0"
+                  strokeWidth={2.25}
+                  aria-hidden="true"
+                />
+                <span>Löschen</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </header>
 
       {post.replyToAuthor && (
@@ -194,61 +248,26 @@ export function PostItem({
       )}
 
       {!isEditing && (
-        <div className="space-y-2.5 pt-1">
+        <div className="flex flex-wrap items-center gap-2 pt-1">
           <ReactionBar
             reactions={post.reactions}
             pendingType={pendingReaction}
             onToggle={(type) => void handleToggleReaction(type)}
           />
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-expanded={isReplying}
-              onClick={() => setIsReplying((prev) => !prev)}
-            >
-              <MessageSquare
-                className="h-3.5 w-3.5"
-                strokeWidth={2.25}
-                aria-hidden="true"
-              />
-              Antworten
-            </Button>
-
-            {canManage && (
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setIsReplying(false);
-                    setIsEditing(true);
-                  }}
-                >
-                  <Pencil
-                    className="h-3.5 w-3.5"
-                    strokeWidth={2.25}
-                    aria-hidden="true"
-                  />
-                  Bearbeiten
-                </Button>
-
-                <Button
-                  variant="danger"
-                  size="sm"
-                  onClick={() => setDeleteOpen(true)}
-                >
-                  <Trash2
-                    className="h-3.5 w-3.5"
-                    strokeWidth={2.25}
-                    aria-hidden="true"
-                  />
-                  Löschen
-                </Button>
-              </>
-            )}
-          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={isReplying}
+            onClick={() => setIsReplying((prev) => !prev)}
+          >
+            <MessageSquare
+              className="h-3.5 w-3.5"
+              strokeWidth={2.25}
+              aria-hidden="true"
+            />
+            Antworten
+          </Button>
         </div>
       )}
 

@@ -24,6 +24,8 @@ import { sessionQueryKey } from "../../core/auth/gate";
 import { ToastProvider } from "../../ui";
 import { feedKeys } from "./api";
 import { PostComposer } from "./components/post-composer";
+import { PostItem } from "./components/post-item";
+import { ReactionBar } from "./components/reaction-bar";
 import { FeedPage } from "./routes/feed-page";
 import { ThreadPage } from "./routes/thread-page";
 
@@ -94,8 +96,6 @@ const SAMPLE_THREADS: FeedThread[] = [
         ],
       },
       { type: "abweichung", count: 0, reactedByMe: false, reactors: [] },
-      { type: "spaghetti", count: 1, reactedByMe: false, reactors: [] },
-      { type: "rudolf_schmilzt", count: 0, reactedByMe: false, reactors: [] },
     ],
     replies: [
       {
@@ -188,12 +188,20 @@ describe("Modul Feed", () => {
     // Maskierung von HTML/Script
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
-    // Bearbeitet-Kennzeichnung & alle 4 IBSO-Reaktionen
+    // Bearbeitet-Kennzeichnung & die 2 Daumen-Reaktionen (Normgerecht / Nicht konform)
     expect(html).toContain("bearbeitet");
     expect(html).toContain("Normgerecht");
-    expect(html).toContain("Abweichung gemeldet");
-    expect(html).toContain("Spaghetti");
-    expect(html).toContain("Rudolf schmilzt");
+    expect(html).toContain("Nicht konform");
+    expect(html).not.toContain("Abweichung gemeldet");
+    expect(html).not.toContain("Spaghetti");
+    expect(html).not.toContain("Rudolf schmilzt");
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('aria-label="Normgerecht (2)"');
+    expect(html).toContain('aria-label="Nicht konform"');
+    // Antwort-Button vorhanden
+    expect(html).toContain("Antworten");
+    // Tom ist Autor von Beitrag 10, aber nicht von Antwort 11 -> genau 1 Beitragsmenü
+    expect(html.match(/aria-label="Beitragsmenü"/g)).toHaveLength(1);
     // Antwort im Diskussionsfaden
     expect(html).toContain("1 Antwort");
     expect(html).toContain("Wird sofort geprüft");
@@ -202,7 +210,7 @@ describe("Modul Feed", () => {
     expect(html).not.toContain("Ereignisprotokoll");
   });
 
-  it("zeigt Bearbeiten/Löschen nur für Autor und Admin, nicht für fremde Nicht-Admins", () => {
+  it("zeigt das Beitragsmenü nur für Autor und Admin, nicht für fremde Nicht-Admins", () => {
     const grillSession: SessionProfile = {
       id: 2,
       slug: "grill",
@@ -220,8 +228,7 @@ describe("Modul Feed", () => {
         </QueryClientProvider>
       </MemoryRouter>,
     );
-    expect(grillHtml).not.toContain("Bearbeiten");
-    expect(grillHtml).not.toContain("Löschen");
+    expect(grillHtml).not.toContain('aria-label="Beitragsmenü"');
 
     const adminSession: SessionProfile = {
       id: 3,
@@ -240,8 +247,8 @@ describe("Modul Feed", () => {
         </QueryClientProvider>
       </MemoryRouter>,
     );
-    expect(adminHtml).toContain("Bearbeiten");
-    expect(adminHtml).toContain("Löschen");
+    // Admin sieht das Beitragsmenü sowohl am Hauptbeitrag als auch an der Antwort
+    expect(adminHtml.match(/aria-label="Beitragsmenü"/g)).toHaveLength(2);
   });
 
   it("rendert den Reiter für automatische Meldungen getrennt vom Menschen-Feed und maskiert Daten", () => {
@@ -358,6 +365,143 @@ describe("Modul Feed", () => {
       });
       expect(onSubmit).toHaveBeenCalledTimes(1);
       expect(onSubmit).toHaveBeenCalledWith(validText);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+    }
+  });
+
+  it("rendert zwei Daumen-Reaktionen mit Tooltip, aria-pressed und Klick-Umschaltung", async () => {
+    const onToggle = vi.fn();
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      await act(async () => {
+        root.render(
+          <ReactionBar
+            reactions={[
+              {
+                type: "normgerecht",
+                count: 2,
+                reactedByMe: true,
+                reactors: [
+                  { id: 1, slug: "tom", name: "Tom" },
+                  { id: 3, slug: "schlon", name: "Schlon" },
+                ],
+              },
+              {
+                type: "abweichung",
+                count: 1,
+                reactedByMe: false,
+                reactors: [{ id: 2, slug: "grill", name: "Grill" }],
+              },
+            ]}
+            onToggle={onToggle}
+          />,
+        );
+      });
+
+      const buttons = Array.from(container.querySelectorAll("button"));
+      expect(buttons).toHaveLength(2);
+
+      const upBtn = buttons[0];
+      const downBtn = buttons[1];
+      expect(upBtn?.getAttribute("aria-pressed")).toBe("true");
+      expect(upBtn?.getAttribute("aria-label")).toBe("Normgerecht (2)");
+      expect(upBtn?.getAttribute("title")).toBe("Normgerecht: Tom, Schlon");
+      expect(upBtn?.textContent).toBe("2");
+
+      expect(downBtn?.getAttribute("aria-pressed")).toBe("false");
+      expect(downBtn?.getAttribute("aria-label")).toBe("Nicht konform (1)");
+      expect(downBtn?.getAttribute("title")).toBe("Nicht konform: Grill");
+      expect(downBtn?.textContent).toBe("1");
+
+      await act(async () => {
+        upBtn?.click();
+        downBtn?.click();
+      });
+      expect(onToggle).toHaveBeenNthCalledWith(1, "normgerecht");
+      expect(onToggle).toHaveBeenNthCalledWith(2, "abweichung");
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+    }
+  });
+
+  it("öffnet das Drei-Punkte-Menü per Tastatur, hebt Löschen rot hervor und gibt Fokus bei Esc zurück", async () => {
+    const tomSession: SessionProfile = {
+      id: 1,
+      slug: "tom",
+      name: "Tom",
+      photo: "/team/tom.jpg",
+      isAdmin: false,
+      pinMustChange: false,
+    };
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      await act(async () => {
+        root.render(
+          <MemoryRouter>
+            <QueryClientProvider client={createSeededClient(tomSession)}>
+              <ToastProvider>
+                <PostItem
+                  post={SAMPLE_THREADS[0]}
+                  currentProfile={tomSession}
+                  profiles={SAMPLE_PROFILES}
+                  norms={SAMPLE_NORMS}
+                />
+              </ToastProvider>
+            </QueryClientProvider>
+          </MemoryRouter>,
+        );
+      });
+
+      const trigger = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Beitragsmenü"]',
+      );
+      expect(trigger).not.toBeNull();
+      trigger?.focus();
+
+      // Radix DropdownMenu öffnet auf PointerDown (oder Enter/ArrowDown)
+      await act(async () => {
+        trigger?.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            button: 0,
+            pointerType: "mouse",
+          }),
+        );
+      });
+
+      const items = Array.from(
+        document.body.querySelectorAll('[role="menuitem"]'),
+      );
+      expect(items.map((el) => el.textContent)).toEqual([
+        "Bearbeiten",
+        "Löschen",
+      ]);
+      expect(items[1]?.className).toContain("text-danger");
+
+      // Esc schließt das Menü und gibt den Fokus an den Menüknopf zurück
+      await act(async () => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+      });
+
+      expect(document.body.querySelectorAll('[role="menuitem"]')).toHaveLength(
+        0,
+      );
+      expect(document.activeElement).toBe(trigger);
     } finally {
       await act(async () => {
         root.unmount();
