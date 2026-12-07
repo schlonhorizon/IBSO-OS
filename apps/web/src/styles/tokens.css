@@ -74,11 +74,9 @@
   --toast-width: 440px;
   --pinpad-width: 304px;
   --mainframe-width: 384px;
-  --mainframe-width-compact: 256px;
-  --mainframe-height: 40px;
-  --mainframe-height-compact: 48px;
-  --pulse-gap: 2px;
-  --pulse-bar-width: 3px;
+  --mainframe-width-compact: 104px;
+  --mainframe-height: 44px;
+  --mainframe-height-compact: 44px;
 
   /* Bewegung */
   --dur-fast: 80ms;

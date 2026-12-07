@@ -10,6 +10,7 @@ const EFFECTS_CSS = readFileSync(
   resolve(import.meta.dirname, "effects.css"),
   "utf8",
 );
+const BASE_CSS = readFileSync(resolve(import.meta.dirname, "base.css"), "utf8");
 
 const TOKENS_CSS_CLEAN = TOKENS_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
 
@@ -152,5 +153,20 @@ describe("Design-Tokens & Kontrast (WCAG AA >= 4,5:1)", () => {
     const snippet = EFFECTS_CSS.slice(start, end + 1);
     expect(snippet).toContain("var(--border-thin)");
     expect(snippet).not.toMatch(/\b\d+px\b/);
+  });
+
+  it("definiert fx-spin über --dur-slow und stoppt Animationen bei prefers-reduced-motion", () => {
+    const spinStart = EFFECTS_CSS.indexOf("@utility fx-spin");
+    expect(spinStart).toBeGreaterThan(-1);
+    const spinEnd = EFFECTS_CSS.indexOf("}", spinStart);
+    expect(EFFECTS_CSS.slice(spinStart, spinEnd + 1)).toContain(
+      "var(--dur-slow)",
+    );
+
+    const reducedStart = BASE_CSS.indexOf(
+      "@media (prefers-reduced-motion: reduce)",
+    );
+    expect(reducedStart).toBeGreaterThan(-1);
+    expect(BASE_CSS.slice(reducedStart)).toContain("animation: none");
   });
 });

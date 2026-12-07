@@ -76,12 +76,12 @@ export function Shell({
         data-theme="dark"
         className="sticky top-0 z-20 bg-black text-white fx-truss"
       >
-        <div className="mx-auto flex min-h-[var(--head-height)] max-w-[var(--content-width)] flex-wrap items-center gap-x-6 gap-y-3 px-6 py-3">
+        <div className="mx-auto flex min-h-[var(--head-height)] max-w-[var(--content-width)] flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 sm:gap-x-6 sm:px-6">
           <Link
             to="/"
             className="flex shrink-0 items-center gap-3.5 text-white no-underline hover:no-underline"
           >
-            <span className="border-[length:var(--border-mid)] border-neon bg-orange px-3 py-1.5 text-[28px] font-black font-wider leading-none tracking-[-0.02em] text-on-orange fx-glow">
+            <span className="border-[length:var(--border-mid)] border-neon bg-orange px-2.5 py-1.5 text-2xl font-black font-wider leading-none tracking-[-0.02em] text-on-orange fx-glow sm:px-3 sm:text-[28px]">
               IBSO
             </span>
             <span className="hidden text-[11px] font-bold font-wide uppercase leading-tight tracking-[0.12em] text-fg-dim sm:block">
@@ -93,7 +93,7 @@ export function Shell({
 
           <nav
             aria-label="Hauptnavigation"
-            className="ml-auto flex flex-wrap items-center gap-1"
+            className="order-last flex w-full flex-wrap items-center gap-1 xl:order-none xl:ml-auto xl:w-auto"
           >
             {navEntries.map((entry) => (
               <NavLink
@@ -114,7 +114,9 @@ export function Shell({
             ))}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2 xl:ml-0">
+            <MainframeStatus />
+
             <div
               data-slot="tafel-control"
               className="flex shrink-0 items-center empty:hidden"
@@ -156,8 +158,8 @@ export function Shell({
         <ErrorBoundary>{children}</ErrorBoundary>
       </main>
 
-      <footer className="border-t-[length:var(--border)] border-line-soft bg-bg px-6 py-4 pb-20 md:pb-4">
-        <div className="mx-auto flex max-w-[var(--content-width)] flex-wrap items-center justify-between gap-4 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-fg-faint md:pr-[calc(var(--mainframe-width)+var(--space-2))]">
+      <footer className="border-t-[length:var(--border)] border-line-soft bg-bg px-6 py-4">
+        <div className="mx-auto flex max-w-[var(--content-width)] flex-wrap items-center justify-between gap-4 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-fg-faint">
           <span>
             IBSO · Normen für Bauvorhaben jenseits von Massage-2(A-B)b
           </span>
@@ -166,8 +168,6 @@ export function Shell({
           </Link>
         </div>
       </footer>
-
-      <MainframeStatus />
     </div>
   );
 }

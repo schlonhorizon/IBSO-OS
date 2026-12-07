@@ -18,7 +18,7 @@ describe("Mainframe-Anzeige", () => {
 
     expect(result).toEqual({ status: "connected", latencyMs: 23 });
     expect(formatMainframeStatus(result)).toBe(
-      "MAINFRAME FFM-01 · VERBUNDEN · 23 ms",
+      "MAINFRAME IBSO-01 · VERBUNDEN · 23 ms",
     );
   });
 
@@ -38,7 +38,7 @@ describe("Mainframe-Anzeige", () => {
 
     expect(result).toEqual({ status: "disconnected" });
     expect(formatMainframeStatus(result)).toBe(
-      "MAINFRAME FFM-01 · VERBINDUNG GETRENNT",
+      "MAINFRAME IBSO-01 · VERBINDUNG GETRENNT",
     );
   });
 
@@ -50,7 +50,7 @@ describe("Mainframe-Anzeige", () => {
 
   it("formatiert den Prüfungszustand", () => {
     expect(formatMainframeStatus({ status: "checking" })).toBe(
-      "MAINFRAME FFM-01 · PRÜFUNG …",
+      "MAINFRAME IBSO-01 · PRÜFUNG …",
     );
   });
 });
