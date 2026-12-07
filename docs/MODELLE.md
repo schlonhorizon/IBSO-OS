@@ -11,7 +11,7 @@ Stand: Dezember 2026. Modelle ändern sich schnell; wenn ein Modell nicht mehr v
 | **Claude (Hauptabo)** | Opus 5.5, Sonnet 5.5 | Leon braucht es täglich für anderes. **Schonen.** Nur Planung, Issues schreiben, Abnahme der kritischen Pull Requests, Hilfe wenn ein Agent festhängt. |
 | **Codex (ChatGPT)** | GPT-6.2 Sol, GPT-6.2 Astra, Terra, Luna | Arbeitstier für Server, Datenbank, Sicherheit, Logik. Stufen: low, medium, high, xhigh (Max und Ultra brauchen wir nicht). |
 | **Antigravity – Gemini** | Gemini 4 Neon, Hydrogen, Carbon | Arbeitstier für große Umbauten mit vielen Routine-Änderungen (Orchestrator: Neon plant, Hydrogen setzt um) und für kreative Oberflächen. Denkstufen: niedrig, mittel, hoch. |
-| **Antigravity – Claude** | Claude Opus 5.5, Sonnet 5.5 (thinking) | Eigenes Kontingent, unabhängig vom Hauptabo. Für Gestaltung mit Geschmack und saubere Oberflächen. |
+| **Antigravity – Claude** | Claude Opus 5.5, Sonnet 5.5 (Aufwand: Standard, Niedrig, Mittel, Hoch) | Eigenes Kontingent, unabhängig vom Hauptabo. Für Gestaltung mit Geschmack und saubere Oberflächen. |
 
 ## Grundregeln
 
@@ -30,23 +30,23 @@ Stand: Dezember 2026. Modelle ändern sich schnell; wenn ein Modell nicht mehr v
   - Tests schreiben, Routine-Änderungen: dasselbe Modell wie der Hauptagent, eine Stufe niedriger.
   - Nie eine höhere Stufe als der Hauptagent selbst.
 - Im Hauptabo Claude (Claude Code) keine Subagenten-Fächer starten.
-- Der **Koordinator in Orca** (Anleitung: `docs/ORCHESTRATOR.md`) läuft auf **Antigravity · Claude Sonnet 5.5**. Opus 5.5 geht auch, verbraucht aber dasselbe Antigravity-Claude-Kontingent, das #3 und #6 brauchen. Nie im Hauptabo. Er verteilt nach der Tabelle unten: höchstens drei Agents gleichzeitig, nie zwei im selben Modul.
+- Der **Koordinator in Orca** (Anleitung: `docs/ORCHESTRATOR.md`) läuft auf **Antigravity · Claude Sonnet 5.5 · Aufwand Mittel** (Hoch, wenn er Rückfragen oder Reviews schlecht beurteilt). Opus 5.5 geht auch, verbraucht aber dasselbe Antigravity-Claude-Kontingent, das #3 und #6 brauchen. Nie im Hauptabo. Er verteilt nach der Tabelle unten: höchstens drei Agents gleichzeitig, nie zwei im selben Modul.
 
 ## Zuordnung der Issues
 
 | Issue | Hauptagent | Ausweichen | Review |
 | --- | --- | --- | --- |
-| #1 Grundgerüst | Codex · Sol · high | Antigravity · Claude Opus 5.5 | Claude Hauptabo |
+| #1 Grundgerüst | Codex · Sol · high | Antigravity · Claude Opus 5.5 · Hoch | Claude Hauptabo |
 | #2 Datenbank-Kern | Codex · Sol · high | Antigravity · Orchestrator (Neon hoch) | Antigravity · Neon mittel |
-| #3 Design-System und Shell | Antigravity · Claude Opus 5.5 | Antigravity · Neon hoch | Codex · Sol medium, Leon schaut drauf |
+| #3 Design-System und Shell | Antigravity · Claude Opus 5.5 · Hoch | Antigravity · Neon hoch | Codex · Sol medium, Leon schaut drauf |
 | #4 Anmeldung | Codex · Sol · xhigh | Codex · Astra · low | Claude Hauptabo |
 | #5 Modul Normen | Antigravity · Orchestrator (Neon hoch + Hydrogen) | Codex · Sol · high | Codex · Sol medium |
-| #6 Modul Team | Antigravity · Claude Sonnet 5.5 | Antigravity · Hydrogen hoch | Codex · Sol medium |
-| #7 Modul Tafeln | Antigravity · Neon hoch | Antigravity · Claude Opus 5.5 | Codex · Sol medium, Leon schaut drauf |
-| #8 Import und Umschalten | Codex · Sol · high | Antigravity · Claude Opus 5.5 | Claude Hauptabo |
+| #6 Modul Team | Antigravity · Claude Sonnet 5.5 · Mittel | Antigravity · Hydrogen hoch | Codex · Sol medium |
+| #7 Modul Tafeln | Antigravity · Neon hoch | Antigravity · Claude Opus 5.5 · Hoch | Codex · Sol medium, Leon schaut drauf |
+| #8 Import und Umschalten | Codex · Sol · high | Antigravity · Claude Opus 5.5 · Hoch | Claude Hauptabo |
 | #9 Coins und Shop | Codex · Sol · medium | Antigravity · Orchestrator | Antigravity · Neon mittel |
 | #10 Feed | Antigravity · Orchestrator (Neon hoch + Hydrogen) | Codex · Sol · high | Codex · Sol medium |
-| #11 Medien und Gebäude | Codex · Sol · high | Antigravity · Claude Opus 5.5 | Antigravity · Neon mittel |
+| #11 Medien und Gebäude | Codex · Sol · high | Antigravity · Claude Opus 5.5 · Hoch | Antigravity · Neon mittel |
 | #12 Spieldaten und Fabrikplaner | Prüfung: Antigravity · Neon hoch; Planer: Codex · Astra · medium | Antigravity · Carbon | Claude Hauptabo |
 | #13 Prüfung Stadtkarte | Antigravity · Neon mittel | Codex · Sol · medium | Leon liest den Bericht |
 
