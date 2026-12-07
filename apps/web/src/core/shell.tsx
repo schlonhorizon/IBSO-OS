@@ -1,4 +1,4 @@
-import { Layers, LayoutGrid, Menu, Moon, Sun } from "lucide-react";
+import { LayoutGrid, Menu, Moon, Sun } from "lucide-react";
 import {
   type ComponentType,
   type MouseEvent,
@@ -17,8 +17,19 @@ import {
   type RouteObject,
   useLocation,
 } from "react-router";
-import { modules as registeredModules, type WebModule } from "../modules";
-import { cn } from "../ui";
+import {
+  type ModuleMenuPosition,
+  modules as registeredModules,
+  type WebModule,
+} from "../modules";
+import {
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  NavMenuTrigger,
+} from "../ui";
 import { AppLauncher } from "./app-launcher";
 import { ErrorBoundary } from "./error-boundary";
 import { MainframeStatus } from "./mainframe-status";
@@ -95,7 +106,28 @@ export function collectModuleRoutePaths(
   return paths;
 }
 
+export interface NavSubEntry {
+  key: string;
+  to: string;
+  label: string;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
+  end?: boolean;
+}
+
 export interface NavEntry {
+  key: string;
+  moduleId?: string;
+  moduleTitle?: string;
+  to?: string;
+  label: string;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
+  end?: boolean;
+  accent?: boolean;
+  position?: ModuleMenuPosition;
+  items?: readonly NavSubEntry[];
+}
+
+export interface LauncherEntry {
   key: string;
   moduleId?: string;
   moduleTitle?: string;
@@ -112,17 +144,37 @@ export function buildNavEntries(modules: readonly WebModule[]): NavEntry[] {
   for (const module of modules) {
     if (module.menuItems && module.menuItems.length > 0) {
       for (const item of module.menuItems) {
-        collected.push({
-          key: `${module.id}:${item.to}`,
-          moduleId: module.id,
-          moduleTitle: module.title,
-          to: item.to,
-          label: item.label,
-          icon: item.icon ?? module.icon,
-          order: item.order,
-          end: item.end ?? item.to === "/",
-          accent: item.accent,
-        });
+        if (item.items && item.items.length > 0) {
+          collected.push({
+            key: `${module.id}:${item.label}`,
+            moduleId: module.id,
+            moduleTitle: module.title,
+            label: item.label,
+            icon: item.icon ?? module.icon,
+            order: item.order,
+            position: item.position ?? "left",
+            items: item.items.map((sub) => ({
+              key: `${module.id}:${sub.to}`,
+              to: sub.to,
+              label: sub.label,
+              icon: sub.icon ?? item.icon ?? module.icon,
+              end: sub.end ?? sub.to === "/",
+            })),
+          });
+        } else if (item.to) {
+          collected.push({
+            key: `${module.id}:${item.to}`,
+            moduleId: module.id,
+            moduleTitle: module.title,
+            to: item.to,
+            label: item.label,
+            icon: item.icon ?? module.icon,
+            order: item.order,
+            end: item.end ?? item.to === "/",
+            accent: item.accent,
+            position: item.position ?? "left",
+          });
+        }
       }
     } else if (module.nav || module.menu) {
       const navConfig = module.nav ?? module.menu;
@@ -143,6 +195,7 @@ export function buildNavEntries(modules: readonly WebModule[]): NavEntry[] {
         order: navConfig.order,
         end: module.nav?.end ?? to === "/",
         accent: module.nav?.accent,
+        position: "left",
       });
     }
   }
@@ -152,7 +205,9 @@ export function buildNavEntries(modules: readonly WebModule[]): NavEntry[] {
     ({ order: _order, ...entry }) => entry,
   );
 
-  const hasRootModule = fromModules.some((entry) => entry.to === "/");
+  const hasRootModule = fromModules.some(
+    (entry) => entry.to === "/" || entry.items?.some((sub) => sub.to === "/"),
+  );
 
   return [
     ...(hasRootModule
@@ -165,29 +220,52 @@ export function buildNavEntries(modules: readonly WebModule[]): NavEntry[] {
             label: "Übersicht",
             icon: LayoutGrid,
             end: true,
+            position: "left" as const,
           },
         ]),
     ...fromModules,
-    {
-      key: "ui",
-      moduleTitle: "System",
-      to: "/ui",
-      label: "Bausteine",
-      icon: Layers,
-      end: true,
-    },
   ];
 }
 
-function isNavEntryActive(
-  entry: NavEntry,
+export function buildLauncherEntries(
+  entries: readonly NavEntry[],
+): LauncherEntry[] {
+  const result: LauncherEntry[] = [];
+  for (const entry of entries) {
+    if (entry.items && entry.items.length > 0) {
+      for (const sub of entry.items) {
+        result.push({
+          key: sub.key,
+          moduleId: entry.moduleId,
+          moduleTitle: entry.label,
+          to: sub.to,
+          label: sub.label,
+          icon: sub.icon,
+          end: sub.end,
+        });
+      }
+    } else if (entry.to) {
+      result.push({
+        key: entry.key,
+        moduleId: entry.moduleId,
+        moduleTitle: entry.moduleTitle,
+        to: entry.to,
+        label: entry.label,
+        icon: entry.icon,
+        end: entry.end,
+        accent: entry.accent,
+      });
+    }
+  }
+  return result;
+}
+
+function isRouteActiveForModule(
+  moduleId: string | undefined,
   pathname: string,
   moduleById: ReadonlyMap<string, WebModule>,
 ): boolean {
-  if (matchPath({ path: entry.to, end: entry.end ?? false }, pathname)) {
-    return true;
-  }
-  const mod = entry.moduleId ? moduleById.get(entry.moduleId) : undefined;
+  const mod = moduleId ? moduleById.get(moduleId) : undefined;
   if (mod && (!mod.menuItems || mod.menuItems.length === 0)) {
     for (const route of mod.routes) {
       if (typeof route.path === "string" && route.path !== "*") {
@@ -199,6 +277,73 @@ function isNavEntryActive(
     }
   }
   return false;
+}
+
+function isNavEntryActive(
+  entry: NavEntry,
+  pathname: string,
+  moduleById: ReadonlyMap<string, WebModule>,
+): boolean {
+  if (entry.items && entry.items.length > 0) {
+    return entry.items.some((sub) =>
+      Boolean(matchPath({ path: sub.to, end: sub.end ?? false }, pathname)),
+    );
+  }
+  if (
+    entry.to &&
+    matchPath({ path: entry.to, end: entry.end ?? false }, pathname)
+  ) {
+    return true;
+  }
+  return isRouteActiveForModule(entry.moduleId, pathname, moduleById);
+}
+
+function isLauncherEntryActive(
+  entry: LauncherEntry,
+  pathname: string,
+  moduleById: ReadonlyMap<string, WebModule>,
+): boolean {
+  if (matchPath({ path: entry.to, end: entry.end ?? false }, pathname)) {
+    return true;
+  }
+  return isRouteActiveForModule(entry.moduleId, pathname, moduleById);
+}
+
+function NavGroupMenu({
+  entry,
+  active,
+  pathname,
+}: {
+  entry: NavEntry;
+  active: boolean;
+  pathname: string;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <NavMenuTrigger active={active}>{entry.label}</NavMenuTrigger>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent data-theme="dark">
+        {entry.items?.map((sub) => {
+          const subActive = Boolean(
+            matchPath({ path: sub.to, end: sub.end ?? false }, pathname),
+          );
+          return (
+            <DropdownMenuItem
+              key={sub.key}
+              asChild
+              active={subActive}
+              className="font-wide text-xs uppercase tracking-[0.06em]"
+            >
+              <Link to={sub.to} aria-current={subActive ? "page" : undefined}>
+                <span>{sub.label}</span>
+              </Link>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 const useIsomorphicLayoutEffect =
@@ -214,6 +359,18 @@ export function Shell({
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const navEntries = useMemo(() => buildNavEntries(modules), [modules]);
+  const leftEntries = useMemo(
+    () => navEntries.filter((entry) => entry.position !== "right"),
+    [navEntries],
+  );
+  const rightEntries = useMemo(
+    () => navEntries.filter((entry) => entry.position === "right"),
+    [navEntries],
+  );
+  const launcherEntries = useMemo(
+    () => buildLauncherEntries(navEntries),
+    [navEntries],
+  );
   const resolvedRoutes = useMemo(
     () => availableRoutes ?? collectModuleRoutePaths(modules),
     [availableRoutes, modules],
@@ -230,7 +387,7 @@ export function Shell({
   const [launcherOpen, setLauncherOpen] = useState(false);
   const launcherTriggerRef = useRef<HTMLButtonElement>(null);
   const [visibleCount, setVisibleCount] = useState<number>(() =>
-    Math.min(navEntries.length, MAX_INLINE_NAV_ITEMS),
+    Math.min(leftEntries.length, MAX_INLINE_NAV_ITEMS),
   );
   const navRef = useRef<HTMLElement>(null);
   const measureRowRef = useRef<HTMLDivElement>(null);
@@ -259,7 +416,7 @@ export function Shell({
     const recalculate = () => {
       const nav = navRef.current;
       const row = measureRowRef.current;
-      const maxInline = Math.min(navEntries.length, MAX_INLINE_NAV_ITEMS);
+      const maxInline = Math.min(leftEntries.length, MAX_INLINE_NAV_ITEMS);
       if (!nav || !row) {
         setVisibleCount(maxInline);
         return;
@@ -274,6 +431,9 @@ export function Shell({
       const itemEls = Array.from(
         row.querySelectorAll<HTMLElement>("[data-measure-item]"),
       );
+      const rightEls = Array.from(
+        row.querySelectorAll<HTMLElement>("[data-measure-right]"),
+      );
       const moreEl = row.querySelector<HTMLElement>("[data-measure-more]");
       if (itemEls.length === 0 || !moreEl) {
         setVisibleCount(maxInline);
@@ -285,14 +445,23 @@ export function Shell({
       const itemWidths = itemEls.map((el) =>
         Math.ceil(el.getBoundingClientRect().width),
       );
+      const rightWidth = rightEls.reduce(
+        (sum, el, idx) =>
+          sum +
+          Math.ceil(el.getBoundingClientRect().width) +
+          (idx > 0 ? gap : 0),
+        0,
+      );
+      const leftAvailable =
+        availableWidth - (rightWidth > 0 ? rightWidth + gap : 0);
       const moreWidth = Math.ceil(moreEl.getBoundingClientRect().width);
 
-      if (navEntries.length <= MAX_INLINE_NAV_ITEMS) {
+      if (leftEntries.length <= MAX_INLINE_NAV_ITEMS) {
         const totalAll =
           itemWidths.reduce((sum, width) => sum + width, 0) +
           gap * Math.max(0, itemWidths.length - 1);
-        if (totalAll <= availableWidth) {
-          setVisibleCount(navEntries.length);
+        if (totalAll <= leftAvailable) {
+          setVisibleCount(leftEntries.length);
           return;
         }
       }
@@ -303,7 +472,7 @@ export function Shell({
         const width = itemWidths[i] ?? 0;
         const withNext = (count === 0 ? 0 : used + gap) + width;
         const neededWithMore = withNext + gap + moreWidth;
-        if (neededWithMore <= availableWidth) {
+        if (neededWithMore <= leftAvailable) {
           used = withNext;
           count += 1;
         } else {
@@ -334,16 +503,59 @@ export function Shell({
       cancelled = true;
       observer?.disconnect();
     };
-  }, [navEntries]);
+  }, [leftEntries, rightEntries]);
 
-  const clampedVisibleCount = Math.min(visibleCount, navEntries.length);
-  const visibleEntries = navEntries.slice(0, clampedVisibleCount);
-  const hiddenEntries = navEntries.slice(clampedVisibleCount);
+  const clampedVisibleCount = Math.min(visibleCount, leftEntries.length);
+  const visibleEntries = leftEntries.slice(0, clampedVisibleCount);
+  const hiddenEntries = leftEntries.slice(clampedVisibleCount);
   const showAllApps =
-    navEntries.length > MAX_INLINE_NAV_ITEMS || hiddenEntries.length > 0;
+    leftEntries.length > MAX_INLINE_NAV_ITEMS || hiddenEntries.length > 0;
   const hasActiveHiddenEntry = hiddenEntries.some((entry) =>
     isNavEntryActive(entry, location.pathname, moduleById),
   );
+
+  function renderNavEntry(entry: NavEntry) {
+    const MenuComponent = moduleById.get(entry.key)?.menuComponent;
+    if (MenuComponent) {
+      return <MenuComponent key={entry.key} label={entry.label} />;
+    }
+
+    const active = isNavEntryActive(entry, location.pathname, moduleById);
+    if (entry.items && entry.items.length > 0) {
+      return (
+        <NavGroupMenu
+          key={entry.key}
+          entry={entry}
+          active={active}
+          pathname={location.pathname}
+        />
+      );
+    }
+
+    if (!entry.to) {
+      return null;
+    }
+
+    return (
+      <NavLink
+        key={entry.key}
+        to={entry.to}
+        end={entry.end}
+        className={cn(
+          "inline-flex h-11 shrink-0 items-center whitespace-nowrap border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none no-underline hover:no-underline fx-transition-fast",
+          entry.accent
+            ? active
+              ? "border-neon bg-orange text-on-orange fx-glow"
+              : "border-orange bg-orange text-on-orange hover:border-neon hover:fx-glow"
+            : active
+              ? "border-neon text-white fx-glow-active"
+              : "border-transparent text-white hover:border-anthracite",
+        )}
+      >
+        {entry.label}
+      </NavLink>
+    );
+  }
 
   const shellModules = modules.filter((module) => module.shell !== undefined);
   const headerControls = shellModules.flatMap((module) =>
@@ -451,63 +663,49 @@ export function Shell({
           </div>
         </div>
 
-        {/* Zeile 2: Hauptmenü (Desktop) */}
-        <div className="hidden border-t border-line-soft md:block">
-          <div className="mx-auto flex h-[var(--head-nav-height)] max-w-[var(--content-width)] items-center px-6">
+        {/* Zeile 2: Hauptmenü (Desktop, auf dem Handy bleiben rechts angepinnte Aktionen sichtbar) */}
+        <div
+          className={cn(
+            "border-t border-line-soft",
+            rightEntries.length === 0 && "hidden md:block",
+          )}
+        >
+          <div className="mx-auto flex h-[var(--head-nav-height)] max-w-[var(--content-width)] items-center px-3 sm:px-6">
             <nav
               ref={navRef}
               aria-label="Hauptnavigation"
-              className="relative flex w-full min-w-0 flex-nowrap items-center gap-1"
+              className="relative flex w-full min-w-0 flex-nowrap items-center justify-end gap-1 md:justify-start"
             >
-              {visibleEntries.map((entry) => {
-                const MenuComponent = moduleById.get(entry.key)?.menuComponent;
-                if (MenuComponent) {
-                  return <MenuComponent key={entry.key} label={entry.label} />;
-                }
+              <div className="hidden min-w-0 flex-nowrap items-center gap-1 md:flex">
+                {visibleEntries.map(renderNavEntry)}
 
-                return (
-                  <NavLink
-                    key={entry.key}
-                    to={entry.to}
-                    end={entry.end}
-                    className={({ isActive }) =>
-                      cn(
-                        "inline-flex h-11 shrink-0 items-center whitespace-nowrap border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none no-underline hover:no-underline fx-transition-fast",
-                        entry.accent
-                          ? isActive
-                            ? "border-neon bg-orange text-on-orange fx-glow"
-                            : "border-orange bg-orange text-on-orange hover:border-neon hover:fx-glow"
-                          : isActive
-                            ? "border-neon text-white fx-glow-active"
-                            : "border-transparent text-white hover:border-anthracite",
-                      )
-                    }
+                {showAllApps && (
+                  <button
+                    type="button"
+                    onClick={openLauncher}
+                    aria-haspopup="dialog"
+                    aria-expanded={launcherOpen}
+                    className={cn(
+                      "inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none text-white fx-transition-fast",
+                      hasActiveHiddenEntry
+                        ? "border-neon fx-glow-active"
+                        : "border-anthracite hover:border-neon hover:fx-glow-soft",
+                    )}
                   >
-                    {entry.label}
-                  </NavLink>
-                );
-              })}
+                    <LayoutGrid
+                      className="h-4 w-4 text-orange"
+                      strokeWidth={2.25}
+                      aria-hidden="true"
+                    />
+                    <span>Alle Apps</span>
+                  </button>
+                )}
+              </div>
 
-              {showAllApps && (
-                <button
-                  type="button"
-                  onClick={openLauncher}
-                  aria-haspopup="dialog"
-                  aria-expanded={launcherOpen}
-                  className={cn(
-                    "inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none text-white fx-transition-fast",
-                    hasActiveHiddenEntry
-                      ? "border-neon fx-glow-active"
-                      : "border-anthracite hover:border-neon hover:fx-glow-soft",
-                  )}
-                >
-                  <LayoutGrid
-                    className="h-4 w-4 text-orange"
-                    strokeWidth={2.25}
-                    aria-hidden="true"
-                  />
-                  <span>Alle Apps</span>
-                </button>
+              {rightEntries.length > 0 && (
+                <div className="flex shrink-0 items-center gap-1 md:ml-auto">
+                  {rightEntries.map(renderNavEntry)}
+                </div>
               )}
 
               {/* Verdeckte Messzeile zur einzeiligen Überlauferkennung ohne Layoutsprung */}
@@ -519,9 +717,10 @@ export function Shell({
                   ref={measureRowRef}
                   className="flex w-max flex-nowrap items-center gap-1"
                 >
-                  {navEntries.map((entry) => {
+                  {leftEntries.map((entry) => {
                     const hasDropdown = Boolean(
-                      moduleById.get(entry.key)?.menuComponent,
+                      moduleById.get(entry.key)?.menuComponent ||
+                        (entry.items && entry.items.length > 0),
                     );
                     return (
                       <span
@@ -539,6 +738,15 @@ export function Shell({
                       </span>
                     );
                   })}
+                  {rightEntries.map((entry) => (
+                    <span
+                      key={entry.key}
+                      data-measure-right=""
+                      className="inline-flex h-11 shrink-0 items-center whitespace-nowrap border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none"
+                    >
+                      {entry.label}
+                    </span>
+                  ))}
                   <span
                     data-measure-more=""
                     className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none"
@@ -559,9 +767,9 @@ export function Shell({
         open={launcherOpen}
         onOpenChange={setLauncherOpen}
         onCloseAutoFocus={restoreLauncherFocus}
-        entries={navEntries}
+        entries={launcherEntries}
         isEntryActive={(entry) =>
-          isNavEntryActive(entry, location.pathname, moduleById)
+          isLauncherEntryActive(entry, location.pathname, moduleById)
         }
         mobileTafelControl={resolvedTafelControl}
       />
@@ -588,7 +796,7 @@ export function Shell({
             IBSO · Normen für Bauvorhaben jenseits von Massage-2(A-B)b
           </span>
           <Link to="/ui" className="text-fg-dim hover:text-accent">
-            Design-System (/ui)
+            Bausteine
           </Link>
         </div>
       </footer>

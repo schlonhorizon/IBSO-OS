@@ -79,13 +79,13 @@ describe("Shell App-Übersicht & Tastaturbedienung", () => {
       );
       expect(dialog).not.toBeNull();
 
-      // Alle 7 Modul-Apps + Bausteine tauchen als Kacheln auf.
+      // Alle 7 Modul-Apps tauchen als Kacheln auf (Bausteine steht im Footer).
       const tiles = Array.from(
         dialog?.querySelectorAll<HTMLAnchorElement>(
           '[data-launcher-tile="true"]',
         ) ?? [],
       );
-      expect(tiles).toHaveLength(8);
+      expect(tiles).toHaveLength(7);
       expect(tiles[1]?.getAttribute("aria-current")).toBe("page");
       expect(document.activeElement).toBe(tiles[1]);
 
@@ -102,7 +102,7 @@ describe("Shell App-Übersicht & Tastaturbedienung", () => {
           new KeyboardEvent("keydown", { key: "End", bubbles: true }),
         );
       });
-      expect(document.activeElement).toBe(tiles[7]);
+      expect(document.activeElement).toBe(tiles[6]);
 
       act(() => {
         document.activeElement?.dispatchEvent(
@@ -183,7 +183,7 @@ describe("Shell App-Übersicht & Tastaturbedienung", () => {
       expect(dialog).not.toBeNull();
       expect(dialog?.className).toContain("h-dvh");
       const tiles = dialog?.querySelectorAll('[data-launcher-tile="true"]');
-      expect(tiles).toHaveLength(4);
+      expect(tiles).toHaveLength(3);
       expect(dialog?.querySelector('[aria-current="page"]')).toBeNull();
       expect(document.activeElement).toBe(tiles?.[0]);
 
@@ -201,6 +201,107 @@ describe("Shell App-Übersicht & Tastaturbedienung", () => {
       });
       expect(dialog?.isConnected).toBe(false);
       await vi.waitFor(() => expect(document.activeElement).toBe(mobileBtn));
+    } finally {
+      act(() => {
+        root.unmount();
+      });
+      container.remove();
+    }
+  });
+
+  it("bedient das Normensystem-Dropdown per Tastatur und gibt Fokus bei Esc zurück", async () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    const dropdownModules: WebModule[] = [
+      {
+        id: "normen",
+        title: "Normen",
+        icon: Boxes,
+        routes: [
+          { path: "/", element: null },
+          { path: "/verzeichnis", element: null },
+          { path: "/neu", element: null },
+        ],
+        menuItems: [
+          {
+            label: "Normensystem",
+            order: 1,
+            items: [
+              { to: "/", label: "Normtafel", end: true },
+              { to: "/verzeichnis", label: "Verzeichnis" },
+            ],
+          },
+          {
+            to: "/neu",
+            label: "+ Neue Norm",
+            order: 90,
+            accent: true,
+            position: "right",
+          },
+        ],
+      },
+    ];
+
+    try {
+      await act(async () => {
+        root.render(
+          <MemoryRouter initialEntries={["/verzeichnis"]}>
+            <ThemeProvider initialTheme="dark">
+              <Shell modules={dropdownModules}>
+                <div>Inhalt</div>
+              </Shell>
+            </ThemeProvider>
+          </MemoryRouter>,
+        );
+      });
+
+      const trigger = Array.from(container.querySelectorAll("button")).find(
+        (btn) => btn.textContent?.includes("Normensystem"),
+      );
+      expect(trigger).toBeDefined();
+      expect(trigger?.className).toContain("border-neon");
+      expect(trigger?.getAttribute("aria-expanded")).toBe("false");
+
+      await act(async () => {
+        trigger?.focus();
+        trigger?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+        );
+      });
+
+      expect(trigger?.getAttribute("aria-expanded")).toBe("true");
+      const menu = document.body.querySelector('[role="menu"]');
+      expect(menu).not.toBeNull();
+      expect(menu?.getAttribute("aria-labelledby")).toBe(trigger?.id);
+
+      const items = Array.from(
+        menu?.querySelectorAll<HTMLAnchorElement>('a[role="menuitem"]') ?? [],
+      );
+      expect(items.map((item) => item.textContent)).toEqual([
+        "Normtafel",
+        "Verzeichnis",
+      ]);
+      expect(items[1]?.getAttribute("aria-current")).toBe("page");
+      expect(document.activeElement).toBe(items[0]);
+
+      await act(async () => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(document.activeElement).toBe(items[1]);
+
+      await act(async () => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(trigger?.getAttribute("aria-expanded")).toBe("false");
+      await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
     } finally {
       act(() => {
         root.unmount();
