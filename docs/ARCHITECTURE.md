@@ -125,6 +125,7 @@ Wofür: Coins (Buchungen auf Ereignisse), Feed (automatische Beiträge), Abzeich
 - REST mit JSON unter `/api/<modul>/…`. Eingaben werden mit dem Zod-Schema aus `shared` geprüft (`@hono/zod-validator`).
 - Fehlerform: `{ "error": { "code": "norm_not_found", "message": "Norm nicht gefunden." } }`, Meldung auf Deutsch.
 - Die Oberfläche ruft die API typsicher über den Hono-Client auf (`hc<AppType>`).
+- **Typsichere Modul-Routen:** Jedes Server-Modul exportiert seinen Router als verkettet definierten Hono-Router (`export const router = new Hono<AppEnv>().get(…).post(…)`), ohne ihn als `Hono` zu typisieren. `core/app.ts` hängt jeden Router ausdrücklich in einer Kette ein (`.route('/api/normen', normen.router)`), und `AppType` ist der Typ genau dieser Kette. So kennt `hc<AppType>` alle Modul-Routen. Das Manifest in `modules.ts` liefert nur `id` und Ereignis-Abonnements.
 - Alle Routen außer `/api/auth/*` und `/healthz` verlangen eine Sitzung. Die Auth-Middleware legt das Profil unter `c.var.profile` ab.
 - Jede Route hat mindestens einen Test.
 
@@ -195,7 +196,7 @@ Sachlich im Ton einer Behörde, gern trocken-komisch (Aktenvermerke, Dienstanwei
 
 ## 11. Sicherheit
 
-- Content-Security-Policy streng: `default-src 'self'`, keine Inline-Skripte, keine externen Quellen.
+- Content-Security-Policy: `default-src 'self'`, `script-src 'self'` (keine Inline-Skripte), keine externen Quellen. Ausnahme für Styles: `style-src 'self' 'unsafe-inline'`, weil Radix (Basis von shadcn/ui) Positionen als Inline-Style setzt und Style-Tags einfügt. Unser eigener Code verwendet trotzdem keine Inline-Styles.
 - Keine Geheimnisse im Repo. PINs, Start-PINs und `SESSION_SECRET` nur in Coolify oder persönlich übergeben.
 - Uploads (später): Größenlimits, Typprüfung anhand des Inhalts, Speicherung außerhalb des Web-Roots.
 
