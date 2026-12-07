@@ -5,6 +5,7 @@ import { basicAuth } from "hono/basic-auth";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import type { AppDatabase } from "../db/client.ts";
+import * as normen from "../modules/normen/index.ts";
 import * as ping from "../modules/ping/index.ts";
 import type { BrowserCredentials } from "./auth/basic.ts";
 import {
@@ -21,6 +22,7 @@ import { createEventEmitter } from "./events.ts";
 
 export type AppEnv = {
   Variables: {
+    db: AppDatabase;
     emit: ReturnType<typeof createEventEmitter>;
     profile: SessionProfile;
     sessionId: string;
@@ -88,6 +90,7 @@ export function createApp({
           403,
         );
       }
+      c.set("db", db);
       c.set("emit", emit);
       await next();
     })
@@ -96,7 +99,8 @@ export function createApp({
     .route("/api/auth", sessionRoutes(db, auth))
     .route("/api/auth/admin", adminAuthRoutes(db))
     .use("/api/*", requirePersonalPin)
-    .route("/api/ping", ping.router);
+    .route("/api/ping", ping.router)
+    .route("/api/normen", normen.router);
   routes.onError((error, c) => {
     if (error instanceof HTTPException) {
       if (error.status === 401) return error.getResponse();

@@ -88,13 +88,20 @@
       var(--truss-line) calc(var(--space-4) - var(--border-thin)) var(--space-4)
     );
 }
-/* Warnstreifen (z. B. Fehlerzustand) */
+/* Warnstreifen (z. B. Fehlerzustand, Plakette) */
 @utility fx-hazard {
   background-image: repeating-linear-gradient(
     -45deg,
     var(--orange) 0 var(--space-1),
     var(--black) var(--space-1) var(--space-2)
   );
+}
+/* Abdunklung über dem Hero-Video für lesbaren Text */
+@utility fx-hero-shade {
+  background-image: var(--hero-scrim);
+}
+@utility fx-hero-shade-wide {
+  background-image: var(--hero-vignette);
 }
 
 /* ---------- Animationen ---------- */

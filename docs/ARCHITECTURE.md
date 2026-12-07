@@ -98,14 +98,14 @@ ibso-os/
 | `sessions` | `id` (zufällig), `profile_id`, `created_at`, `expires_at`, `last_seen_at`, `user_agent` |
 | `events` | `id`, `type`, `actor_id`, `subject_type`, `subject_id`, `data` (JSON), `created_at` |
 
-Modul-Tabellen (Plan): Normen `groups`, `series`, `norms` (ohne Status: jede eingetragene Norm ist gültig); Team `profile_details` (Akte, 1:1 zu `profiles`); später Coins `ledger`, Shop `shop_items`, `inventory`; Feed `posts`, `reactions`, `mentions`; Medien `media_files`; Gebäude `buildings`; Planer `game_progress`. Fremdschlüssel aus Modulen zeigen nur auf Kern-Tabellen oder auf Tabellen desselben Moduls.
+Modul-Tabellen (Plan): Normen `groups`, `series`, `norms`, `normen_meta` (Seed-Zustand; ohne Status: jede eingetragene Norm ist gültig); Team `profile_details` (Akte, 1:1 zu `profiles`); später Coins `ledger`, Shop `shop_items`, `inventory`; Feed `posts`, `reactions`, `mentions`; Medien `media_files`; Gebäude `buildings`; Planer `game_progress`. Fremdschlüssel aus Modulen zeigen nur auf Kern-Tabellen oder auf Tabellen desselben Moduls.
 
 ## 6. Module
 
 Ein Modul besteht aus:
 
-- **Server-Manifest** `apps/server/src/modules/<id>/index.ts`: `id`, Hono-Router (wird unter `/api/<id>` eingehängt), Ereignis-Abonnements.
-- **Web-Manifest** `apps/web/src/modules/<id>/index.ts`: `id`, `title`, `icon`, Routen, optional Menüeintrag `{ label, order }`.
+- **Server-Manifest** `apps/server/src/modules/<id>/index.ts`: `id`, Hono-Router (wird unter `/api/<id>` eingehängt), Ereignis-Abonnements, optionaler `seed`-Hook (`seed?: (db) => void`, wird beim Datenbankstart nach den Migrationen ausgeführt und muss selbst idempotent und einmalig abgesichert sein).
+- **Web-Manifest** `apps/web/src/modules/<id>/index.ts`: `id`, `title`, `icon`, Routen, optional einzelner Menüeintrag `menu: { label, order }` oder mehrere Menüeinträge `menuItems: [{ to, label, order, end?, accent? }]`.
 - **Schemas** in `packages/shared/src/<id>.ts`.
 
 Die Shell registriert alle Manifeste aus einer zentralen Liste (`modules.ts` in Web und Server). Ein neues Modul = neuer Ordner + ein Eintrag in dieser Liste.

@@ -15,6 +15,13 @@
       "when": 1796654863601,
       "tag": "0001_anmeldung",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796668007191,
+      "tag": "0002_normen",
+      "breakpoints": true
     }
   ]
 }

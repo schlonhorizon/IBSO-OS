@@ -75,6 +75,7 @@ const CORE_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["--on-orange", "--neon"],
   ["--on-blue", "--blue"],
   ["--white", "--black"],
+  ["--neon", "--black"],
   ["--black", "--white"],
   ["--white", "--anthracite"],
 ];
@@ -153,6 +154,29 @@ describe("Design-Tokens & Kontrast (WCAG AA >= 4,5:1)", () => {
     const snippet = EFFECTS_CSS.slice(start, end + 1);
     expect(snippet).toContain("var(--border-thin)");
     expect(snippet).not.toMatch(/\b\d+px\b/);
+  });
+
+  it("bezieht die Hero-Abdunklungen aus Effekt-Tokens (--hero-scrim, --hero-vignette)", () => {
+    expect(rootVars["--hero-scrim"]).toContain("linear-gradient");
+    expect(rootVars["--hero-vignette"]).toContain("linear-gradient");
+
+    const shadeStart = EFFECTS_CSS.indexOf("@utility fx-hero-shade {");
+    expect(shadeStart).toBeGreaterThan(-1);
+    const shadeSnippet = EFFECTS_CSS.slice(
+      shadeStart,
+      EFFECTS_CSS.indexOf("}", shadeStart) + 1,
+    );
+    expect(shadeSnippet).toContain("var(--hero-scrim)");
+    expect(shadeSnippet).not.toContain("linear-gradient");
+
+    const wideStart = EFFECTS_CSS.indexOf("@utility fx-hero-shade-wide {");
+    expect(wideStart).toBeGreaterThan(-1);
+    const wideSnippet = EFFECTS_CSS.slice(
+      wideStart,
+      EFFECTS_CSS.indexOf("}", wideStart) + 1,
+    );
+    expect(wideSnippet).toContain("var(--hero-vignette)");
+    expect(wideSnippet).not.toContain("linear-gradient");
   });
 
   it("definiert fx-spin über --dur-slow und stoppt Animationen bei prefers-reduced-motion", () => {

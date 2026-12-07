@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export * from "./auth.ts";
 export type { EventType } from "./events.ts";
+export * from "./normen.ts";
 export {
   type TafelAuthor,
   type TafelDataSnapshot,

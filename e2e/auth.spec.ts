@@ -87,7 +87,12 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
   ).toBeLessThanOrEqual(
     await header.evaluate((element) => element.clientWidth),
   );
-  await expect(page.getByText("Server verbunden.")).toBeVisible();
+  expect((await page.request.get("/api/ping")).status()).toBe(200);
+  await expect(
+    page.getByRole("heading", {
+      name: "Ein Standard für alles, was wir bauen.",
+    }),
+  ).toBeVisible();
   await menu.click();
   await expect(
     page.getByRole("button", { name: "Kollegen einstellen" }),
