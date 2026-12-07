@@ -177,7 +177,7 @@ Quelle für Farben, Schriften und Ränder ist `legacy/public/app.css`. Die **Leu
 - **PIN-Pad** (#4): deutliches Feedback bei falscher und richtiger PIN.
 - **Mainframe-Anzeige** (#3): eine kleine, dauerhafte Anzeige in einer Ecke, dass man mit den IBSO-Mainframes verbunden ist (z. B. `MAINFRAME FFM-01 · VERBUNDEN · 23 ms` mit laufendem Datenpuls). Sie zeigt echte Werte: Antwortzeit von `/api/ping` und bei Verbindungsverlust `VERBINDUNG GETRENNT`. Klein, unaufdringlich, nicht klickbar oder mit einem kleinen Status-Popover.
 - **Werbetafeln** (#7): eigene Welt mit festen Bildschirmfarben, gleich in beiden Modi. Hier sind Glow, Verläufe, Flackern, bewegte Hintergründe und schrille Gestaltung ausdrücklich erlaubt. Die Effekte stecken in eigenen Tokens mit Präfix `--tafel-` und gelten nur innerhalb der Tafeln. Der Schalter „Werbung“ bleibt: Tafeln lassen sich jederzeit abschalten.
-- Weitere kleine Gimmicks im selben Geist (Systemmeldungen, Stempel, Stempelgeräusche ohne Ton) sind willkommen, wenn sie an einer Stelle bleiben und die Arbeit nicht stören. Neue Ausnahmen werden hier eingetragen.
+- Weitere kleine Gimmicks im selben Geist (Systemmeldungen, Stempel, Aktenvermerke) sind willkommen, wenn sie an einer Stelle bleiben und die Arbeit nicht stören. Neue Ausnahmen werden hier eingetragen.
 
 ### Bausteine und Prüfung
 
