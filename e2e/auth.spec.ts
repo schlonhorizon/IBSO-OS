@@ -36,6 +36,17 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
       await page.screenshot({ path: testInfo.outputPath("boot.png") });
     await page.touchscreen.tap(8, 8);
   } else {
+    const bootSkip = page.locator(".boot-skip");
+    await bootSkip.hover();
+    const bootSkipStyle = await bootSkip.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        transitionProperty: style.transitionProperty,
+        boxShadow: style.boxShadow,
+      };
+    });
+    expect(bootSkipStyle.transitionProperty).toBe("transform, opacity");
+    expect(bootSkipStyle.boxShadow).toBe("none");
     await page.keyboard.press("a");
   }
   const login = page.getByRole("heading", { name: "Anmeldung", exact: true });
@@ -108,6 +119,80 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
       name: "Ein Standard für alles, was wir bauen.",
     }),
   ).toBeVisible();
+
+  if (isMobile) {
+    // Kompakte Handy-Leiste: Mainframe nur als Ring, Profil, Menüknopf; kein Überlauf bei 320 px.
+    const originalViewport = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 640 });
+    const mfBox = await mainframe.boundingBox();
+    expect(mfBox?.width ?? 999).toBeLessThanOrEqual(46);
+    expect(mfBox?.height ?? 999).toBeLessThanOrEqual(46);
+    expect(
+      await header.evaluate((element) => element.scrollWidth),
+    ).toBeLessThanOrEqual(
+      await header.evaluate((element) => element.clientWidth),
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+
+    const mobileMenuBtn = header.getByRole("button", {
+      name: "Alle Apps und Menü öffnen",
+    });
+    await expect(mobileMenuBtn).toBeVisible();
+    await mobileMenuBtn.tap();
+    const launcher = page.getByRole("dialog", { name: "App-Übersicht" });
+    await expect(launcher).toBeVisible();
+    await expect(launcher.locator(".tafel-toggle")).toBeVisible();
+    const themeBefore = await page.evaluate(() =>
+      document.documentElement.getAttribute("data-theme"),
+    );
+    await launcher.getByRole("button", { name: /Modus wechseln/ }).click();
+    const themeAfter = await page.evaluate(() =>
+      document.documentElement.getAttribute("data-theme"),
+    );
+    expect(themeAfter).not.toBe(themeBefore);
+    await page.keyboard.press("Escape");
+    await expect(launcher).toHaveCount(0);
+    if (originalViewport) {
+      await page.setViewportSize(originalViewport);
+    }
+  } else {
+    // Zweizeilige Desktop-Kopfleiste: Reihenfolge in Zeile 1 und Zeile 2 darunter.
+    const tafelToggle = header.locator(".tafel-toggle");
+    const themeBtn = header.getByRole("button", { name: /Modus wechseln/ });
+    const nav = header.getByRole("navigation", { name: "Hauptnavigation" });
+    await expect(tafelToggle).toBeVisible();
+    await expect(themeBtn).toBeVisible();
+    await expect(nav).toBeVisible();
+
+    const mfBox = await mainframe.boundingBox();
+    const profileBox = await menu.boundingBox();
+    const tafelBox = await tafelToggle.boundingBox();
+    const themeBox = await themeBtn.boundingBox();
+    const navBox = await nav.boundingBox();
+    expect(mfBox && profileBox && tafelBox && themeBox && navBox).toBeTruthy();
+    if (mfBox && profileBox && tafelBox && themeBox && navBox) {
+      expect(mfBox.x).toBeLessThan(profileBox.x);
+      expect(profileBox.x).toBeLessThan(tafelBox.x);
+      expect(tafelBox.x).toBeLessThan(themeBox.x);
+      expect(navBox.y).toBeGreaterThan(mfBox.y + mfBox.height - 2);
+      expect(navBox.height).toBeLessThanOrEqual(52);
+      // Schalter „Werbung“ bricht nicht um und springt beim Umschalten nicht.
+      expect(tafelBox.height).toBeLessThanOrEqual(46);
+      const themeXBefore = themeBox.x;
+      await tafelToggle.click();
+      const tafelBoxAfter = await tafelToggle.boundingBox();
+      const themeBoxAfter = await themeBtn.boundingBox();
+      expect(
+        Math.abs((tafelBoxAfter?.width ?? 0) - tafelBox.width),
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs((themeBoxAfter?.x ?? 0) - themeXBefore),
+      ).toBeLessThanOrEqual(1);
+      await tafelToggle.click();
+    }
+  }
   await menu.click();
   await expect(
     page.getByRole("button", { name: "Kollegen einstellen" }),

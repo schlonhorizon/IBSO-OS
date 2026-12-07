@@ -4,6 +4,7 @@ import { fetchPing } from "./api";
 
 export const MAINFRAME_NODE = "IBSO-01";
 export const MAINFRAME_POLL_MS = 30_000;
+export const MAINFRAME_LONGEST_STATUS = `MAINFRAME ${MAINFRAME_NODE} · VERBINDUNG GETRENNT`;
 
 export type MainframeState =
   | { status: "checking" }

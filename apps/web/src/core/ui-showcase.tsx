@@ -874,7 +874,7 @@ export function UiShowcase() {
         <SectionHeading
           index="09"
           title="Mainframe-Anzeige"
-          subtitle="Kopfleisten-Anzeige mit rotierendem Kreis · feste Breite ohne Sprung"
+          subtitle="Kopfleisten-Anzeige mit rotierendem Kreis · inhaltsangepasst und stabil ohne Sprung"
         />
         <Panel className="space-y-4">
           <div
@@ -898,11 +898,11 @@ export function UiShowcase() {
           </div>
           <p className="text-sm text-fg-dim">
             Im verbundenen Zustand dreht der grüne Kreis gleichmäßig; bei
-            Verbindungsverlust steht er still und wechselt in die Warnfarbe. Auf
-            schmalen Bildschirmen erscheint kompakt nur Kreis und{" "}
-            <code className="font-mono text-xs text-accent">IBSO-01</code>, die
-            vollständige Meldung öffnet per Tooltip oder Antippen. Bei „Bewegung
-            reduzieren“ steht der Kreis still.
+            Verbindungsverlust steht er still und wechselt in die Warnfarbe. Die
+            Breite am Desktop richtet sich exakt nach der längsten Meldung ohne
+            Leerraum rechts. Auf schmalen Bildschirmen erscheint kompakt nur der
+            Ring, die vollständige Meldung öffnet per Tooltip oder Antippen. Bei
+            „Bewegung reduzieren“ steht der Kreis still.
           </p>
         </Panel>
       </section>

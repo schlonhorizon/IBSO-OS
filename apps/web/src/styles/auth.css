@@ -569,3 +569,38 @@
     }
   }
 }
+
+/* Boot-Schaltfläche: während der Boot-Sequenz auch beim Hover ausschließlich
+   transform und opacity animieren (keine geerbte box-shadow-Transition aus Button). */
+.boot-screen .boot-skip {
+  box-shadow: none;
+  translate: none;
+  transition-property: transform, opacity;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease);
+}
+
+.boot-screen .boot-skip:hover {
+  box-shadow: none;
+  translate: none;
+  transform: translate(var(--nudge), var(--nudge));
+  opacity: 0.9;
+}
+
+.boot-screen .boot-skip:active {
+  box-shadow: none;
+  translate: none;
+  transform: none;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-screen .boot-skip {
+    transition: none;
+  }
+  .boot-screen .boot-skip:hover,
+  .boot-screen .boot-skip:active {
+    transform: none;
+    opacity: 1;
+  }
+}

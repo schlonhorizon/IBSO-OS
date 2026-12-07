@@ -11,6 +11,7 @@ const EFFECTS_CSS = readFileSync(
   "utf8",
 );
 const BASE_CSS = readFileSync(resolve(import.meta.dirname, "base.css"), "utf8");
+const AUTH_CSS = readFileSync(resolve(import.meta.dirname, "auth.css"), "utf8");
 
 const TOKENS_CSS_CLEAN = TOKENS_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
 
@@ -192,5 +193,14 @@ describe("Design-Tokens & Kontrast (WCAG AA >= 4,5:1)", () => {
     );
     expect(reducedStart).toBeGreaterThan(-1);
     expect(BASE_CSS.slice(reducedStart)).toContain("animation: none");
+  });
+
+  it("entfernt die box-shadow-Hover-Transition am Boot-Überspringen-Knopf", () => {
+    const skipStart = AUTH_CSS.indexOf(".boot-screen .boot-skip {");
+    expect(skipStart).toBeGreaterThan(-1);
+    const skipSection = AUTH_CSS.slice(skipStart);
+    expect(skipSection).toContain("transition-property: transform, opacity;");
+    expect(skipSection).toContain("box-shadow: none;");
+    expect(skipSection).not.toMatch(/transition-property:[^;]*box-shadow/);
   });
 });

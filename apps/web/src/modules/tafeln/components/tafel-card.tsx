@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "../../../ui";
-import type { TafelEntry } from "../catalog";
+import { resolveTafelEntryOrFallback, type TafelEntry } from "../catalog";
 import {
   AlertPictogram,
   BeltPictogram,
@@ -319,7 +319,8 @@ export function TafelCard({
   onInteract,
 }: TafelCardProps) {
   const { copyBlueprint, reducedMotion } = useTafeln();
-  const { className, body } = renderInnerContent(entry);
+  const displayEntry = resolveTafelEntryOrFallback(entry);
+  const { className, body } = renderInnerContent(displayEntry);
 
   const overlays = (
     <>
@@ -344,15 +345,15 @@ export function TafelCard({
     </>
   );
 
-  if (entry.id === "fresh") {
+  if (displayEntry.id === "fresh") {
     return (
       <button
         type="button"
         className={className}
-        data-tafel-id={entry.id}
+        data-tafel-id={displayEntry.id}
         title="Bauplanname kopieren"
         onClick={() => {
-          void copyBlueprint(entry.copyText);
+          void copyBlueprint(displayEntry.copyText);
           onInteract?.();
         }}
       >
@@ -363,10 +364,10 @@ export function TafelCard({
   }
 
   const href =
-    entry.id === "mdm"
-      ? entry.employee.href
-      : "href" in entry
-        ? entry.href
+    displayEntry.id === "mdm"
+      ? displayEntry.employee.href
+      : "href" in displayEntry
+        ? displayEntry.href
         : undefined;
 
   if (href) {
@@ -374,7 +375,7 @@ export function TafelCard({
       <Link
         to={href}
         className={className}
-        data-tafel-id={entry.id}
+        data-tafel-id={displayEntry.id}
         onClick={onInteract}
       >
         {body}
@@ -384,7 +385,7 @@ export function TafelCard({
   }
 
   return (
-    <div className={className} data-tafel-id={entry.id}>
+    <div className={className} data-tafel-id={displayEntry.id}>
       {body}
       {overlays}
     </div>

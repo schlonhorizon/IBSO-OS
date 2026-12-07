@@ -612,6 +612,43 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
     expect(htmlWithRoutes).toContain('href="/neu"');
   });
 
+  it("rendert für eine leere Daten-Tafel in TafelCard einen Spruch gleicher Größe statt einer schwarzen Fläche", () => {
+    const client = new QueryClient();
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <TafelnProvider initialData={EMPTY_TAFEL_DATA} initialEnabled>
+            <TafelCard
+              entry={{
+                id: "fresh",
+                format: "s",
+                tone: "neon",
+                isData: true,
+                ibsoId: "",
+                title: "",
+                copyText: "",
+              }}
+            />
+            <TafelCard
+              entry={{
+                id: "mdm",
+                format: "m",
+                tone: "orange",
+                isData: true,
+                employee: { name: "", count: 0, slug: "", photo: "" },
+              }}
+            />
+          </TafelnProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    expect(html).not.toContain('data-tafel-id="fresh"');
+    expect(html).not.toContain('data-tafel-id="mdm"');
+    expect(html).toContain('data-tafel-id="lkw"');
+    expect(html).toContain('data-tafel-id="beton"');
+  });
+
   it("erfüllt WCAG AA (>= 4,5:1) Textkontrast auf allen 16 Tafel-Varianten und Laufband-Chips", () => {
     const css = readFileSync(
       resolve(import.meta.dirname, "tafeln.css"),

@@ -14,7 +14,7 @@
 :root {
   --tafel-mast-width: 258px;
   --tafel-mast-gap: 20px;
-  --tafel-toggle-width: 164px;
+  --tafel-toggle-width: 196px;
 }
 
 /* ---------- Abgeschottete Tafel-Tokens ---------- */
@@ -196,16 +196,25 @@
   --tafel-einblendung-stage-compact: 180px;
 }
 
+@media (max-height: 920px) {
+  .tafel-world {
+    --tafel-slot-s-h: 112px;
+    --tafel-slot-m-h: 196px;
+    --tafel-slot-l-min: 220px;
+    --tafel-slot-l-max: 340px;
+  }
+}
+
 /* ---------- Desktop-Masten (ab 1600 × 800 px) ---------- */
 .tafel-mast {
   display: none;
   position: fixed;
-  top: calc(var(--head-height) + var(--space-3));
+  top: calc(var(--head-height) + var(--space-2));
   z-index: 10;
   width: var(--tafel-mast-width);
   flex-direction: column;
   align-items: center;
-  max-height: calc(100vh - var(--head-height) - var(--space-6));
+  max-height: calc(100vh - var(--head-height) - var(--space-4));
   --tafel-view-w: min(
     var(--content-width),
     calc(100vw - 2 * (var(--tafel-mast-width) + 2 * var(--tafel-mast-gap)))
