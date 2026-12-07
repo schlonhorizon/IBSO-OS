@@ -1,5 +1,12 @@
 import { Popover as RadixPopover } from "radix-ui";
-import { type PointerEvent, useId, useRef, useState } from "react";
+import {
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { cn } from "../ui";
 import {
   formatMainframeDetail,
@@ -8,6 +15,19 @@ import {
   type MainframeState,
   useMainframeStatus,
 } from "./mainframe";
+
+const HOVER_CLOSE_DELAY_MS = 150;
+
+function readSpaceTokenPx(token: `--space-${number}`): number {
+  if (typeof document === "undefined") {
+    return 0;
+  }
+  const raw = getComputedStyle(document.documentElement)
+    .getPropertyValue(token)
+    .trim();
+  const parsed = Number.parseFloat(raw);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
 
 export interface MainframeStatusProps {
   overrideState?: MainframeState;
@@ -88,9 +108,36 @@ export function MainframeStatus({
   const fullStatus = formatMainframeStatus(state);
 
   const [open, setOpen] = useState(false);
+  const [popoverSpacing, setPopoverSpacing] = useState({
+    sideOffset: 0,
+    collisionPadding: 0,
+  });
   const pinnedRef = useRef(false);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverId = useId();
+
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearCloseTimer, [clearCloseTimer]);
+
+  useEffect(() => {
+    const next = {
+      sideOffset: readSpaceTokenPx("--space-1"),
+      collisionPadding: readSpaceTokenPx("--space-2"),
+    };
+    setPopoverSpacing((prev) =>
+      prev.sideOffset === next.sideOffset &&
+      prev.collisionPadding === next.collisionPadding
+        ? prev
+        : next,
+    );
+  }, []);
 
   const isConnected = state.status === "connected";
   const isDisconnected = state.status === "disconnected";
@@ -103,12 +150,14 @@ export function MainframeStatus({
 
   function handleOpenChange(next: boolean) {
     if (!next) {
+      clearCloseTimer();
       pinnedRef.current = false;
       setOpen(false);
     }
   }
 
   function handleToggle() {
+    clearCloseTimer();
     if (pinnedRef.current) {
       pinnedRef.current = false;
       setOpen(false);
@@ -119,14 +168,23 @@ export function MainframeStatus({
   }
 
   function handlePointerEnter(event: PointerEvent<HTMLElement>) {
-    if (event.pointerType === "mouse" && !pinnedRef.current) {
-      setOpen(true);
+    if (event.pointerType === "mouse") {
+      clearCloseTimer();
+      if (!pinnedRef.current) {
+        setOpen(true);
+      }
     }
   }
 
   function handlePointerLeave(event: PointerEvent<HTMLElement>) {
     if (event.pointerType === "mouse" && !pinnedRef.current) {
-      setOpen(false);
+      clearCloseTimer();
+      closeTimerRef.current = setTimeout(() => {
+        closeTimerRef.current = null;
+        if (!pinnedRef.current) {
+          setOpen(false);
+        }
+      }, HOVER_CLOSE_DELAY_MS);
     }
   }
 
@@ -186,10 +244,11 @@ export function MainframeStatus({
       <RadixPopover.Portal>
         <RadixPopover.Content
           id={popoverId}
+          aria-label="Mainframe-Status"
           side="bottom"
           align="end"
-          sideOffset={8}
-          collisionPadding={16}
+          sideOffset={popoverSpacing.sideOffset}
+          collisionPadding={popoverSpacing.collisionPadding}
           data-theme="dark"
           onOpenAutoFocus={(event) => event.preventDefault()}
           onPointerDownOutside={(event) => {
