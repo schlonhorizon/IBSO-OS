@@ -76,7 +76,7 @@ ibso-os/
 | `SESSION_SECRET` | Zufallswert zum Signieren der Sitzungs-Cookies |
 | `TEMP_BASIC_AUTH_USER`, `TEMP_BASIC_AUTH_PASSWORD` | Vorübergehender Schutz von `ibso-next`, bis die PIN-Anmeldung live ist. Sind sie leer, ist der Schutz aus. |
 
-- Coolify: Application `ibso-next` im Projekt „IBSO“, Domain `ibso-next.mainforge.cloud`, Persistent Storage `/data`, Health Check `/healthz`, Auto-Deploy bei Push auf `main`.
+- Coolify: Application `ibso-next` im Projekt „IBSO“, Domain `ibso-os.mainforge.cloud`, Persistent Storage `/data`, Health Check `/healthz`, Auto-Deploy bei Push auf `main`.
 
 ## 5. Datenbank
 
