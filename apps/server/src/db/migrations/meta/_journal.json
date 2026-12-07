@@ -43,6 +43,13 @@
       "when": 1796681837886,
       "tag": "0005_feed",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796686206705,
+      "tag": "0006_coins_shop",
+      "breakpoints": true
     }
   ]
 }
