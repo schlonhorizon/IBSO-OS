@@ -1,1 +1,74 @@
 @import "tailwindcss";
+@import "./tokens.css";
+@import "./effects.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
+@layer base {
+  html {
+    background: var(--bg);
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    min-height: 100vh;
+    background:
+      url("/truss.svg") 0 0 / var(--truss-tile) var(--truss-tile),
+      linear-gradient(
+        var(--grid) var(--border-thin),
+        transparent var(--border-thin)
+      )
+      0 0 / var(--grid-size) var(--grid-size),
+      linear-gradient(
+        90deg,
+        var(--grid) var(--border-thin),
+        transparent var(--border-thin)
+      )
+      0 0 / var(--grid-size) var(--grid-size),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: var(--text-base);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    transition:
+      background-color var(--dur-slow) var(--ease),
+      color var(--dur-slow) var(--ease);
+  }
+
+  a {
+    color: var(--link);
+    text-decoration: none;
+  }
+
+  a:hover {
+    text-decoration: underline;
+  }
+
+  :focus-visible {
+    outline: var(--border) solid var(--blue);
+    outline-offset: var(--border-mid);
+  }
+
+  ::selection {
+    background: var(--orange);
+    color: var(--on-orange);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* „Bewegung reduzieren“: ungelayert schlägt alle @layer-Utilities ohne !important. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none;
+    transition: none;
+    scroll-behavior: auto;
+  }
+}

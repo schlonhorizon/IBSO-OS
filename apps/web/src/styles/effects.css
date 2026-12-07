@@ -1,0 +1,210 @@
+/* Effekte als Tailwind-Utilities. Jede Utility hängt an einem Token aus tokens.css,
+   damit sich Leuchten, Schatten und Bewegung an einer Stelle regeln lassen.
+   Varianten funktionieren wie gewohnt: `hover:fx-glow`, `focus-visible:fx-glow-focus`. */
+
+/* ---------- Leuchten ---------- */
+@utility fx-glow {
+  box-shadow: var(--glow);
+}
+@utility fx-glow-soft {
+  box-shadow: var(--glow-soft);
+}
+@utility fx-glow-active {
+  box-shadow: var(--glow-active);
+}
+@utility fx-glow-focus {
+  box-shadow: var(--glow-focus);
+}
+@utility fx-glow-danger {
+  box-shadow: var(--glow-danger);
+}
+@utility fx-glow-success {
+  box-shadow: var(--glow-success);
+}
+@utility fx-text-glow {
+  text-shadow: var(--text-glow);
+}
+
+/* ---------- Harte Schatten (versetzt, ohne Unschärfe) ---------- */
+@utility fx-shadow-hard {
+  box-shadow: var(--shadow-hard);
+}
+@utility fx-shadow-hard-accent {
+  box-shadow: var(--shadow-hard-accent);
+}
+@utility fx-shadow-hard-danger {
+  box-shadow: var(--shadow-hard-danger);
+}
+@utility fx-shadow-none {
+  box-shadow: none;
+}
+
+/* ---------- Bewegung (nur transform, opacity, Farben, Schatten) ---------- */
+@utility fx-transition {
+  transition-property:
+    translate, scale, transform, opacity, color, background-color, border-color,
+    outline-color, box-shadow, text-shadow;
+  transition-duration: var(--dur);
+  transition-timing-function: var(--ease);
+}
+@utility fx-transition-fast {
+  transition-property:
+    translate, scale, transform, opacity, color, background-color, border-color,
+    outline-color, box-shadow, text-shadow;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease);
+}
+/* Anheben (Kacheln, Karten) */
+@utility fx-lift {
+  translate: 0 var(--lift);
+}
+/* Schräg anheben, passend zum harten Schatten unten rechts */
+@utility fx-nudge {
+  translate: var(--nudge) var(--nudge);
+}
+@utility fx-press {
+  translate: 0 0;
+  scale: 0.96;
+}
+
+/* ---------- Struktur aus dem Spiel ---------- */
+/* Neonlinie unter dem Kopf */
+@utility fx-neonline {
+  height: var(--border);
+  background: var(--neon);
+  box-shadow: var(--glow);
+}
+/* Fachwerk-Muster (Diagonalen wie ein Träger) */
+@utility fx-truss {
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      transparent 0 calc(var(--space-4) - var(--border-thin)),
+      var(--truss-line) calc(var(--space-4) - var(--border-thin)) var(--space-4)
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0 calc(var(--space-4) - var(--border-thin)),
+      var(--truss-line) calc(var(--space-4) - var(--border-thin)) var(--space-4)
+    );
+}
+/* Warnstreifen (z. B. Fehlerzustand) */
+@utility fx-hazard {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--orange) 0 var(--space-1),
+    var(--black) var(--space-1) var(--space-2)
+  );
+}
+
+/* ---------- Animationen ---------- */
+@keyframes fx-pulse-bar {
+  0%,
+  100% {
+    scale: 1 0.25;
+  }
+  50% {
+    scale: 1 1;
+  }
+}
+@keyframes fx-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.25;
+  }
+}
+@keyframes fx-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  20%,
+  60% {
+    translate: calc(var(--space-1) * -1) 0;
+  }
+  40%,
+  80% {
+    translate: var(--space-1) 0;
+  }
+}
+@keyframes fx-flash {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes fx-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-1));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes fx-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fx-load {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 250% 0;
+  }
+}
+
+@utility fx-pulse-bar {
+  transform-origin: bottom;
+  animation: fx-pulse-bar calc(var(--dur-slow) * 3) var(--ease) infinite;
+}
+@utility fx-blink {
+  animation: fx-blink calc(var(--dur-slow) * 4) steps(1, end) infinite;
+}
+@utility fx-shake {
+  animation: fx-shake var(--dur-slow) var(--ease) 2;
+}
+@utility fx-flash {
+  animation: fx-flash calc(var(--dur-slow) * 2) var(--ease) both;
+}
+@utility fx-enter {
+  animation: fx-enter var(--dur) var(--ease) backwards;
+}
+@utility fx-fade {
+  animation: fx-fade var(--dur) var(--ease) both;
+}
+@utility fx-load {
+  animation: fx-load calc(var(--dur-slow) * 4) var(--ease) infinite;
+}
+@utility fx-delay-1 {
+  animation-delay: calc(var(--dur-slow) * -0.7);
+}
+@utility fx-delay-2 {
+  animation-delay: calc(var(--dur-slow) * -1.4);
+}
+@utility fx-delay-3 {
+  animation-delay: calc(var(--dur-slow) * -2.1);
+}
+
+/* ---------- Schriftbreite (Archivo variabel) ---------- */
+@utility font-wide {
+  font-stretch: var(--stretch-wide);
+}
+@utility font-wider {
+  font-stretch: var(--stretch-wider);
+}

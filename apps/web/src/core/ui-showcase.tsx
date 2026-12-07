@@ -1,0 +1,856 @@
+import {
+  ArrowRight,
+  Bell,
+  Copy,
+  Layers,
+  Monitor,
+  Plus,
+  ShieldAlert,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react";
+import { useState } from "react";
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  LoadingState,
+  Panel,
+  PanelHeader,
+  PanelTitle,
+  PinPad,
+  type PinPadStatus,
+  SegmentedControl,
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+  STATUS_BADGE_LABEL,
+  Textarea,
+  Tile,
+  TileCode,
+  TileMeta,
+  TileTitle,
+  Toggle,
+  useToast,
+} from "../ui";
+import { useTheme } from "./theme";
+
+const CORE_SWATCHES = [
+  { name: "Orange", token: "--orange", className: "bg-orange text-on-orange" },
+  { name: "Neon", token: "--neon", className: "bg-neon text-on-orange" },
+  { name: "Blau", token: "--blue", className: "bg-blue text-on-blue" },
+  { name: "Schwarz", token: "--black", className: "bg-black text-white" },
+  { name: "Weiß", token: "--white", className: "bg-white text-black" },
+  {
+    name: "Anthrazit",
+    token: "--anthracite",
+    className: "bg-anthracite text-white",
+  },
+] as const;
+
+const SURFACE_SWATCHES = [
+  { name: "Hintergrund", token: "--bg", className: "bg-bg text-fg" },
+  { name: "Fläche", token: "--surface", className: "bg-surface text-fg" },
+  {
+    name: "Fläche 2",
+    token: "--surface-2",
+    className: "bg-surface-2 text-fg",
+  },
+  { name: "Kachel", token: "--tile-bg", className: "bg-tile text-tile-ink" },
+  {
+    name: "Akzenttext",
+    token: "--accent-text",
+    className: "bg-surface text-accent",
+  },
+  { name: "Gefahr", token: "--danger", className: "bg-danger text-on-danger" },
+  {
+    name: "Erfolg",
+    token: "--success",
+    className: "bg-success text-on-success",
+  },
+] as const;
+
+const SAMPLE_TILES = [
+  {
+    code: "IBSO-100",
+    title: "Fundamentraster und Ausrichtung an Weltkoordinaten",
+    series: "100er · Rohbau",
+    count: "14 Normen",
+    accent: "orange" as const,
+  },
+  {
+    code: "IBSO-900",
+    title: "Sondervorschriften für saisonale Baustellenobjekte",
+    series: "900er · Sonderbau",
+    count: "3 Normen",
+    accent: "blue" as const,
+  },
+  {
+    code: "IBSO-000",
+    title: "Allgemeine Grundsätze und archivierte Bestandsakten",
+    series: "000er · Archiv",
+    count: "6 Normen",
+    accent: "neutral" as const,
+  },
+] as const;
+
+function SectionHeading({
+  index,
+  title,
+  subtitle,
+}: {
+  index: string;
+  title: string;
+  subtitle: string;
+}) {
+  return (
+    <div className="mb-6">
+      <p className="mb-1.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
+        {index} · BAUSTEINE
+      </p>
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b-[length:var(--border)] border-line pb-3">
+        <h2 className="min-w-0 wrap-anywhere text-2xl font-black font-wider uppercase leading-tight text-fg sm:text-3xl">
+          {title}
+        </h2>
+        <p className="min-w-0 text-sm text-fg-dim">{subtitle}</p>
+      </div>
+    </div>
+  );
+}
+
+export function UiShowcase() {
+  const { theme, toggleTheme } = useTheme();
+  const { toast } = useToast();
+
+  const [segmentValue, setSegmentValue] = useState<
+    "alle" | "gueltig" | "entwurf"
+  >("gueltig");
+  const [seriesValue, setSeriesValue] = useState("100");
+  const [tafelDemoOn, setTafelDemoOn] = useState(true);
+  const [compactDemoOn, setCompactDemoOn] = useState(false);
+  const [pinValue, setPinValue] = useState("42");
+  const [pinStatus, setPinStatus] = useState<PinPadStatus>("idle");
+
+  async function handleCopySampleCode() {
+    const sampleCode = "IBSO-104";
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(sampleCode);
+        toast({
+          title: "Kennung kopiert",
+          description: `${sampleCode} wurde in die Zwischenablage kopiert.`,
+          variant: "success",
+        });
+        return;
+      }
+    } catch {
+      // Fallback below when clipboard access is blocked
+    }
+    toast({
+      title: "Zwischenablage nicht verfügbar",
+      description: `Kennung ${sampleCode} konnte in dieser Umgebung nicht kopiert werden.`,
+      variant: "danger",
+    });
+  }
+
+  return (
+    <div className="space-y-14">
+      <header className="space-y-4">
+        <p className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
+          IBSO-OS · DESIGN-SYSTEM · /UI
+        </p>
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div className="min-w-0">
+            <h1 className="wrap-anywhere text-3xl font-black font-wider uppercase leading-[0.95] tracking-[-0.02em] text-fg sm:text-6xl">
+              Bausteine &amp; Tokens
+            </h1>
+            <p className="mt-3 max-w-2xl text-base text-fg-dim">
+              Verbindliche Oberflächenelemente für alle IBSO-Module. Farben,
+              Schriften, Ränder, Schatten und Leuchteffekte stammen
+              ausschließlich aus den Tokens in{" "}
+              <code className="font-mono text-sm text-accent">tokens.css</code>.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Badge variant="accent" fixedWidth>
+              Modus: {theme === "dark" ? "Dunkel" : "Hell"}
+            </Badge>
+            <Button variant="default" onClick={toggleTheme}>
+              <SlidersHorizontal className="h-4 w-4" strokeWidth={2.25} />
+              Modus umschalten
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* 01 · Farben & Tokens */}
+      <section aria-label="Farben und Tokens">
+        <SectionHeading
+          index="01"
+          title="Farben & Tokens"
+          subtitle="Grundwerte und semantische Flächen mit Kontrast ≥ 4,5:1"
+        />
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {CORE_SWATCHES.map((swatch) => (
+              <div
+                key={swatch.token}
+                className="min-w-0 border-[length:var(--border)] border-line bg-surface"
+              >
+                <div
+                  className={`flex h-16 items-end p-2.5 wrap-anywhere font-mono text-xs font-bold ${swatch.className}`}
+                >
+                  {swatch.token}
+                </div>
+                <div className="px-2.5 py-2 wrap-anywhere text-xs font-extrabold font-wide uppercase text-fg">
+                  {swatch.name}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+            {SURFACE_SWATCHES.map((swatch) => (
+              <div
+                key={swatch.token}
+                className="min-w-0 border-[length:var(--border)] border-line bg-surface"
+              >
+                <div
+                  className={`flex h-14 items-end border-b border-line-soft p-2 font-mono text-[11px] font-bold ${swatch.className}`}
+                >
+                  Aa 4.5:1
+                </div>
+                <div className="p-2">
+                  <div className="wrap-anywhere text-xs font-extrabold font-wide uppercase text-fg">
+                    {swatch.name}
+                  </div>
+                  <div className="wrap-anywhere font-mono text-[11px] text-fg-faint">
+                    {swatch.token}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 02 · Typografie */}
+      <section aria-label="Typografie">
+        <SectionHeading
+          index="02"
+          title="Typografie"
+          subtitle="Archivo variabel lokal · IBM Plex Mono für Kennzahlen und IDs"
+        />
+        <Panel>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div className="min-w-0 space-y-3">
+              <p className="wrap-anywhere font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
+                ÜBERSCHRIFTEN · ARCHIVO 800–900 · 112–125 %
+              </p>
+              <p className="wrap-anywhere text-2xl font-black font-wider uppercase leading-none text-fg sm:text-4xl">
+                IBSO-104 Normtafel
+              </p>
+              <p className="wrap-anywhere text-xl font-black font-wide uppercase leading-tight text-fg sm:text-2xl">
+                Sektor West · Haupttrasse
+              </p>
+              <p className="text-base text-fg-dim">
+                Fließtext in Archivo normaler Breite (16 px, Zeilenhöhe 1,5).
+                Kein Leuchten auf Fließtext, sachlicher Behördenton und klare
+                Lesbarkeit in beiden Modi.
+              </p>
+            </div>
+            <div className="min-w-0 space-y-3 border-t border-line-soft pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-6">
+              <p className="wrap-anywhere font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
+                KENNZEICHEN · IBM PLEX MONO
+              </p>
+              <p className="wrap-anywhere font-mono text-xl font-bold text-accent sm:text-2xl">
+                IBSO-204-A · REV 03
+              </p>
+              <p className="wrap-anywhere font-mono text-sm font-medium text-fg">
+                KOORDINATEN: -142 880 / +64 120 · HÖHE +48 M
+              </p>
+              <p className="wrap-anywhere font-mono text-xs uppercase tracking-[0.08em] text-fg-faint">
+                AKTENVERMERK · PRÜFUNG DURCH HAUPTQUARTIER MASSAGE-2(A-B)B
+              </p>
+            </div>
+          </div>
+        </Panel>
+      </section>
+
+      {/* 03 · Buttons & Badges */}
+      <section aria-label="Buttons und Status-Badges">
+        <SectionHeading
+          index="03"
+          title="Buttons & Badges"
+          subtitle="Harte Schatten, dosiertes Leuchten bei Hover, keine Sprünge"
+        />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Panel>
+            <PanelHeader>
+              <PanelTitle>Buttons</PanelTitle>
+            </PanelHeader>
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center gap-3">
+                <Button variant="primary">
+                  <Plus className="h-4 w-4" strokeWidth={2.5} />
+                  Primäraktion
+                </Button>
+                <Button variant="default">Standard</Button>
+                <Button variant="ghost">Ghost</Button>
+                <Button variant="danger">
+                  <Trash2 className="h-4 w-4" strokeWidth={2.5} />
+                  Zurückziehen
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button variant="default" size="sm">
+                  Klein
+                </Button>
+                <Button variant="default" size="md">
+                  Mittel
+                </Button>
+                <Button variant="default" size="lg">
+                  Groß
+                  <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Kennung IBSO-104 kopieren"
+                  title="Kennung IBSO-104 kopieren"
+                  onClick={() => void handleCopySampleCode()}
+                >
+                  <Copy className="h-4 w-4" strokeWidth={2.5} />
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button variant="primary" disabled>
+                  Primär gesperrt
+                </Button>
+                <Button variant="default" disabled>
+                  Standard gesperrt
+                </Button>
+              </div>
+            </div>
+          </Panel>
+
+          <Panel>
+            <PanelHeader>
+              <PanelTitle>Badges (Status)</PanelTitle>
+            </PanelHeader>
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center gap-3">
+                <Badge variant="draft">{STATUS_BADGE_LABEL.draft}</Badge>
+                <Badge variant="valid">{STATUS_BADGE_LABEL.valid}</Badge>
+                <Badge variant="withdrawn">
+                  {STATUS_BADGE_LABEL.withdrawn}
+                </Badge>
+                <Badge variant="neutral">Archiv</Badge>
+                <Badge variant="accent">Priorität</Badge>
+              </div>
+              <p className="text-sm text-fg-dim">
+                Status-Badges kennzeichnen den Stand einer Norm im Verzeichnis
+                und in der Detailansicht. Alle Varianten erfüllen 4,5:1 Kontrast
+                in Hell und Dunkel.
+              </p>
+            </div>
+          </Panel>
+        </div>
+      </section>
+
+      {/* 04 · Kacheln, Karten & Panels */}
+      <section aria-label="Kacheln, Karten und Panels">
+        <SectionHeading
+          index="04"
+          title="Kacheln, Karten & Panels"
+          subtitle="Kacheln bleiben im Dunkelmodus dunkel · Hover-Lift ohne Layoutsprung"
+        />
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {SAMPLE_TILES.map((tile) => (
+              <Tile key={tile.code} accent={tile.accent}>
+                <TileCode>{tile.code}</TileCode>
+                <TileTitle>{tile.title}</TileTitle>
+                <TileMeta>
+                  <span>{tile.series}</span>
+                  <strong className="font-mono text-tile-ink">
+                    {tile.count}
+                  </strong>
+                </TileMeta>
+              </Tile>
+            ))}
+            <Tile variant="empty" asChild>
+              <button
+                type="button"
+                onClick={() =>
+                  toast({
+                    title: "Neue Serie vormerken",
+                    description: "Die Serienanlage folgt in Modul Normen (#5).",
+                  })
+                }
+              >
+                <Plus className="h-4 w-4" strokeWidth={2.5} />
+                Neue Serie anlegen
+              </button>
+            </Tile>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <Card interactive>
+              <CardHeader>
+                <div className="min-w-0">
+                  <CardTitle>Interaktive Karte</CardTitle>
+                  <CardDescription>
+                    Harter Schatten und kontrolliertes Anheben beim Überfahren.
+                  </CardDescription>
+                </div>
+                <Badge variant="valid">Gültig</Badge>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-fg-dim">
+                  Karten tragen strukturierte Modulinhalte, Kennzahlen oder
+                  Übersichten ohne unnötige Dekoration.
+                </p>
+              </CardContent>
+              <CardFooter>
+                <span className="font-mono text-xs font-bold uppercase text-accent">
+                  SEKTION A · 12 ELEMENTE
+                </span>
+              </CardFooter>
+            </Card>
+
+            <Panel accent="orange">
+              <PanelHeader>
+                <PanelTitle>Panel mit oranger Kante</PanelTitle>
+                <Badge variant="neutral">Bauvorschrift</Badge>
+              </PanelHeader>
+              <p className="text-sm text-fg-dim">
+                Panels fassen Formulare, Filterleisten oder Detailansichten
+                zusammen. Die optionale 6-px-Kante links markiert wichtige
+                Arbeitsbereiche.
+              </p>
+            </Panel>
+
+            <Panel accent="blue">
+              <PanelHeader>
+                <PanelTitle>Panel mit blauer Kante</PanelTitle>
+                <Badge variant="valid">Hinweis</Badge>
+              </PanelHeader>
+              <p className="text-sm text-fg-dim">
+                Die blaue Akzentkante hebt Hinweise, Querverweise und ergänzende
+                Systeminformationen visuell ab.
+              </p>
+            </Panel>
+          </div>
+        </div>
+      </section>
+
+      {/* 05 · Formulare & Auswahl */}
+      <section aria-label="Formulare und Auswahl">
+        <SectionHeading
+          index="05"
+          title="Formulare & Auswahl"
+          subtitle="Kein Glow im Ruhezustand · Blauer Fokusrahmen bei Eingabe"
+        />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Panel className="space-y-4">
+            <PanelHeader>
+              <PanelTitle>Eingabefelder</PanelTitle>
+            </PanelHeader>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field
+                label="Norm-Kennung"
+                htmlFor="demo-code"
+                hint="Automatisch fortlaufend je Serie."
+                required
+              >
+                <Input
+                  id="demo-code"
+                  mono
+                  required
+                  defaultValue="IBSO-104"
+                  placeholder="IBSO-000"
+                />
+              </Field>
+
+              <Field
+                label="Serie"
+                htmlFor="demo-series"
+                hint="Auswahl über Radix Select."
+              >
+                <Select value={seriesValue} onValueChange={setSeriesValue}>
+                  <SelectTrigger id="demo-series" aria-label="Serie auswählen">
+                    <SelectValue placeholder="Serie wählen …" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectLabel>Hauptgruppen</SelectLabel>
+                      <SelectItem value="100">
+                        100er · Rohbau &amp; Raster
+                      </SelectItem>
+                      <SelectItem value="200">
+                        200er · Logistik &amp; Bänder
+                      </SelectItem>
+                      <SelectItem value="300">
+                        300er · Energieversorgung
+                      </SelectItem>
+                    </SelectGroup>
+                    <SelectSeparator />
+                    <SelectGroup>
+                      <SelectLabel>Sonderbereiche</SelectLabel>
+                      <SelectItem value="900">900er · Sonderbau</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
+
+            <Field
+              label="Titel mit Validierungsfehler"
+              htmlFor="demo-error"
+              error="Mindestens 4 Zeichen erforderlich."
+            >
+              <Input id="demo-error" aria-invalid="true" defaultValue="HQ" />
+            </Field>
+
+            <Field label="Kurzbeschreibung (kompakt)" htmlFor="demo-desc-short">
+              <Textarea
+                id="demo-desc-short"
+                size="short"
+                placeholder="Knappe Zusammenfassung der Bauvorschrift …"
+              />
+            </Field>
+
+            <Field
+              label="Ausführliche Begründung (Standard)"
+              htmlFor="demo-desc"
+              hint="Standardhöhe für mehrzeilige Normtexte und Ausnahmen."
+            >
+              <Textarea
+                id="demo-desc"
+                placeholder="Technische Vorgaben, Abstände und Ausnahmen dokumentieren …"
+              />
+            </Field>
+          </Panel>
+
+          <Panel className="space-y-6">
+            <PanelHeader>
+              <PanelTitle>Umschalter &amp; Segmente</PanelTitle>
+            </PanelHeader>
+
+            <Field label="Status-Filter (Segmented Control)">
+              <SegmentedControl
+                ariaLabel="Status filtern"
+                value={segmentValue}
+                onValueChange={setSegmentValue}
+                options={[
+                  { value: "alle", label: "Alle" },
+                  { value: "gueltig", label: "Gültig" },
+                  { value: "entwurf", label: "Entwurf" },
+                ]}
+              />
+            </Field>
+
+            <div className="space-y-3">
+              <p className="text-[11px] font-extrabold font-wide uppercase tracking-[0.1em] text-fg-dim">
+                Toggle mit fester Zustandsbreite (kein Springen)
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Toggle
+                  label="Tafeln"
+                  icon={<Monitor className="h-4 w-4" strokeWidth={2.25} />}
+                  pressed={tafelDemoOn}
+                  onPressedChange={setTafelDemoOn}
+                />
+                <Toggle
+                  label="Kompakt"
+                  icon={<Layers className="h-4 w-4" strokeWidth={2.25} />}
+                  pressed={compactDemoOn}
+                  onPressedChange={setCompactDemoOn}
+                />
+                <Toggle label="Gesperrt" pressed={false} disabled />
+              </div>
+            </div>
+
+            <div
+              data-theme="dark"
+              className="min-w-0 border-[length:var(--border)] border-line bg-black p-4 text-white"
+            >
+              <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-fg-dim">
+                Vorschau im dunklen Kopf-Kontext
+              </p>
+              <Toggle
+                label="Tafel-Anzeige"
+                icon={<Monitor className="h-4 w-4" strokeWidth={2.25} />}
+                pressed={tafelDemoOn}
+                onPressedChange={setTafelDemoOn}
+                className="border-anthracite bg-transparent text-white"
+              />
+            </div>
+          </Panel>
+        </div>
+      </section>
+
+      {/* 06 · Avatare, Dialog & Toast */}
+      <section aria-label="Avatare, Dialog und Toast">
+        <SectionHeading
+          index="06"
+          title="Avatare, Dialog & Toast"
+          subtitle="Eckige Rahmen, klares Fokusmanagement ohne Milchglas"
+        />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Panel className="space-y-5">
+            <PanelHeader>
+              <PanelTitle>Avatare</PanelTitle>
+            </PanelHeader>
+            <div className="flex flex-wrap items-end gap-4">
+              <Avatar src="/team/schlon.jpg" alt="Schlon" size="xs" />
+              <Avatar src="/team/tom.jpg" alt="Tom" size="sm" />
+              <Avatar src="/team/grill.jpg" alt="Grill" size="md" />
+              <Avatar src="/team/flxwdns.jpg" alt="FlxwDNS" size="lg" />
+              <Avatar
+                src="/team/rudolf.jpg"
+                alt="Rudolf der Schneemann"
+                size="xl"
+                highlight
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-3 border-t border-line-soft pt-4">
+              <Avatar alt="Ficsit Pioneer" size="sm" />
+              <Avatar alt="IBSO Leitung" size="md" highlight />
+              <span className="font-mono text-xs text-fg-faint">
+                Fallback-Initialen bei fehlendem Foto
+              </span>
+            </div>
+          </Panel>
+
+          <Panel className="space-y-5">
+            <PanelHeader>
+              <PanelTitle>Dialog &amp; Meldungen</PanelTitle>
+            </PanelHeader>
+            <div className="flex flex-wrap items-center gap-3">
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button variant="primary">Dialog öffnen</Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Norm bestätigen</DialogTitle>
+                    <DialogDescription>
+                      Die Freigabe protokolliert dein Profil als
+                      verantwortlichen Urheber im Ereignislog.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <p className="text-sm text-fg-dim">
+                    Diese Vorschau zeigt den Radix-Dialog im IBSO-Stil mit
+                    scharfer Kante, Neonrahmen und dunkler Überlagerung ohne
+                    Weichzeichner.
+                  </p>
+                  <DialogFooter>
+                    <DialogClose asChild>
+                      <Button variant="ghost">Abbrechen</Button>
+                    </DialogClose>
+                    <DialogClose asChild>
+                      <Button
+                        variant="primary"
+                        onClick={() =>
+                          toast({
+                            title: "Vorgang bestätigt",
+                            description: "Aktenvermerk wurde lokal vermerkt.",
+                            variant: "success",
+                          })
+                        }
+                      >
+                        Freigeben
+                      </Button>
+                    </DialogClose>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button variant="default">Breiter Dialog</Button>
+                </DialogTrigger>
+                <DialogContent size="lg">
+                  <DialogHeader>
+                    <DialogTitle>Serien-Details bearbeiten</DialogTitle>
+                    <DialogDescription>
+                      Breite Variante (680 px) für Formulare mit mehreren
+                      Spalten.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field label="Präfix" htmlFor="dlg-prefix">
+                      <Input id="dlg-prefix" mono defaultValue="IBSO-400" />
+                    </Field>
+                    <Field label="Bezeichnung" htmlFor="dlg-name">
+                      <Input id="dlg-name" defaultValue="Schienenverkehr" />
+                    </Field>
+                  </div>
+                  <DialogFooter>
+                    <DialogClose asChild>
+                      <Button variant="default">Schließen</Button>
+                    </DialogClose>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 border-t border-line-soft pt-4">
+              <Button
+                variant="default"
+                onClick={() =>
+                  toast({
+                    title: "Hinweis aus dem Hauptquartier",
+                    description: "Normtafel wurde synchronisiert.",
+                  })
+                }
+              >
+                <Bell className="h-4 w-4" strokeWidth={2.25} />
+                Toast Hinweis
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  toast({
+                    title: "Norm gespeichert",
+                    description: "IBSO-104 steht im Verzeichnis bereit.",
+                    variant: "success",
+                  })
+                }
+              >
+                Toast Erfolg
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() =>
+                  toast({
+                    title: "Zugriff abgelehnt",
+                    description: "Fehlende Berechtigung für diese Serie.",
+                    variant: "danger",
+                  })
+                }
+              >
+                <ShieldAlert className="h-4 w-4" strokeWidth={2.25} />
+                Toast Fehler
+              </Button>
+            </div>
+          </Panel>
+        </div>
+      </section>
+
+      {/* 07 · PIN-Pad */}
+      <section aria-label="PIN-Pad">
+        <SectionHeading
+          index="07"
+          title="PIN-Pad"
+          subtitle="Optik und Eingabe (Anmelde-Logik folgt in #4) · Tastatur 0–9 nutzbar"
+        />
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[auto_minmax(0,1fr)]">
+          <PinPad
+            value={pinValue}
+            onChange={(next) => {
+              setPinValue(next);
+              if (pinStatus !== "idle" && pinStatus !== "locked") {
+                setPinStatus("idle");
+              }
+            }}
+            onComplete={(completed) =>
+              toast({
+                title: "PIN vollständig eingegeben",
+                description: `${completed.length} Stellen erfasst (Demo ohne Prüfung).`,
+              })
+            }
+            status={pinStatus}
+          />
+          <Panel className="min-w-0 space-y-4">
+            <PanelHeader>
+              <PanelTitle>Zustands-Vorschau</PanelTitle>
+            </PanelHeader>
+            <Field label="PIN-Pad-Zustand simulieren">
+              <SegmentedControl
+                ariaLabel="PIN-Pad-Zustand"
+                value={pinStatus}
+                onValueChange={setPinStatus}
+                options={[
+                  { value: "idle", label: "Bereit" },
+                  { value: "success", label: "Erfolg" },
+                  { value: "error", label: "Fehler" },
+                  { value: "locked", label: "Gesperrt" },
+                ]}
+              />
+            </Field>
+            <p className="text-sm text-fg-dim">
+              Das PIN-Pad unterstützt Maus-, Touch- und Tastatureingaben
+              (Ziffern, Backspace, Escape). Im Fehlerzustand wackelt die Anzeige
+              per <code className="font-mono text-xs">fx-shake</code>{" "}
+              (deaktiviert bei „Bewegung reduzieren“).
+            </p>
+            <p className="font-mono text-xs uppercase text-fg-faint">
+              Aktuelle Eingabelänge: {pinValue.length} / 4 Stellen
+            </p>
+          </Panel>
+        </div>
+      </section>
+
+      {/* 08 · Lade-, Fehler- & Leerzustände */}
+      <section aria-label="Lade-, Fehler- und Leerzustände">
+        <SectionHeading
+          index="08"
+          title="Lade-, Fehler- & Leerzustände"
+          subtitle="Einheitliche Rückmeldungen in Shell und Modulen"
+        />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <LoadingState
+            label="Normverzeichnis wird abgerufen …"
+            detail="Verbindung zum lokalen IBSO-Speicher besteht."
+          />
+          <ErrorState
+            title="Abruf fehlgeschlagen"
+            message="Die angeforderten Daten konnten nicht vom Server geladen werden."
+            onRetry={() =>
+              toast({
+                title: "Abruf wiederholt",
+                description: "Testaktion aus der Fehlerkarte ausgelöst.",
+              })
+            }
+          />
+          <EmptyState
+            title="Keine Einträge"
+            description="Für die gewählten Filter liegt noch keine Norm im Verzeichnis vor."
+            action={
+              <Button variant="ghost" size="sm">
+                Filter zurücksetzen
+              </Button>
+            }
+          />
+        </div>
+      </section>
+    </div>
+  );
+}
