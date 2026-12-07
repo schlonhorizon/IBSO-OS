@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Code prüfen und bauen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ">=22.22.0 <23"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm biome check
+      - run: pnpm -r typecheck
+      - run: pnpm -r test
+      - run: pnpm -r build
+
+  docker:
+    name: Docker-Image und Healthcheck
+    runs-on: ubuntu-latest
+    needs: checks
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --tag ibso-os:ci .
+      - name: Container starten und abfragen
+        run: |
+          docker run --detach --name ibso-os --publish 127.0.0.1::3000 ibso-os:ci
+          trap 'docker logs ibso-os; docker rm --force ibso-os' EXIT
+          origin="http://$(docker port ibso-os 3000/tcp)"
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 "$origin/healthz"
+          curl --fail --silent --show-error "$origin/api/ping"
+          curl --fail --silent --show-error "$origin/norm/42" | grep -F '<title>IBSO-OS</title>'
