@@ -20,6 +20,9 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
   Dialog,
   DialogClose,
   DialogContent,
@@ -154,6 +157,8 @@ export function UiShowcase() {
   const [compactDemoOn, setCompactDemoOn] = useState(false);
   const [pinValue, setPinValue] = useState("42");
   const [pinStatus, setPinStatus] = useState<PinPadStatus>("idle");
+  const [headingOpen, setHeadingOpen] = useState(true);
+  const [barOpen, setBarOpen] = useState(true);
 
   async function handleCopySampleCode() {
     const sampleCode = "IBSO-104";
@@ -889,6 +894,64 @@ export function UiShowcase() {
             reduzieren“ steht der Kreis still.
           </p>
         </Panel>
+      </section>
+
+      {/* 10 · Aufklappbare Bereiche */}
+      <section aria-label="Aufklappbare Bereiche">
+        <SectionHeading
+          index="10"
+          title="Aufklappbare Bereiche"
+          subtitle="Radix Collapsible als Gruppenkopf (heading) und Reihenleiste (bar)"
+        />
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          <Panel className="min-w-0 space-y-3">
+            <Collapsible open={headingOpen} onOpenChange={setHeadingOpen}>
+              <div className="space-y-2">
+                <div className="flex min-w-0 items-start justify-between gap-2">
+                  <CollapsibleTrigger variant="heading">
+                    <span className="min-w-0 flex-1">
+                      <span className="block wrap-anywhere font-mono text-xl font-bold leading-tight text-accent fx-text-glow">
+                        IBSO 1XXX
+                        <span className="wrap-anywhere font-sans font-wide text-base font-black uppercase text-fg [text-shadow:none]">
+                          {" "}
+                          - Grundlagen
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-[11px] font-bold uppercase tracking-[0.1em] text-fg-faint">
+                        3 Reihen · 14 Normen
+                      </span>
+                    </span>
+                  </CollapsibleTrigger>
+                </div>
+                <div className="fx-neonline" aria-hidden="true" />
+              </div>
+              <CollapsibleContent className="pt-3 text-sm text-fg-dim">
+                Kopf-Variante für Hauptgruppen auf der Normtafel. Der Chevron
+                dreht sich über den Radix-Zustand ohne Layoutsprung.
+              </CollapsibleContent>
+            </Collapsible>
+          </Panel>
+
+          <div className="min-w-0 border-[length:var(--border)] border-line bg-surface">
+            <Collapsible open={barOpen} onOpenChange={setBarOpen}>
+              <CollapsibleTrigger variant="bar">
+                <span className="shrink-0 font-mono text-sm font-bold whitespace-nowrap text-accent">
+                  IBSO 1100
+                </span>
+                <span className="min-w-0 flex-1 wrap-anywhere font-wide text-[13px] font-extrabold uppercase tracking-[0.04em] text-fg">
+                  Grdl. Resourcen Norminisierung
+                </span>
+                <span className="shrink-0 font-mono text-xs font-bold text-fg-faint">
+                  4
+                </span>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="border-t-[length:var(--border)] border-line p-3 text-sm text-fg-dim">
+                Leisten-Variante für einklappbare Reihen im Verzeichnis. Lange
+                Titel brechen sauber um, ohne die Seitenbreite zu sprengen.
+              </CollapsibleContent>
+            </Collapsible>
+          </div>
+        </div>
       </section>
     </div>
   );

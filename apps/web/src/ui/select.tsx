@@ -31,7 +31,7 @@ export function SelectTrigger({
       aria-describedby={mergeDescribedBy(ariaDescribedBy, field?.describedBy)}
       aria-errormessage={ariaErrorMessage ?? field?.errorId}
       className={cn(
-        "flex w-full min-w-0 items-center justify-between gap-2 border-[length:var(--border)] border-line bg-input px-3 py-2.5 text-left text-base text-fg fx-transition-fast focus-visible:outline-none focus-visible:border-blue focus-visible:fx-glow-focus data-[placeholder]:text-fg-faint aria-[invalid=true]:border-danger disabled:opacity-45 disabled:cursor-not-allowed [&>span]:min-w-0",
+        "flex w-full min-w-0 items-center justify-between gap-2 border-[length:var(--border)] border-line bg-input px-3 py-2.5 text-left text-base text-fg fx-transition-fast focus-visible:outline-none focus-visible:border-blue focus-visible:fx-glow-focus data-[placeholder]:text-fg-faint aria-[invalid=true]:border-danger disabled:opacity-45 disabled:cursor-not-allowed [&>span]:min-w-0 [&>span]:truncate",
         className,
       )}
       {...props}
@@ -61,7 +61,7 @@ export function SelectContent({
         position={position}
         sideOffset={sideOffset}
         className={cn(
-          "z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden border-[length:var(--border)] border-strong bg-surface text-fg fx-shadow-hard fx-enter",
+          "z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-popper-available-width)] overflow-hidden border-[length:var(--border)] border-strong bg-surface text-fg fx-shadow-hard fx-enter",
           className,
         )}
         {...props}
@@ -79,7 +79,7 @@ export function SelectLabel({
   return (
     <RadixSelect.Label
       className={cn(
-        "px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-fg-faint",
+        "wrap-anywhere px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-fg-faint",
         className,
       )}
       {...props}
@@ -95,7 +95,7 @@ export function SelectItem({
   return (
     <RadixSelect.Item
       className={cn(
-        "relative flex w-full cursor-pointer select-none items-center justify-between gap-2 px-3 py-2 text-sm font-semibold text-fg outline-none fx-transition-fast data-[highlighted]:bg-hover data-[highlighted]:text-accent data-[state=checked]:font-extrabold data-[disabled]:opacity-45 data-[disabled]:pointer-events-none",
+        "relative flex w-full cursor-pointer select-none items-center justify-between gap-2 px-3 py-2 text-sm font-semibold wrap-anywhere text-fg outline-none fx-transition-fast data-[highlighted]:bg-hover data-[highlighted]:text-accent data-[state=checked]:font-extrabold data-[disabled]:opacity-45 data-[disabled]:pointer-events-none",
         className,
       )}
       {...props}

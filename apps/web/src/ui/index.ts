@@ -23,6 +23,13 @@ export {
 } from "./card";
 export { cn } from "./cn";
 export {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  type CollapsibleTriggerProps,
+  type CollapsibleTriggerVariant,
+} from "./collapsible";
+export {
   Dialog,
   DialogClose,
   DialogContent,

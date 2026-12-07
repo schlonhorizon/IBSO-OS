@@ -108,6 +108,29 @@
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --lift: -3px; /* Anheben beim Hover, nur über transform */
   --nudge: -2px; /* schräges Anheben zum harten Schatten */
+
+  /* Abdunklung über Video/Medien (sichert >= 4,5:1 Kontrast auf jedem Frame) */
+  --hero-scrim: linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--black) 96%, transparent) 0%,
+    color-mix(in srgb, var(--black) 88%, transparent) 62%,
+    color-mix(in srgb, var(--black) 64%, transparent) 100%
+  );
+  --hero-vignette:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--black) 95%, transparent) 0,
+      color-mix(in srgb, var(--black) 88%, transparent) 540px,
+      color-mix(in srgb, var(--black) 78%, transparent) 740px,
+      color-mix(in srgb, var(--black) 28%, transparent) 960px,
+      transparent 1120px
+    ),
+    linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--black) 80%, transparent) 0%,
+      color-mix(in srgb, var(--black) 44%, transparent) 48%,
+      transparent 78%
+    );
 }
 
 /* ---------- Dunkel (Standard) ---------- */

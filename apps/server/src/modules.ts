@@ -1,5 +1,7 @@
 import type { EventType } from "@ibso/shared";
+import type { AppDatabase } from "./db/client.ts";
 import type { StoredEvent } from "./db/schema.ts";
+import { manifest as normen } from "./modules/normen/index.ts";
 import { manifest as ping } from "./modules/ping/index.ts";
 
 export interface ServerModule {
@@ -7,6 +9,7 @@ export interface ServerModule {
   subscriptions: Readonly<
     Partial<Record<EventType, (event: StoredEvent) => void | Promise<void>>>
   >;
+  seed?: (db: AppDatabase) => void;
 }
 
-export const modules: readonly ServerModule[] = [ping];
+export const modules: readonly ServerModule[] = [ping, normen];

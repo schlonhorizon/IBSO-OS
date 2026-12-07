@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2, Layers } from "lucide-react";
+import { useMemo } from "react";
 import { Link, useNavigate, useRoutes } from "react-router";
-import { modules } from "../modules";
+import { modules as registeredModules, type WebModule } from "../modules";
 import {
   Badge,
   Button,
@@ -122,7 +123,7 @@ function Home() {
         </Card>
       </div>
 
-      {modules.length === 0 && (
+      {registeredModules.length === 0 && (
         <EmptyState
           title="Noch keine Module eingehängt"
           description="Normen, Team und Tafeln werden über ihre Manifeste in der Shell registriert."
@@ -151,16 +152,23 @@ function NotFound() {
   );
 }
 
-const routes = [
-  { path: "/", element: <Home /> },
-  { path: "/ui", element: <UiShowcase /> },
-  ...modules.flatMap((module) => module.routes),
-  { path: "*", element: <NotFound /> },
-];
+export interface AppProps {
+  modules?: readonly WebModule[];
+}
 
-const availableRoutes = collectRoutePaths(routes);
+export function App({ modules = registeredModules }: AppProps) {
+  const routes = useMemo(() => {
+    const moduleRoutes = modules.flatMap((module) => module.routes);
+    const hasRootRoute = moduleRoutes.some((route) => route.path === "/");
+    return [
+      ...(hasRootRoute ? [] : [{ path: "/", element: <Home /> }]),
+      { path: "/ui", element: <UiShowcase /> },
+      ...moduleRoutes,
+      { path: "*", element: <NotFound /> },
+    ];
+  }, [modules]);
 
-export function App() {
+  const availableRoutes = useMemo(() => collectRoutePaths(routes), [routes]);
   const content = useRoutes(routes);
   const navigate = useNavigate();
 
@@ -170,6 +178,7 @@ export function App() {
         <SessionGate>
           {({ profile, setProfile, signOut, signedOut }) => (
             <Shell
+              modules={modules}
               availableRoutes={availableRoutes}
               accountControl={
                 <AccountMenu

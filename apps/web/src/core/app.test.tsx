@@ -27,7 +27,10 @@ function RouteObserverProvider({
   return <>{children}</>;
 }
 
-function renderApp(initialEntries: string[] = ["/"]) {
+function renderApp(
+  initialEntries: string[] = ["/"],
+  customModules?: readonly WebModule[],
+) {
   const client = new QueryClient();
   client.setQueryData(["ping"], { status: "ok" });
   client.setQueryData(sessionQueryKey, {
@@ -42,15 +45,15 @@ function renderApp(initialEntries: string[] = ["/"]) {
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={initialEntries}>
       <QueryClientProvider client={client}>
-        <App />
+        <App modules={customModules} />
       </QueryClientProvider>
     </MemoryRouter>,
   );
 }
 
 describe("App & Shell", () => {
-  it("zeigt IBSO-OS und das erfolgreiche Ping-Ergebnis", () => {
-    const html = renderApp(["/"]);
+  it("zeigt IBSO-OS und das erfolgreiche Ping-Ergebnis ohne eingehängte Module", () => {
+    const html = renderApp(["/"], []);
 
     expect(html).toContain("IBSO-OS</h1>");
     expect(html).toContain("Server verbunden.");
@@ -100,6 +103,16 @@ describe("App & Shell", () => {
     }
   });
 
+  it("hängt das Modul Normen in Shell-Navigation und Startroute ein", () => {
+    const html = renderApp(["/"]);
+
+    expect(html).toContain("Normtafel");
+    expect(html).toContain("Verzeichnis");
+    expect(html).toContain("+ Neue Norm");
+    expect(html).toContain("MAINFRAME IBSO-01");
+    expect(html).toContain('data-slot="tafel-control"');
+  });
+
   it("rendert die Bausteine-Übersicht /ui mit allen Varianten", () => {
     const html = renderApp(["/ui"]);
 
@@ -118,6 +131,7 @@ describe("App & Shell", () => {
     expect(html).toContain('aria-errormessage="demo-error-error"');
     expect(html).toContain("PIN-Eingabe");
     expect(html).toContain("Lade-, Fehler- &amp; Leerzustände");
+    expect(html).toContain("Aufklappbare Bereiche");
     expect(html).toContain("Mainframe-Anzeige");
     expect(html).toContain("VERBUNDEN · 23 ms");
     expect(html).toContain("VERBINDUNG GETRENNT");

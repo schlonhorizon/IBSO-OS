@@ -81,27 +81,41 @@ interface NavEntry {
   to: string;
   label: string;
   end?: boolean;
+  accent?: boolean;
 }
 
 export function buildNavEntries(modules: readonly WebModule[]): NavEntry[] {
-  const fromModules = modules
-    .filter(
-      (
-        module,
-      ): module is WebModule & { menu: NonNullable<WebModule["menu"]> } =>
-        module.menu !== undefined,
-    )
-    .sort((a, b) => a.menu.order - b.menu.order)
-    .map((module) => {
+  const collected: Array<NavEntry & { order: number }> = [];
+
+  for (const module of modules) {
+    if (module.menuItems && module.menuItems.length > 0) {
+      for (const item of module.menuItems) {
+        collected.push({
+          key: `${module.id}:${item.to}`,
+          to: item.to,
+          label: item.label,
+          order: item.order,
+          end: item.end ?? item.to === "/",
+          accent: item.accent,
+        });
+      }
+    } else if (module.menu) {
       const firstPath = module.routes.find((route) => route.path)?.path;
       const to = firstPath?.startsWith("/") ? firstPath : `/${module.id}`;
-      return {
+      collected.push({
         key: module.id,
         to,
         label: module.menu.label,
+        order: module.menu.order,
         end: to === "/",
-      };
-    });
+      });
+    }
+  }
+
+  collected.sort((a, b) => a.order - b.order);
+  const fromModules: NavEntry[] = collected.map(
+    ({ order: _order, ...entry }) => entry,
+  );
 
   const hasRootModule = fromModules.some((entry) => entry.to === "/");
 
@@ -193,10 +207,14 @@ export function Shell({
                 end={entry.end}
                 className={({ isActive }) =>
                   cn(
-                    "inline-flex h-11 shrink-0 items-center border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none text-white no-underline hover:no-underline fx-transition-fast",
-                    isActive
-                      ? "border-neon fx-glow-active"
-                      : "border-transparent hover:border-anthracite",
+                    "inline-flex h-11 shrink-0 items-center border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none no-underline hover:no-underline fx-transition-fast",
+                    entry.accent
+                      ? isActive
+                        ? "border-neon bg-orange text-on-orange fx-glow"
+                        : "border-orange bg-orange text-on-orange hover:border-neon hover:fx-glow"
+                      : isActive
+                        ? "border-neon text-white fx-glow-active"
+                        : "border-transparent text-white hover:border-anthracite",
                   )
                 }
               >
