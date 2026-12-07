@@ -21,8 +21,8 @@ export const authError = (code: string, message: string) => ({
   error: { code, message },
 });
 
-export const unauthorized = () =>
-  authError("unauthorized", "Anmeldung erforderlich.");
+export const sessionRequired = () =>
+  authError("session_required", "Anmeldung erforderlich.");
 
 export const profileFields = {
   slug: profiles.slug,
@@ -60,48 +60,77 @@ export function createSessionAuth(db: AppDatabase, secret: string) {
     return getSignedCookie(c, secret, cookieName);
   }
 
-  const requireSession = createMiddleware<AppEnv>(async (c, next) => {
+  async function loadSession(c: Context<AppEnv>) {
     const id = await readCookie(c);
+    if (!id) return null;
+
     const now = Date.now();
-    const session = id
-      ? db
-          .select({ profile: profiles, seen: sessions.lastSeenAt })
-          .from(sessions)
-          .innerJoin(profiles, eq(profiles.id, sessions.profileId))
-          .where(
-            and(
-              eq(sessions.id, id),
-              eq(profiles.canLogin, true),
-              gt(sessions.expiresAt, new Date(now).toISOString()),
-            ),
-          )
-          .get()
-      : undefined;
+    const session = db
+      .select({ profile: profiles, seen: sessions.lastSeenAt })
+      .from(sessions)
+      .innerJoin(profiles, eq(profiles.id, sessions.profileId))
+      .where(
+        and(
+          eq(sessions.id, id),
+          eq(profiles.canLogin, true),
+          gt(sessions.expiresAt, new Date(now).toISOString()),
+        ),
+      )
+      .get();
+    return (
+      session && {
+        id,
+        now,
+        seen: session.seen,
+        profile: toSessionProfile(session.profile),
+      }
+    );
+  }
 
-    if (!id || !session) {
-      return c.json(unauthorized(), 401);
-    }
-
-    c.set("sessionId", id);
-    c.set("profile", toSessionProfile(session.profile));
-    await next();
-
+  async function renewSession(
+    c: Context<AppEnv>,
+    { id, now, seen }: { id: string; now: number; seen: string },
+  ) {
     // Keep frequent background pings from writing to SQLite and resending cookies.
     // Let handlers that sign out or replace the session set their own cookie.
     if (
-      now - Date.parse(session.seen) >= renewalInterval &&
+      now - Date.parse(seen) >= renewalInterval &&
       !c.res.headers.has("set-cookie")
     ) {
       const renewed = db
         .update(sessions)
         .set(sessionTimes(now))
-        .where(and(eq(sessions.id, id), eq(sessions.lastSeenAt, session.seen)))
+        .where(and(eq(sessions.id, id), eq(sessions.lastSeenAt, seen)))
         .run();
       if (renewed.changes) await issueCookie(c, id);
     }
+  }
+
+  async function getSessionProfile(c: Context<AppEnv>) {
+    const session = await loadSession(c);
+    if (!session) return null;
+
+    await renewSession(c, session);
+    return session.profile;
+  }
+
+  const requireSession = createMiddleware<AppEnv>(async (c, next) => {
+    const session = await loadSession(c);
+    if (!session) return c.json(sessionRequired(), 403);
+
+    c.set("sessionId", session.id);
+    c.set("profile", session.profile);
+    await next();
+    await renewSession(c, session);
   });
 
-  return { requireSession, issueCookie, clearCookie, readCookie };
+  return {
+    requireSession,
+    getSessionProfile,
+    issueCookie,
+    clearCookie,
+    readCookie,
+  };
 }
 
 export const requirePersonalPin = createMiddleware<AppEnv>(async (c, next) => {

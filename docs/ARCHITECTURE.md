@@ -131,12 +131,13 @@ Wofür: Coins (Buchungen auf Ereignisse), Feed (automatische Beiträge), Abzeich
 - Fehlerform: `{ "error": { "code": "norm_not_found", "message": "Norm nicht gefunden." } }`, Meldung auf Deutsch.
 - Die Oberfläche ruft die API typsicher über den Hono-Client auf (`hc<AppType>`).
 - **Typsichere Modul-Routen:** Jedes Server-Modul exportiert seinen Router als verkettet definierten Hono-Router (`export const router = new Hono<AppEnv>().get(…).post(…)`), ohne ihn als `Hono` zu typisieren. `core/app.ts` hängt jeden Router ausdrücklich in einer Kette ein (`.route('/api/normen', normen.router)`), und `AppType` ist der Typ genau dieser Kette. So kennt `hc<AppType>` alle Modul-Routen. Das Manifest in `modules.ts` liefert nur `id` und Ereignis-Abonnements.
-- `/healthz` ist öffentlich. `/api/auth/profiles`, `/api/auth/photos/:slug` und `/api/auth/login` sind nach der Browser-Anmeldung ohne Profil-Sitzung erreichbar. Die Sitzungs-Middleware legt das Profil für private Routen unter `c.var.profile` ab. Admin-Routen erfordern zusätzlich ein Admin-Profil mit eigener PIN.
+- `/healthz` ist öffentlich. `/api/auth/me`, `/api/auth/profiles`, `/api/auth/photos/:slug` und `/api/auth/login` sind nach der Browser-Anmeldung ohne Profil-Sitzung erreichbar. `GET /api/auth/me` liefert HTTP 200 mit `{ "authenticated": false }` ohne Sitzung oder mit `{ "authenticated": true, "profile": … }` bei einer gültigen Sitzung. Für private Routen legt die Sitzungs-Middleware das Profil unter `c.var.profile` ab. Fehlt eine gültige Sitzung, antwortet sie mit HTTP 403 und dem Fehlercode `session_required`. Admin-Routen erfordern zusätzlich ein Admin-Profil mit eigener PIN.
 - Jede Route hat mindestens einen Test.
 
 ## 9. Anmeldung
 
 - Das gemeinsame Browser-Passwort (HTTP Basic Auth) schützt die gesamte Anwendung bis auf `/healthz`. Dahinter folgen Boot, Profilauswahl und PIN-Pad mit 4 Stellen zur Anmeldung am gewählten Profil.
+- HTTP 401 mit `WWW-Authenticate` ist dem Browser-Passwort vorbehalten. Antworten der Profil-Anmeldung können sonst die in Chromium gespeicherten Browser-Zugangsdaten verwerfen. Falsche PINs ergeben HTTP 403, gesperrte Profile HTTP 423.
 - Der Boot läuft ca. 3,6 Sekunden und einmal pro Browser-Tab-Sitzung. Ein Klick auf die Boot-Fläche oder eine beliebige Taste überspringt ihn. Bei „Bewegung reduzieren“ erscheint ein Standbild mit Schaltfläche.
 - PIN-Hash mit `scrypt` aus `node:crypto`, eigenes Salz pro Profil.
 - Anmelden und PIN-Wechsel teilen einen Fehlversuchszähler. Nach 5 falschen PINs wird das Profil 5 Minuten gesperrt und seine Sitzungen enden. Eine erfolgreiche Anmeldung oder ein erfolgreicher PIN-Wechsel setzt den Zähler zurück. Fehlversuche werden als Ereignisse protokolliert.

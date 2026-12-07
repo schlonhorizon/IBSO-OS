@@ -85,22 +85,25 @@ describe("Team-API (/api/team)", () => {
     const app = createTestApp();
 
     const listRes = await app.request("/api/team/profiles");
-    expect(listRes.status).toBe(401);
+    expect(listRes.status).toBe(403);
     expect(await listRes.json()).toEqual({
-      error: { code: "unauthorized", message: "Anmeldung erforderlich." },
+      error: { code: "session_required", message: "Anmeldung erforderlich." },
     });
 
     const detailRes = await app.request("/api/team/profiles/tom");
-    expect(detailRes.status).toBe(401);
+    expect(detailRes.status).toBe(403);
+    expect(await detailRes.json()).toEqual({
+      error: { code: "session_required", message: "Anmeldung erforderlich." },
+    });
 
     const updateRes = await app.request("/api/team/profiles/tom", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: "Unbefugt" }),
     });
-    expect(updateRes.status).toBe(401);
+    expect(updateRes.status).toBe(403);
     expect(await updateRes.json()).toEqual({
-      error: { code: "unauthorized", message: "Anmeldung erforderlich." },
+      error: { code: "session_required", message: "Anmeldung erforderlich." },
     });
 
     expect(database.db.select().from(profileDetails).all()).toHaveLength(0);
@@ -148,9 +151,9 @@ describe("Team-API (/api/team)", () => {
       body: JSON.stringify({ title: "Ohne Sitzung" }),
     });
 
-    expect(response.status).toBe(401);
+    expect(response.status).toBe(403);
     expect(await response.json()).toEqual({
-      error: { code: "unauthorized", message: "Anmeldung erforderlich." },
+      error: { code: "session_required", message: "Anmeldung erforderlich." },
     });
     expect(database.db.select().from(profileDetails).all()).toHaveLength(0);
     expect(

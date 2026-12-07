@@ -117,9 +117,9 @@ describe("API", () => {
     "schützt %s ohne Sitzung",
     async (path) => {
       const response = await createTestApp().request(path);
-      expect(response.status).toBe(401);
+      expect(response.status).toBe(403);
       expect(await response.json()).toEqual({
-        error: { code: "unauthorized", message: "Anmeldung erforderlich." },
+        error: { code: "session_required", message: "Anmeldung erforderlich." },
       });
       expect(response.headers.has("WWW-Authenticate")).toBe(false);
     },
@@ -161,7 +161,7 @@ describe("Web-Auslieferung", () => {
       "/assets/app.css",
       "/api/auth/profiles",
     ];
-    for (const path of [...publicAfterBasicAuth, "/api/ping"]) {
+    for (const path of [...publicAfterBasicAuth, "/api/auth/me", "/api/ping"]) {
       const response = await app.request(path);
       expect(response.status).toBe(401);
       expect(response.headers.get("WWW-Authenticate")).toBe(
@@ -176,15 +176,32 @@ describe("Web-Auslieferung", () => {
     expect(login.status).toBe(401);
     expect(login.headers.has("WWW-Authenticate")).toBe(true);
 
+    const invalidPin = await app.request("/api/auth/login", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slug: "unbekannt",
+        pin: randomInt(10000).toString().padStart(4, "0"),
+      }),
+    });
+    expect(invalidPin.status).toBe(403);
+    expect(invalidPin.headers.has("WWW-Authenticate")).toBe(false);
+
     for (const path of publicAfterBasicAuth) {
       expect((await app.request(path, { headers })).status).toBe(200);
     }
+    const session = await app.request("/api/auth/me", { headers });
+    expect(session.status).toBe(200);
+    expect(await session.json()).toEqual({ authenticated: false });
+    expect(session.headers.get("Cache-Control")).toBe("no-store");
+    expect(session.headers.has("WWW-Authenticate")).toBe(false);
+
     const asset = await app.request("/assets/app-abcdefgh.js", { headers });
     expect(asset.headers.get("Cache-Control")).toBe(
       "private, max-age=31536000, immutable",
     );
     const ping = await app.request("/api/ping", { headers });
-    expect(ping.status).toBe(401);
+    expect(ping.status).toBe(403);
     expect(ping.headers.has("WWW-Authenticate")).toBe(false);
   });
 

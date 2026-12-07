@@ -279,7 +279,10 @@ function PersonalPinForm({
     try {
       onChanged(await updatePin(pin, String(form.get("current-pin"))));
     } catch (error) {
-      if (error instanceof AuthError && error.status === 401) {
+      if (
+        error instanceof AuthError &&
+        (error.code === "session_required" || error.code === "profile_locked")
+      ) {
         toast({ title: error.message, variant: "danger" });
         await onSessionRevoked();
         return;

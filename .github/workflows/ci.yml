@@ -62,7 +62,7 @@ jobs:
             grep -qi '^www-authenticate: Basic realm="IBSO-OS"' "$headers"
           done
           credentials="$BASIC_AUTH_USER:$BASIC_AUTH_PASSWORD"
-          test "$(curl --silent --show-error --user "$credentials" --dump-header "$headers" --output /dev/null --write-out '%{http_code}' "$origin/api/ping")" = 401
+          test "$(curl --silent --show-error --user "$credentials" --dump-header "$headers" --output /dev/null --write-out '%{http_code}' "$origin/api/ping")" = 403
           if grep -qi '^www-authenticate:' "$headers"; then exit 1; fi
           curl --fail --silent --show-error --user "$credentials" "$origin/api/auth/profiles" | grep -F '"slug":"tom"'
           curl --fail --silent --show-error --user "$credentials" "$origin/norm/42" | grep -F '<title>IBSO-OS</title>'
