@@ -35,6 +35,15 @@ Diese Datei ist die einzige Regeldatei. Codex und Antigravity lesen sie direkt, 
 - **`legacy/` ist nur Referenz:** lesen ja, ändern oder importieren nein.
 - Ändert sich eine Konvention, aktualisiere `docs/ARCHITECTURE.md` bzw. diese Datei im selben Pull Request.
 
+## Arbeiten auf dem Server
+
+Die Agents laufen auf dem VPS, auf dem auch Coolify mit den Live-Seiten läuft.
+
+- **Keine `docker`-Befehle** (kein Build, kein Start, kein `prune`, kein `ps`). Den Docker-Build prüft die CI.
+- **Ports:** nie 80, 443, 3000, 6001, 6002 oder 8000. Für lokale Server einen freien Port ab 4100 nehmen (`PORT=41xx`, Vite mit `--port` und `--strictPort false`).
+- Schwere Läufe (Playwright, kompletter Build) nur einmal am Ende, nicht in Schleife. Bis zu drei Agents teilen sich 2 CPU-Kerne und 8 GB Arbeitsspeicher.
+- Nichts außerhalb des eigenen Worktrees ändern, keine globalen Installationen, kein `sudo`.
+
 ## Befehle (sobald das Grundgerüst steht)
 
 ```
