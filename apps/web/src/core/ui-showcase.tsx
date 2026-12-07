@@ -31,11 +31,19 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
   ErrorState,
   Field,
   Input,
   LoadingState,
+  MeterBar,
+  NavMenuTrigger,
   Panel,
   PanelHeader,
   PanelTitle,
@@ -51,6 +59,8 @@ import {
   SelectTrigger,
   SelectValue,
   STATUS_BADGE_LABEL,
+  StatGrid,
+  StatItem,
   Textarea,
   Tile,
   TileCode,
@@ -951,6 +961,140 @@ export function UiShowcase() {
               </CollapsibleContent>
             </Collapsible>
           </div>
+        </div>
+      </section>
+
+      {/* 11 · Menü, Kennzahlen & Balken */}
+      <section aria-label="Menü, Kennzahlen und Balken">
+        <SectionHeading
+          index="11"
+          title="Menü, Kennzahlen & Balken"
+          subtitle="Radix Dropdown-Menü mit Viewport-Anpassung, Kennzahlraster und Balkenanzeige"
+        />
+        <div className="space-y-[var(--space-3)]">
+          <div className="grid grid-cols-1 gap-[var(--space-3)] lg:grid-cols-2">
+            <Panel className="space-y-[var(--space-2)]">
+              <PanelHeader>
+                <PanelTitle>Dropdown-Menü</PanelTitle>
+              </PanelHeader>
+              <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="default">Aktionen öffnen</Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuLabel>Norm-Vorgänge</DropdownMenuLabel>
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        toast({
+                          title: "Norm geprüft",
+                          description: "Prüfeintrag im Menü gewählt.",
+                        })
+                      }
+                    >
+                      Norm prüfen
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        toast({
+                          title: "Blueprint exportiert",
+                          description: "Exportvorgang gestartet.",
+                          variant: "success",
+                        })
+                      }
+                    >
+                      Blueprint exportieren
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem disabled>
+                      Archivieren (gesperrt)
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                <div
+                  data-theme="dark"
+                  className="border-[length:var(--border)] border-line bg-black px-[var(--space-2)] py-[var(--space-1)]"
+                >
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <NavMenuTrigger active>Kopf-Menü</NavMenuTrigger>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent data-theme="dark">
+                      <DropdownMenuLabel>Navigation</DropdownMenuLabel>
+                      <DropdownMenuItem active>Übersicht</DropdownMenuItem>
+                      <DropdownMenuItem>Detailansicht</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
+              <p className="text-sm text-fg-dim">
+                Unterstützt Pfeiltasten, Pos1/Ende und Escape mit automatischer
+                Fokus-Rückgabe an den Auslöser sowie Viewport-Kollisionsschutz
+                bis 320 px Breite.
+              </p>
+            </Panel>
+
+            <Panel className="space-y-[var(--space-2)]">
+              <PanelHeader>
+                <PanelTitle>Balkenanzeige</PanelTitle>
+              </PanelHeader>
+              <div className="space-y-[var(--space-2)]">
+                <div className="space-y-[var(--space-1)]">
+                  <div className="flex justify-between font-mono text-xs font-bold text-fg-dim">
+                    <span>Haupttrasse</span>
+                    <span>14 / 20</span>
+                  </div>
+                  <MeterBar
+                    value={14}
+                    max={20}
+                    accent="orange"
+                    ariaLabel="Haupttrasse 14 von 20"
+                  />
+                </div>
+                <div className="space-y-[var(--space-1)]">
+                  <div className="flex justify-between font-mono text-xs font-bold text-fg-dim">
+                    <span>Sonderbau</span>
+                    <span>6 / 20</span>
+                  </div>
+                  <MeterBar
+                    value={6}
+                    max={20}
+                    accent="blue"
+                    ariaLabel="Sonderbau 6 von 20"
+                  />
+                </div>
+                <div className="space-y-[var(--space-1)]">
+                  <div className="flex justify-between font-mono text-xs font-bold text-fg-dim">
+                    <span>Ohne Zuordnung</span>
+                    <span>2 / 20</span>
+                  </div>
+                  <MeterBar
+                    value={2}
+                    max={20}
+                    accent="neutral"
+                    ariaLabel="Ohne Zuordnung 2 von 20"
+                  />
+                </div>
+              </div>
+            </Panel>
+          </div>
+
+          <Panel className="space-y-[var(--space-2)]">
+            <PanelHeader>
+              <PanelTitle>Kennzahlraster</PanelTitle>
+            </PanelHeader>
+            <StatGrid columns={4}>
+              <StatItem label="Normen" value={24} />
+              <StatItem
+                label="Lieblingsreihe"
+                value="IBSO 100"
+                variant="mono"
+              />
+              <StatItem label="Freigabe" value="Stufe 4/5" variant="mono" />
+              <StatItem label="Status" value="im Dienst" variant="label" />
+            </StatGrid>
+          </Panel>
         </div>
       </section>
     </div>

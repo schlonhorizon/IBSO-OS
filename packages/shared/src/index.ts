@@ -17,6 +17,20 @@ export {
   tafelSeriesListSchema,
   tafelSeriesSchema,
 } from "./tafeln.ts";
+export {
+  clearanceLevelSchema,
+  formatPersonnelNumber,
+  TEAM_STATUSES,
+  type TeamMember,
+  type TeamNorm,
+  type TeamStatus,
+  teamMemberSchema,
+  teamNormSchema,
+  teamStatusSchema,
+  type UpdateProfileDetailsInput,
+  type UpdateProfileDetailsOutput,
+  updateProfileDetailsSchema,
+} from "./team.ts";
 
 export const pingSchema = z.object({
   status: z.literal("ok"),

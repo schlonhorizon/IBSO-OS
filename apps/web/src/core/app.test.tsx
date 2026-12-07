@@ -136,6 +136,10 @@ describe("App & Shell", () => {
     expect(html).toContain("VERBUNDEN · 23 ms");
     expect(html).toContain("VERBINDUNG GETRENNT");
     expect(html).toContain('aria-label="Meldungen (F8)"');
+    expect(html).toContain("Menü, Kennzahlen &amp; Balken");
+    expect(html).toContain("Dropdown-Menü");
+    expect(html).toContain("Balkenanzeige");
+    expect(html).toContain("Kennzahlraster");
   });
 
   it("rendert MainframeStatus vollständig ohne truncate für Verbunden und Getrennt", () => {
