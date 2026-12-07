@@ -10,7 +10,7 @@ Diese Datei ist die einzige Regeldatei. Codex und Antigravity lesen sie direkt, 
 2. Arbeite auf einem eigenen Branch `issue-<nr>-<kurzname>`, ausgehend vom aktuellen `main`.
 3. Bleib im Umfang des Issues. Was dir zusätzlich auffällt, gehört in einen Kommentar im Issue, nicht in den Code.
 4. Öffne einen Pull Request mit `Closes #<nr>`, einer kurzen Beschreibung und einer Checkliste der Abnahmekriterien. Kennzeichne, was du nicht prüfen konntest.
-5. Die CI muss grün sein. Nur Leon mergt.
+5. Die CI muss grün sein. Nur Leon mergt. **Nie auf `main` pushen**, auch nicht mit `--force` oder `--amend`: GitHub setzt den Branch-Schutz bei diesem privaten Repo nicht durch, die Regel gilt trotzdem.
 6. Bei Aufgaben, die mehr als etwa fünf Dateien berühren: vor dem Programmieren einen kurzen Plan als Kommentar ins Issue schreiben. So kann ein anderes Modell übernehmen, falls dein Kontingent ausgeht.
 7. Ist dein Kontingent mitten in der Aufgabe erschöpft: Zwischenstand pushen und im Issue notieren, was fertig ist und was fehlt.
 
@@ -43,6 +43,8 @@ Die Agents laufen auf dem VPS, auf dem auch Coolify mit den Live-Seiten läuft.
 - **Ports:** nie 80, 443, 3000, 6001, 6002 oder 8000. Für lokale Server einen freien Port ab 4100 nehmen (`PORT=41xx`, Vite mit `--port` und `--strictPort false`).
 - Schwere Läufe (Playwright, kompletter Build) nur einmal am Ende, nicht in Schleife. Bis zu drei Agents teilen sich 2 CPU-Kerne und 8 GB Arbeitsspeicher.
 - Nichts außerhalb des eigenen Worktrees ändern, keine globalen Installationen, kein `sudo`.
+- Texte für `gh` (Issues, PRs, Kommentare) und Aufträge an andere Agents immer über eine Datei übergeben (`--body-file`), nie als Inline-Text mit Backticks oder `$`: Die Shell führt sie sonst als Befehl aus.
+- Ein `pre-push`-Hook im Repo auf dem Server sperrt Pushes auf `main`. Nicht umgehen (kein `--no-verify`).
 
 ## Befehle (sobald das Grundgerüst steht)
 

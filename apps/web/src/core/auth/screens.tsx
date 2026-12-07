@@ -1,4 +1,8 @@
-import type { LoginProfile, SessionProfile } from "@ibso/shared";
+import {
+  type LoginProfile,
+  rudolfSlug,
+  type SessionProfile,
+} from "@ibso/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Moon, Sun } from "lucide-react";
 import {
@@ -159,6 +163,11 @@ export function LoginScreen({
                       />
                       <span className="min-w-0 wrap-anywhere">
                         {profile.name}
+                        {profile.slug === rudolfSlug && (
+                          <span className="block font-medium normal-case tracking-normal text-fg-dim">
+                            Gemeinschaftskonto
+                          </span>
+                        )}
                       </span>
                       {selected && (
                         <ArrowRight

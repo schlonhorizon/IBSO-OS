@@ -1,3 +1,4 @@
+import { rudolfSlug } from "@ibso/shared";
 import type { AppDatabase } from "./client.ts";
 import { profiles } from "./schema.ts";
 
@@ -7,10 +8,10 @@ const fixedProfiles = [
   { slug: "schlon", name: "Schlon", isAdmin: true },
   { slug: "flxwdns", name: "FlxwDNS" },
   {
-    slug: "rudolf",
+    slug: rudolfSlug,
     name: "Rudolf der Schneemann",
     isFun: true,
-    canLogin: false,
+    canLogin: true,
   },
 ];
 

@@ -144,7 +144,8 @@ Wofür: Coins (Buchungen auf Ereignisse), Feed (automatische Beiträge), Abzeich
 - Start-PINs vergibt der Admin; `pin_must_change` erzwingt beim ersten Anmelden eine eigene PIN.
 - „Kollegen einstellen“: nur für angemeldete Admins mit eigener PIN. Name, Foto mit Zuschnitt (quadratisch, 600 × 600), Start-PIN.
 - Admin kann PINs zurücksetzen und Sperren aufheben.
-- Rudolf der Schneemann (`is_fun`, `can_login = false`) erscheint nicht in der Profilauswahl, bleibt aber als Autor wählbar.
+- Rudolf der Schneemann (`is_fun`, `can_login = true`, kein Admin) erscheint zuletzt in der Profilauswahl als „Gemeinschaftskonto“. Wer die gemeinsame PIN kennt, kann sich als Rudolf anmelden und handeln.
+- Die Verwaltung vergibt Rudolfs gemeinsame PIN über „Anmeldeprofile verwalten“ oder per `node dist/set-pin.js rudolf <PIN>`. Für Rudolf entfällt die Wechselpflicht, und die eigene PIN-Änderung ist gesperrt. Fünf Fehlversuche sperren das gemeinsame Konto und beenden alle Rudolf-Sitzungen. Die Verwaltung kann die Sperre aufheben.
 
 ## 10. Design-System
 
