@@ -118,8 +118,8 @@ export function TeamStats({
 
           {norms.length === 0 && (
             <p className="mt-[var(--space-2)] font-mono text-xs text-fg-faint">
-              Noch keine Normen aus dem Normen-Modul vorhanden – Werte
-              aktualisieren sich automatisch, sobald Normen angelegt sind.
+              Noch keine Normen vorhanden – Werte aktualisieren sich
+              automatisch, sobald Normen angelegt sind.
             </p>
           )}
         </>

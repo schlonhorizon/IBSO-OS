@@ -101,3 +101,25 @@ export type UpdateProfileDetailsInput = z.input<
 export type UpdateProfileDetailsOutput = z.output<
   typeof updateProfileDetailsSchema
 >;
+
+export const teamNormSchema = z.object({
+  id: z.number().int(),
+  number: z.number().int(),
+  part: z.number().int().nonnegative(),
+  ibsoId: z.string(),
+  seriesCode: z.number().int(),
+  title: z.string(),
+  blueprintName: z.string(),
+  createdById: z.number().int().nullable(),
+  createdByName: z.string(),
+  createdBy: z
+    .object({
+      id: z.number().int(),
+      slug: z.string(),
+      name: z.string(),
+    })
+    .nullable()
+    .optional(),
+});
+
+export type TeamNorm = z.infer<typeof teamNormSchema>;

@@ -350,7 +350,19 @@ export function ProfilePage() {
             description={
               member.isFun
                 ? "Rudolf denkt noch nach. Das kann dauern."
-                : "Für diese Person liegen über die Normen-API derzeit noch keine Normen vor."
+                : "Für diese Person sind bisher noch keine Normen eingetragen."
+            }
+            action={
+              member.isFun ? undefined : (
+                <div className="flex flex-wrap justify-center gap-[var(--space-2)]">
+                  <Button variant="primary" asChild>
+                    <Link to="/neu">Erste Norm anlegen</Link>
+                  </Button>
+                  <Button variant="ghost" asChild>
+                    <Link to="/verzeichnis">Im Verzeichnis</Link>
+                  </Button>
+                </div>
+              )
             }
           />
         )}

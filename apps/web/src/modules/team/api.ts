@@ -1,32 +1,22 @@
 import type { AppType } from "@ibso/server";
 import {
   type TeamMember,
+  type TeamNorm,
   type TeamStatus,
   teamMemberSchema,
+  teamNormSchema,
   type UpdateProfileDetailsInput,
 } from "@ibso/shared";
 import { useQuery } from "@tanstack/react-query";
 import { hc } from "hono/client";
 import type { BadgeVariant } from "../../ui";
 
-const api = hc<AppType>("/");
+export type { TeamNorm };
 
-export interface TeamNorm {
-  id: number;
-  number: number;
-  part: number;
-  ibsoId: string;
-  seriesCode: number;
-  title: string;
-  blueprintName: string;
-  createdById: number | null;
-  createdByName: string;
-  createdBy?: {
-    id: number;
-    slug: string;
-    name: string;
-  } | null;
-}
+const api = hc<AppType>("/", {
+  fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+    globalThis.fetch(input, init),
+});
 
 async function readErrorMessage(
   response: Response,
@@ -92,32 +82,13 @@ export async function updateTeamMember(
   return teamMemberSchema.parse(await response.json());
 }
 
-function isTeamNorm(value: unknown): value is TeamNorm {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const candidate = value as Record<string, unknown>;
-  return (
-    typeof candidate.id === "number" &&
-    typeof candidate.number === "number" &&
-    typeof candidate.part === "number" &&
-    typeof candidate.ibsoId === "string" &&
-    typeof candidate.seriesCode === "number" &&
-    typeof candidate.title === "string" &&
-    typeof candidate.blueprintName === "string" &&
-    (candidate.createdById === null ||
-      typeof candidate.createdById === "number") &&
-    typeof candidate.createdByName === "string"
-  );
-}
-
 /**
  * Lädt Normen über die Normen-API (/api/normen/norms).
- * Solange #5 nicht eingehängt ist (404), wird eine leere Liste zurückgegeben.
- * Andere HTTP- oder Netzwerkfehler werden weitergeleitet.
+ * HTTP 404 ergibt eine leere Liste; ungültige Nutzdaten sowie HTTP- oder
+ * Netzwerkfehler werden mit klarer Fehlermeldung weitergeleitet.
  */
 export async function fetchTeamNorms(): Promise<TeamNorm[]> {
-  const response = await fetch("/api/normen/norms");
+  const response = await api.api.normen.norms.$get();
   if (response.status === 404) {
     return [];
   }
@@ -133,7 +104,11 @@ export async function fetchTeamNorms(): Promise<TeamNorm[]> {
   if (!Array.isArray(payload)) {
     throw new Error("Die Normen-Antwort hatte ein unerwartetes Format.");
   }
-  return payload.filter(isTeamNorm);
+  const parsed = teamNormSchema.array().safeParse(payload);
+  if (!parsed.success) {
+    throw new Error("Die Normen-Antwort enthält ungültige Einträge.");
+  }
+  return parsed.data;
 }
 
 export function useTeamMembers() {

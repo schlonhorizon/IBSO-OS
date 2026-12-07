@@ -117,7 +117,7 @@ describe("Modul Team", () => {
     expect(html).toContain("1 Norm gesamt");
   });
 
-  it("zeigt TeamPage sauber mit leerer Normen-Liste an, solange #5 nicht eingehängt ist", () => {
+  it("zeigt TeamPage sauber mit leerer Normen-Liste an", () => {
     const client = createSeededClient([]);
     const html = renderToStaticMarkup(
       <MemoryRouter initialEntries={["/team"]}>
@@ -130,7 +130,7 @@ describe("Modul Team", () => {
     );
 
     expect(html).toContain("0 Normen gesamt");
-    expect(html).toContain("Noch keine Normen aus dem Normen-Modul vorhanden");
+    expect(html).toContain("Noch keine Normen vorhanden");
   });
 
   it("rendert ProfilePage mit Akte, neuen Feldern, Normen und Wechsler", () => {
@@ -173,6 +173,25 @@ describe("Modul Team", () => {
     expect(rudolfHtml).toContain("Rudolf der Schneemann");
     expect(rudolfHtml).toContain("Spaßmitarbeiter");
     expect(rudolfHtml).toContain("Rudolf denkt noch nach. Das kann dauern.");
+    expect(rudolfHtml).not.toContain("Erste Norm anlegen");
+
+    const emptyClient = createSeededClient([]);
+    const emptyTomHtml = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/profil/tom"]}>
+        <QueryClientProvider client={emptyClient}>
+          <ToastProvider>
+            <Routes>
+              <Route path="/profil/:slug" element={<ProfilePage />} />
+            </Routes>
+          </ToastProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    expect(emptyTomHtml).toContain("Noch keine Normen");
+    expect(emptyTomHtml).toContain("Erste Norm anlegen");
+    expect(emptyTomHtml).toContain('href="/neu"');
+    expect(emptyTomHtml).toContain('href="/verzeichnis"');
   });
 
   it("öffnet das Team-Menü mit Tastatur, navigiert per Pfeiltaste und gibt Fokus bei Escape zurück", async () => {
@@ -300,7 +319,7 @@ describe("Modul Team", () => {
     }
   });
 
-  it("behandelt beim Normenabruf nur 404 als leer und meldet Server- oder Netzfehler weiter", async () => {
+  it("behandelt beim Normenabruf nur 404 als leer und meldet Server-, Format- oder Netzfehler weiter", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(null, { status: 404 }),
     );
@@ -315,6 +334,36 @@ describe("Modul Team", () => {
       ),
     );
     await expect(fetchTeamNorms()).rejects.toThrow("Datenbank defekt.");
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ items: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await expect(fetchTeamNorms()).rejects.toThrow(
+      "Die Normen-Antwort hatte ein unerwartetes Format.",
+    );
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify([SAMPLE_NORMS[0], { kaputt: true }]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await expect(fetchTeamNorms()).rejects.toThrow(
+      "Die Normen-Antwort enthält ungültige Einträge.",
+    );
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify([{ id: "falsch" }]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await expect(fetchTeamNorms()).rejects.toThrow(
+      "Die Normen-Antwort enthält ungültige Einträge.",
+    );
 
     vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(
       new Error("Verbindung verloren"),

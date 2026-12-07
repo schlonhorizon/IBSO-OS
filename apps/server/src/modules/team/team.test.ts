@@ -1,3 +1,4 @@
+import { randomInt, randomUUID } from "node:crypto";
 import type { TeamMember } from "@ibso/shared";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -12,10 +13,12 @@ import {
 } from "vitest";
 import { createTestDatabase } from "../../../test/database.ts";
 import { type AppEnv, type AppType, createApp } from "../../core/app.ts";
+import { setStartPin } from "../../core/auth/pins.ts";
 import { createEventEmitter } from "../../core/events.ts";
 import { events, profiles } from "../../db/schema.ts";
 import { seedProfiles } from "../../db/seed.ts";
 import { router as teamRouter } from "./routes.ts";
+import { profileDetails } from "./schema.ts";
 
 let database: ReturnType<typeof createTestDatabase>;
 
@@ -28,30 +31,140 @@ afterEach(() => {
   database.sqlite.close();
 });
 
-function createClient() {
-  const app = createApp({ db: database.db });
-  const client = hc<AppType>("http://localhost", {
-    fetch: async (input: RequestInfo | URL, init?: RequestInit) =>
-      app.request(input, init),
+function createTestApp() {
+  return createApp({
+    db: database.db,
+    sessionSecret: randomUUID(),
   });
-  return { app, client };
 }
 
-function createAuthenticatedTeamApp(sessionProfileId: number) {
-  const emit = createEventEmitter(database.db);
-  return new Hono<AppEnv>()
-    .use("/api/*", async (c, next) => {
-      c.set("db", database.db);
-      c.set("emit", emit);
-      c.set("profile", { id: sessionProfileId });
-      await next();
-    })
-    .route("/api/team", teamRouter);
+async function loginWithStartPin(app: AppType, slug = "tom") {
+  const startPin = randomInt(10000).toString().padStart(4, "0");
+  await setStartPin(database.db, slug, startPin);
+  const loginRes = await app.request("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug, pin: startPin }),
+  });
+  expect(loginRes.status).toBe(200);
+  const cookie = loginRes.headers.get("set-cookie")?.split(";")[0] ?? "";
+  return { cookie, startPin };
+}
+
+async function createAuthenticatedClient(app: AppType, slug = "tom") {
+  const { cookie, startPin } = await loginWithStartPin(app, slug);
+  const personalPin = ((Number(startPin) + 1) % 10000)
+    .toString()
+    .padStart(4, "0");
+  const pinRes = await app.request("/api/auth/pin", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", cookie },
+    body: JSON.stringify({ pin: personalPin }),
+  });
+  expect(pinRes.status).toBe(200);
+
+  const client = hc<AppType>("http://localhost", {
+    fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      headers.set("cookie", cookie);
+      return app.request(input, { ...init, headers });
+    },
+  });
+
+  const request = (input: string | Request, init?: RequestInit) => {
+    const headers = new Headers(init?.headers);
+    headers.set("cookie", cookie);
+    return app.request(input, { ...init, headers });
+  };
+
+  return { cookie, client, request };
 }
 
 describe("Team-API (/api/team)", () => {
+  it("lehnt Anfragen ohne gültige Sitzung ab und speichert nichts", async () => {
+    const app = createTestApp();
+
+    const listRes = await app.request("/api/team/profiles");
+    expect(listRes.status).toBe(401);
+    expect(await listRes.json()).toEqual({
+      error: { code: "unauthorized", message: "Anmeldung erforderlich." },
+    });
+
+    const detailRes = await app.request("/api/team/profiles/tom");
+    expect(detailRes.status).toBe(401);
+
+    const updateRes = await app.request("/api/team/profiles/tom", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Unbefugt" }),
+    });
+    expect(updateRes.status).toBe(401);
+    expect(await updateRes.json()).toEqual({
+      error: { code: "unauthorized", message: "Anmeldung erforderlich." },
+    });
+
+    expect(database.db.select().from(profileDetails).all()).toHaveLength(0);
+    expect(
+      database.db
+        .select()
+        .from(events)
+        .where(eq(events.type, "profile.updated"))
+        .all(),
+    ).toHaveLength(0);
+  });
+
+  it("lehnt Team-Zugriffe vor Vergabe einer eigenen PIN mit 403 ab", async () => {
+    const app = createTestApp();
+    const { cookie } = await loginWithStartPin(app, "tom");
+
+    const response = await app.request("/api/team/profiles/tom", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({ title: "Noch nicht freigeschaltet" }),
+    });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: {
+        code: "pin_change_required",
+        message: "Bitte zuerst eine eigene PIN festlegen.",
+      },
+    });
+    expect(database.db.select().from(profileDetails).all()).toHaveLength(0);
+  });
+
+  it("verweigert im direkten Team-Router das Speichern ohne Sitzungsprofil", async () => {
+    const emit = createEventEmitter(database.db);
+    const directApp = new Hono<AppEnv>()
+      .use("/api/*", async (c, next) => {
+        c.set("db", database.db);
+        c.set("emit", emit);
+        await next();
+      })
+      .route("/api/team", teamRouter);
+
+    const response = await directApp.request("/api/team/profiles/rudolf", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Ohne Sitzung" }),
+    });
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({
+      error: { code: "unauthorized", message: "Anmeldung erforderlich." },
+    });
+    expect(database.db.select().from(profileDetails).all()).toHaveLength(0);
+    expect(
+      database.db
+        .select()
+        .from(events)
+        .where(eq(events.type, "profile.updated"))
+        .all(),
+    ).toHaveLength(0);
+  });
+
   it("liefert alle Mitarbeiter mit automatischer Personalnummer und Rudolf als Spaßmitarbeiter", async () => {
-    const { client } = createClient();
+    const app = createTestApp();
+    const { client } = await createAuthenticatedClient(app);
     const response = await client.api.team.profiles.$get();
 
     expect(response.status).toBe(200);
@@ -84,7 +197,8 @@ describe("Team-API (/api/team)", () => {
   });
 
   it("liefert ein einzelnes Profil per Slug und 404 bei unbekanntem Slug", async () => {
-    const { client } = createClient();
+    const app = createTestApp();
+    const { client } = await createAuthenticatedClient(app);
 
     const found = await client.api.team.profiles[":slug"].$get({
       param: { slug: "schlon" },
@@ -107,9 +221,10 @@ describe("Team-API (/api/team)", () => {
   });
 
   it("aktualisiert alle Aktenfelder, nutzt nur die Sitzung als Ereignis-Urheber und ignoriert Client-actorId", async () => {
-    const app = createAuthenticatedTeamApp(3);
+    const app = createTestApp();
+    const { request } = await createAuthenticatedClient(app, "schlon");
 
-    const response = await app.request("/api/team/profiles/tom", {
+    const response = await request("/api/team/profiles/tom", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -162,34 +277,9 @@ describe("Team-API (/api/team)", () => {
     });
   });
 
-  it("schreibt ohne Sitzung kein stellvertretendes Ereignis für Zielperson oder Client-actorId", async () => {
-    const { app } = createClient();
-
-    const response = await app.request("/api/team/profiles/rudolf", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: "Schneebeauftragter",
-        actorId: 5,
-      }),
-    });
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      slug: "rudolf",
-      title: "Schneebeauftragter",
-    });
-
-    const storedEvents = database.db
-      .select()
-      .from(events)
-      .where(eq(events.type, "profile.updated"))
-      .all();
-    expect(storedEvents).toHaveLength(0);
-  });
-
   it("lehnt ungültige Eingaben bei Akten-Änderungen mit 400 ab", async () => {
-    const { app, client } = createClient();
+    const app = createTestApp();
+    const { client, request } = await createAuthenticatedClient(app);
 
     const badClearance = await client.api.team.profiles[":slug"].$put({
       param: { slug: "grill" },
@@ -202,7 +292,7 @@ describe("Team-API (/api/team)", () => {
       error: { code: "validation_error" },
     });
 
-    const badStatus = await app.request("/api/team/profiles/grill", {
+    const badStatus = await request("/api/team/profiles/grill", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: "urlaub" }),
@@ -212,7 +302,7 @@ describe("Team-API (/api/team)", () => {
       error: { code: "validation_error" },
     });
 
-    const badJson = await app.request("/api/team/profiles/grill", {
+    const badJson = await request("/api/team/profiles/grill", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: "{kaputt",
@@ -239,7 +329,8 @@ describe("Team-API (/api/team)", () => {
       })
       .run();
 
-    const { client } = createClient();
+    const app = createTestApp();
+    const { client } = await createAuthenticatedClient(app);
     const response = await client.api.team.profiles[":slug"].$get({
       param: { slug: "ficsit" },
     });
