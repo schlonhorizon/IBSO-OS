@@ -2,7 +2,7 @@ import type { Ping } from "@ibso/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchPing } from "./api";
 
-export const MAINFRAME_NODE = "FFM-01";
+export const MAINFRAME_NODE = "IBSO-01";
 export const MAINFRAME_POLL_MS = 30_000;
 
 export type MainframeState =
@@ -55,6 +55,7 @@ export function formatMainframeStatus(state: MainframeState): string {
 export function useMainframeStatus(
   pingFn: () => Promise<Ping> = fetchPing,
   intervalMs: number = MAINFRAME_POLL_MS,
+  enabled: boolean = true,
 ) {
   const [state, setState] = useState<MainframeState>({ status: "checking" });
   const lastCheckedAt = useRef<number>(0);
@@ -75,7 +76,7 @@ export function useMainframeStatus(
   }, [pingFn]);
 
   useEffect(() => {
-    if (typeof document === "undefined") {
+    if (!enabled || typeof document === "undefined") {
       return;
     }
 
@@ -103,7 +104,7 @@ export function useMainframeStatus(
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [check, intervalMs]);
+  }, [check, enabled, intervalMs]);
 
   return { state, refresh: check };
 }

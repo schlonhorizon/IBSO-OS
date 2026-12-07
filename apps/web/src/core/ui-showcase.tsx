@@ -56,6 +56,7 @@ import {
   Toggle,
   useToast,
 } from "../ui";
+import { MainframeStatus } from "./mainframe-status";
 import { useTheme } from "./theme";
 
 const CORE_SWATCHES = [
@@ -850,6 +851,44 @@ export function UiShowcase() {
             }
           />
         </div>
+      </section>
+
+      {/* 09 · Mainframe-Anzeige */}
+      <section aria-label="Mainframe-Anzeige">
+        <SectionHeading
+          index="09"
+          title="Mainframe-Anzeige"
+          subtitle="Kopfleisten-Anzeige mit rotierendem Kreis · feste Breite ohne Sprung"
+        />
+        <Panel className="space-y-4">
+          <div
+            data-theme="dark"
+            className="flex flex-wrap items-center gap-4 border-[length:var(--border)] border-line bg-black p-4 text-white"
+          >
+            <div className="space-y-1.5">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-fg-dim">
+                Verbunden
+              </p>
+              <MainframeStatus
+                overrideState={{ status: "connected", latencyMs: 23 }}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-fg-dim">
+                Getrennt
+              </p>
+              <MainframeStatus overrideState={{ status: "disconnected" }} />
+            </div>
+          </div>
+          <p className="text-sm text-fg-dim">
+            Im verbundenen Zustand dreht der grüne Kreis gleichmäßig; bei
+            Verbindungsverlust steht er still und wechselt in die Warnfarbe. Auf
+            schmalen Bildschirmen erscheint kompakt nur Kreis und{" "}
+            <code className="font-mono text-xs text-accent">IBSO-01</code>, die
+            vollständige Meldung öffnet per Tooltip oder Antippen. Bei „Bewegung
+            reduzieren“ steht der Kreis still.
+          </p>
+        </Panel>
       </section>
     </div>
   );

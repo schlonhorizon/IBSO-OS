@@ -31,8 +31,13 @@ describe("App & Shell", () => {
 
     expect(html).toContain("IBSO-OS</h1>");
     expect(html).toContain("Server verbunden.");
-    expect(html).toContain("MAINFRAME FFM-01");
+    expect(html).toContain("MAINFRAME IBSO-01");
     expect(html).toContain('data-slot="tafel-control"');
+
+    const headerStart = html.indexOf("<header");
+    const headerEnd = html.indexOf("</header>");
+    const headerHtml = html.slice(headerStart, headerEnd);
+    expect(headerHtml).toContain('aria-label="Mainframe-Verbindung"');
   });
 
   it("rendert die Bausteine-Übersicht /ui mit allen Varianten", () => {
@@ -53,6 +58,9 @@ describe("App & Shell", () => {
     expect(html).toContain('aria-errormessage="demo-error-error"');
     expect(html).toContain("PIN-Eingabe");
     expect(html).toContain("Lade-, Fehler- &amp; Leerzustände");
+    expect(html).toContain("Mainframe-Anzeige");
+    expect(html).toContain("VERBUNDEN · 23 ms");
+    expect(html).toContain("VERBINDUNG GETRENNT");
     expect(html).toContain('aria-label="Meldungen (F8)"');
   });
 
@@ -60,15 +68,23 @@ describe("App & Shell", () => {
     const connectedHtml = renderToStaticMarkup(
       <MainframeStatus overrideState={{ status: "connected", latencyMs: 7 }} />,
     );
-    expect(connectedHtml).toContain("MAINFRAME FFM-01");
+    expect(connectedHtml).toContain("MAINFRAME IBSO-01");
     expect(connectedHtml).toContain("VERBUNDEN · 7 ms");
+    expect(connectedHtml).toContain("fx-spin");
+    expect(connectedHtml).toContain("text-success");
+    expect(connectedHtml).toContain("w-[var(--mainframe-width-compact)]");
+    expect(connectedHtml).toContain("lg:w-[var(--mainframe-width)]");
+    expect(connectedHtml).not.toContain("fixed ");
     expect(connectedHtml).not.toContain("truncate");
 
     const disconnectedHtml = renderToStaticMarkup(
       <MainframeStatus overrideState={{ status: "disconnected" }} />,
     );
-    expect(disconnectedHtml).toContain("MAINFRAME FFM-01");
+    expect(disconnectedHtml).toContain("MAINFRAME IBSO-01");
     expect(disconnectedHtml).toContain("VERBINDUNG GETRENNT");
+    expect(disconnectedHtml).toContain("text-danger");
+    expect(disconnectedHtml).toContain("border-danger");
+    expect(disconnectedHtml).not.toContain("fx-spin");
     expect(disconnectedHtml).not.toContain("truncate");
   });
 

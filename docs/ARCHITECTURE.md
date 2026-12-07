@@ -182,7 +182,7 @@ Sachlich im Ton einer Behörde, gern trocken-komisch (Aktenvermerke, Dienstanwei
 
 - **Boot-Sequenz** (#4): Logo baut sich aus Fachwerk-Linien auf, Systemmeldungen tickern, Flackern, Scanlinien, Leuchten. Überspringbar, einmal pro Sitzung.
 - **PIN-Pad** (#4): Ziffern einklicken soll sich gut anfühlen, deutliches Feedback bei falscher und richtiger PIN.
-- **Mainframe-Anzeige** (#3): kleine, dauerhafte Anzeige in einer Ecke, dass man mit den IBSO-Mainframes verbunden ist (z. B. `MAINFRAME FFM-01 · VERBUNDEN · 23 ms` mit laufendem Datenpuls). Echte Werte: Antwortzeit von `/api/ping`, bei Verbindungsverlust `VERBINDUNG GETRENNT`.
+- **Mainframe-Anzeige** (#3, #24): kleine, dauerhafte Anzeige in der Kopfleiste, dass man mit den IBSO-Mainframes verbunden ist (z. B. `MAINFRAME IBSO-01 · VERBUNDEN · 23 ms` mit rotierendem Kreis; auf schmalen Bildschirmen kompakt mit voller Meldung per Tooltip bzw. Antippen). Echte Werte: Antwortzeit von `/api/ping`, bei Verbindungsverlust `VERBINDUNG GETRENNT`.
 - **Werbetafeln** (#7): eigene Welt mit festen Bildschirmfarben, gleich in beiden Modi, schrill und auffällig. Eigene Tokens mit Präfix `--tafel-`. Der Schalter „Werbung“ bleibt: Tafeln lassen sich jederzeit abschalten.
 - Weitere Gimmicks im selben Geist sind willkommen (Systemmeldungen, Stempel, Aktenvermerke, kleine Easter Eggs). Rausnehmen kann man sie immer noch.
 
