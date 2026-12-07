@@ -75,12 +75,24 @@ Orca reicht die Modell-ID unverändert an das jeweilige Tool weiter. Die genauen
 
 | Modell | Agent | ID |
 | --- | --- | --- |
-| GPT-6.2 Sol | `codex` | `gpt-6.2-sol` (Stufen über `--effort`) |
+| GPT-6.2 Sol | `codex` | `gpt-6.2-sol` |
 | GPT-6.2 Astra | `codex` | `gpt-6.2-astra` |
-| Gemini 4 Neon / Hydrogen / Carbon | `antigravity` | prüfen |
-| Orchestrator (Neon + Hydrogen) | `antigravity` | prüfen |
-| Claude Opus 5.5 / Sonnet 5.5 in Antigravity | `antigravity` | prüfen |
-| Claude Opus 5.5 im Hauptabo | `claude` | prüfen |
+| GPT-6.1 Terra | `codex` | `gpt-6.1-terra` |
+| GPT-6 Luna | `codex` | `gpt-6-luna` |
+| Gemini 4 Neon | `antigravity` | `gemini-4-neon` |
+| Gemini 4 Hydrogen | `antigravity` | `gemini-4-hydrogen` |
+| Gemini 4 Carbon | `antigravity` | `gemini-4-carbon` |
+| Orchestrator (Neon plant, Hydrogen setzt um) | `antigravity` | `gemini-pro-orchestrator-neon` (Hydrogen ist darin enthalten) |
+| Claude Opus 5.5 / Sonnet 5.5 in Antigravity | `antigravity` | `claude-opus-5-5` / `claude-sonnet-5-5` |
+| Claude Opus 5.5 im Hauptabo | `claude` | `claude-opus-5-5` |
+
+„Orchestrator (Neon + Hydrogen)“ in Issues und `docs/MODELLE.md` meint immer `gemini-pro-orchestrator-neon`. Den Orchestrator mit Carbon (`gemini-pro-orchestrator`) nur, wenn ein Issue ihn ausdrücklich nennt.
+
+Stufen immer ausdrücklich mit `--effort` setzen, nie den Standard. Die genauen `--effort`-Werte je Agent mit `orca agent models` bzw. der Hilfe prüfen.
+
+## Issues außerhalb der Phasen
+
+#13 (Prüfung Stadtkarte) hängt an nichts und läuft parallel zu Phase 1, sobald ein Platz frei ist.
 
 ## Start-Prompt für Leon
 
