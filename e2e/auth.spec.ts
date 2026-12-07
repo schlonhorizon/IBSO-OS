@@ -213,14 +213,14 @@ test("Admin kann Rudolfs PIN verwalten und ein neues Profil anlegen", async ({
   await page.getByRole("button", { name: "Anmeldeprofile verwalten" }).click();
   await page.getByRole("combobox", { name: "Profil" }).click();
   await page.getByRole("option", { name: "Rudolf der Schneemann" }).click();
+  await page.getByRole("button", { name: "Sperre aufheben" }).click();
+  await expect(
+    page.getByText("Profilsperre aufgehoben", { exact: true }),
+  ).toBeVisible();
   await page.getByLabel("Neue gemeinsame PIN").fill(startPin);
   await page.getByRole("button", { name: "PIN zurücksetzen" }).click();
   await expect(
     page.getByText("Gemeinsame PIN gesetzt", { exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Sperre aufheben" }).click();
-  await expect(
-    page.getByText("Profilsperre aufgehoben", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Dialog schließen" }).click();
   await page.getByRole("button", { name: "Benutzerkonto: Schlon" }).click();
