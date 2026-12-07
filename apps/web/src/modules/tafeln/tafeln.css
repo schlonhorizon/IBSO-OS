@@ -1,0 +1,1237 @@
+/* IBSO Modul Tafeln – eigene Bildschirmwelt (docs/ARCHITECTURE.md §10)
+   Feste Bildschirmfarben, gleich in Hell und Dunkel.
+   Alle eigenen Tokens tragen das Präfix --tafel- und sind auf .tafel-world begrenzt,
+   damit nichts in die übrige Oberfläche durchsickert. */
+
+@font-face {
+  font-family: "Open Sans";
+  src: url("/fonts/opensans-var.woff2") format("woff2-variations");
+  font-weight: 300 800;
+  font-display: swap;
+}
+
+/* Nur Layout-Maße für Shell-Integration auf :root */
+:root {
+  --tafel-mast-width: 258px;
+  --tafel-mast-gap: 20px;
+  --tafel-toggle-width: 164px;
+}
+
+/* ---------- Abgeschottete Tafel-Tokens ---------- */
+.tafel-world {
+  --tafel-font: "Open Sans", "Segoe UI", Arial, sans-serif;
+
+  /* Mast- und Rahmenfarben */
+  --tafel-mast-steel: #17191b;
+  --tafel-mast-cap: #22272a;
+  --tafel-mast-edge: #383e42;
+
+  /* Textfarben (alle Paare >= 4,5:1 Kontrast) */
+  --tafel-ink-light: #ffffff;
+  --tafel-ink-dark: #0d0e0f;
+  --tafel-ink-paper: #a84300;
+  --tafel-ink-yellow: #9a3f14;
+  --tafel-ink-steel: #8a4732;
+  --tafel-ink-claim: #0d0e0f;
+  --tafel-ink-blueprint-kicker: #cfe2ff;
+  --tafel-ink-stamp: #155c33;
+  --tafel-ink-stamp-kicker: #176b3b;
+  --tafel-ink-truck: #1b7a38;
+
+  /* Hintergrundfarben der 16 Tafel-Varianten */
+  --tafel-bg-green: #86df98;
+  --tafel-bg-yellow: #ffe45c;
+  --tafel-bg-neon: #0d0e0f;
+  --tafel-bg-paper: #f5f5f2;
+  --tafel-bg-orange: #ff6600;
+  --tafel-bg-pink: #ffb0e6;
+  --tafel-bg-pink-alt: #ff7fd6;
+  --tafel-bg-blue: #4a9fe0;
+  --tafel-bg-gradient-base: #c9e08a;
+  --tafel-bg-gradient-start: #6fe27a;
+  --tafel-bg-gradient-end: #f2907e;
+  --tafel-bg-sky: #63c9ec;
+  --tafel-bg-accent: #00a0ff;
+  --tafel-bg-stripes: #fff1e6;
+  --tafel-bg-stripes-alt: #fcd9c6;
+  --tafel-bg-dots: #f2b90f;
+  --tafel-bg-dots-speck: rgb(140 80 0 / 0.32);
+  --tafel-bg-blueprint: #143873;
+  --tafel-bg-blueprint-grid: rgb(255 255 255 / 0.06);
+  --tafel-bg-alert: #b92616;
+  --tafel-bg-alert-chip: #b92616;
+  --tafel-bg-alert-stripe: rgb(255 255 255 / 0.13);
+  --tafel-bg-stamp: #f5f0e1;
+  --tafel-bg-dusk: #262769;
+  --tafel-bg-dusk-top: #3f3ea0;
+
+  /* Piktogramm-Farbtokens */
+  --tafel-ico-jug-cap: #4d8bd8;
+  --tafel-ico-jug-body: #d9f2ff;
+  --tafel-ico-jug-band: #a9dcf5;
+  --tafel-ico-cube-top: #eef6fc;
+  --tafel-ico-cube-left: #b9d6ee;
+  --tafel-ico-cube-right: #d6e8f6;
+  --tafel-ico-holly-leaf-dark: #1f9a3a;
+  --tafel-ico-holly-leaf-light: #2bb24a;
+  --tafel-ico-holly-berry-a: #f08a3c;
+  --tafel-ico-holly-berry-b: #e8553f;
+  --tafel-ico-holly-berry-c: #f0703c;
+  --tafel-ico-steel-base: #8c8f93;
+  --tafel-ico-steel-top: #b9bcc0;
+  --tafel-ico-steel-left: #6f7377;
+  --tafel-ico-steel-right: #9a9da1;
+  --tafel-ico-steel-accent: #e07a52;
+
+  /* Akzente & Overlays */
+  --tafel-neon: #ffc27a;
+  --tafel-orange: #ff6600;
+  --tafel-flash-dark: #0d0e0f;
+  --tafel-flash-light: #ffffff;
+  --tafel-bar-bg: rgb(0 0 0 / 0.28);
+  --tafel-bar-accent: rgb(255 102 0 / 0.6);
+  --tafel-glare-sheen: rgb(255 255 255 / 0.24);
+  --tafel-stripe-light: rgb(255 255 255 / 0.09);
+  --tafel-stripe-dark: rgb(0 0 0 / 0.035);
+  --tafel-scanline: rgb(255 102 0 / 0.09);
+  --tafel-outline-pink: #b8327f;
+
+  /* Leuchteffekte & Filter */
+  --tafel-glow-green: 0 0 18px rgb(134 223 152 / 0.45);
+  --tafel-glow-yellow: 0 0 20px rgb(255 228 92 / 0.5);
+  --tafel-glow-neon:
+    0 0 4px rgb(255 194 122 / 0.9), 0 0 16px rgb(255 102 0 / 0.6);
+  --tafel-glow-orange: 0 0 22px rgb(255 102 0 / 0.55);
+  --tafel-glow-pink: 0 0 22px rgb(255 127 214 / 0.5);
+  --tafel-glow-blue: 0 0 22px rgb(74 159 224 / 0.5);
+  --tafel-glow-gradient: 0 0 22px rgb(160 226 122 / 0.45);
+  --tafel-glow-sky: 0 0 22px rgb(99 201 236 / 0.5);
+  --tafel-glow-accent: 0 0 22px rgb(0 160 255 / 0.5);
+  --tafel-glow-stripes: 0 0 22px rgb(255 190 150 / 0.5);
+  --tafel-glow-dots: 0 0 24px rgb(242 185 15 / 0.5);
+  --tafel-glow-blueprint: 0 0 22px rgb(20 56 115 / 0.6);
+  --tafel-glow-alert: 0 0 22px rgb(185 38 22 / 0.55);
+  --tafel-glow-stamp: 0 0 20px rgb(245 240 225 / 0.45);
+  --tafel-glow-dusk:
+    0 0 4px rgb(255 194 122 / 0.9), 0 0 18px rgb(255 102 0 / 0.5);
+
+  --tafel-txt-glow: 0 0 8px rgb(255 255 255 / 0.45);
+  --tafel-txt-glow-claim: 0 0 8px rgb(255 250 240 / 0.45);
+  --tafel-txt-glow-neon: 0 0 8px rgb(255 102 0 / 0.8);
+  --tafel-txt-glow-id: 0 0 8px rgb(255 102 0 / 0.6);
+  --tafel-txt-outline-pink:
+    0 1px 0 rgb(255 255 255 / 0.7), 1px 0 0 rgb(255 255 255 / 0.7),
+    -1px 0 0 rgb(255 255 255 / 0.7), 0 -1px 0 rgb(255 255 255 / 0.7);
+  --tafel-icon-glow-neon: drop-shadow(0 0 6px rgb(255 102 0 / 0.9));
+  --tafel-hover-filter: brightness(1.06);
+  --tafel-chip-hover-filter: brightness(1.08);
+
+  /* Abstände, Ränder & Maße */
+  --tafel-border-mid: var(--border-mid);
+  --tafel-border-strong: var(--border);
+  --tafel-space-2xs: 2px;
+  --tafel-space-3xs: 5px;
+  --tafel-space-xs: 6px;
+  --tafel-space-sm: 8px;
+  --tafel-space-md: 10px;
+  --tafel-space-12: 12px;
+  --tafel-space-card: 14px;
+  --tafel-space-lg: 16px;
+  --tafel-space-xl: 18px;
+  --tafel-space-2xl: 26px;
+
+  --tafel-mast-cap-w: 14px;
+  --tafel-mast-cap-h: 22px;
+  --tafel-slot-s-h: 130px;
+  --tafel-slot-m-h: 220px;
+  --tafel-slot-l-min: 300px;
+  --tafel-slot-l-max: 460px;
+  --tafel-bar-h: 4px;
+  --tafel-avatar-size: 58px;
+  --tafel-chip-avatar-size: 24px;
+  --tafel-chip-min-h: 36px;
+  --tafel-iconbox-size: 76px;
+  --tafel-iconbox-svg: 54px;
+  --tafel-icon-28: 28px;
+  --tafel-icon-52: 52px;
+  --tafel-icon-56: 56px;
+  --tafel-icon-60: 60px;
+  --tafel-icon-76: 76px;
+  --tafel-icon-holly-w: 64px;
+  --tafel-icon-holly-h: 52px;
+  --tafel-icon-wide: 150px;
+  --tafel-icon-steel-h: 120px;
+  --tafel-icon-belt-h: 94px;
+  --tafel-icon-compact: 96px;
+
+  /* Dauern & Verzögerungen */
+  --tafel-dur-flicker: 0.45s;
+  --tafel-dur-sheen: 7s;
+  --tafel-dur-laufband: 56s;
+  --tafel-dur-bar-12: 12s;
+  --tafel-dur-bar-14: 14s;
+  --tafel-dur-bar-16: 16s;
+  --tafel-dur-bar-18: 18s;
+  --tafel-dur-bar-20: 20s;
+  --tafel-dur-bar-22: 22s;
+  --tafel-dur-drift: 5s;
+  --tafel-dur-scan: 0.6s;
+  --tafel-dur-stripes: 3.5s;
+  --tafel-dur-alert: 1.2s;
+  --tafel-dur-pink: 2.6s;
+  --tafel-dur-dots: 2.4s;
+  --tafel-dur-blueprint: 4.5s;
+  --tafel-dur-gradient: 9s;
+  --tafel-dur-dusk: 8s;
+  --tafel-delay-glare-0: 0s;
+  --tafel-delay-glare-1: -1.15s;
+  --tafel-delay-glare-2: -2.35s;
+  --tafel-delay-glare-3: -3.55s;
+  --tafel-delay-glare-4: -4.75s;
+  --tafel-delay-glare-5: -5.95s;
+
+  /* Einblendung */
+  --tafel-einblendung-width: 360px;
+  --tafel-einblendung-stage-min: 280px;
+  --tafel-einblendung-stage-compact: 180px;
+}
+
+/* ---------- Desktop-Masten (ab 1600 × 800 px) ---------- */
+.tafel-mast {
+  display: none;
+  position: fixed;
+  top: calc(var(--head-height) + var(--space-3));
+  z-index: 10;
+  width: var(--tafel-mast-width);
+  flex-direction: column;
+  align-items: center;
+  max-height: calc(100vh - var(--head-height) - var(--space-6));
+  --tafel-view-w: min(
+    var(--content-width),
+    calc(100vw - 2 * (var(--tafel-mast-width) + 2 * var(--tafel-mast-gap)))
+  );
+}
+
+.tafel-mast--left {
+  left: max(
+    var(--tafel-mast-gap),
+    calc(
+      (100vw - var(--tafel-view-w)) /
+      2 -
+      var(--tafel-mast-width) -
+      var(--tafel-mast-gap)
+    )
+  );
+}
+
+.tafel-mast--right {
+  right: max(
+    var(--tafel-mast-gap),
+    calc(
+      (100vw - var(--tafel-view-w)) /
+      2 -
+      var(--tafel-mast-width) -
+      var(--tafel-mast-gap)
+    )
+  );
+}
+
+@media (min-width: 1600px) and (min-height: 800px) {
+  [data-tafeln="on"] .tafel-mast {
+    display: flex;
+  }
+
+  [data-tafeln="on"] #main-content {
+    max-width: min(
+      var(--content-width),
+      calc(100vw - 2 * (var(--tafel-mast-width) + 2 * var(--tafel-mast-gap)))
+    );
+  }
+}
+
+.tafel-mast__cap {
+  flex: none;
+  width: var(--tafel-mast-cap-w);
+  height: var(--tafel-mast-cap-h);
+  background: var(--tafel-mast-cap);
+  border: var(--tafel-border-mid) solid var(--tafel-mast-edge);
+  border-bottom: 0;
+}
+
+.tafel-mast__frame {
+  width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: var(--tafel-space-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--tafel-space-sm);
+  background: var(--tafel-mast-steel);
+  border: var(--tafel-border-mid) solid var(--tafel-mast-edge);
+}
+
+.tafel-mast__slot {
+  position: relative;
+  flex: none;
+}
+
+.tafel-mast__slot--s {
+  height: var(--tafel-slot-s-h);
+}
+
+.tafel-mast__slot--m {
+  height: var(--tafel-slot-m-h);
+}
+
+.tafel-mast__slot--l {
+  flex: 1 1 var(--tafel-slot-l-max);
+  min-height: var(--tafel-slot-l-min);
+  max-height: var(--tafel-slot-l-max);
+}
+
+/* ---------- Eine Tafel ---------- */
+.tafel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  font-family: var(--tafel-font);
+  color: var(--tafel-ink-light);
+  text-decoration: none;
+  text-align: left;
+  border: 0;
+  margin: 0;
+  padding: var(--tafel-space-card);
+  font-size: var(--text-base);
+  line-height: 1.15;
+  cursor: default;
+}
+
+.tafel--static {
+  position: relative;
+  inset: auto;
+}
+
+a.tafel,
+button.tafel {
+  cursor: pointer;
+}
+
+a.tafel:hover,
+button.tafel:hover {
+  text-decoration: none;
+  filter: var(--tafel-hover-filter);
+}
+
+.tafel--row {
+  align-items: center;
+  gap: var(--tafel-space-card);
+}
+
+.tafel--col {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--tafel-space-12);
+  padding: var(--tafel-space-xl);
+}
+
+.tafel--stack {
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--tafel-space-12) var(--tafel-space-card);
+}
+
+.tafel--center {
+  align-items: center;
+  text-align: center;
+  justify-content: center;
+}
+
+/* Wechsel-Flackern */
+.tafel__flash {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--tafel-flash-dark);
+  opacity: 0;
+  animation: tafel-flicker var(--tafel-dur-flicker) steps(1, end);
+}
+
+@keyframes tafel-flicker {
+  0% {
+    opacity: 1;
+  }
+  15% {
+    opacity: 0.2;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  45% {
+    opacity: 0.1;
+  }
+  60% {
+    opacity: 0.6;
+  }
+  75% {
+    opacity: 0;
+    background: var(--tafel-flash-light);
+  }
+  85% {
+    opacity: 0.25;
+    background: var(--tafel-flash-light);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Lichtreflex */
+.tafel__glare {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 42%,
+    var(--tafel-glare-sheen) 48%,
+    transparent 54%
+  );
+  animation: tafel-sheen var(--tafel-dur-sheen) ease-in-out infinite;
+}
+
+.tafel__glare--0 {
+  animation-delay: var(--tafel-delay-glare-0);
+}
+.tafel__glare--1 {
+  animation-delay: var(--tafel-delay-glare-1);
+}
+.tafel__glare--2 {
+  animation-delay: var(--tafel-delay-glare-2);
+}
+.tafel__glare--3 {
+  animation-delay: var(--tafel-delay-glare-3);
+}
+.tafel__glare--4 {
+  animation-delay: var(--tafel-delay-glare-4);
+}
+.tafel__glare--5 {
+  animation-delay: var(--tafel-delay-glare-5);
+}
+
+/* Fortschrittsbalken */
+.tafel__bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 1;
+  height: var(--tafel-bar-h);
+  width: 100%;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: var(--tafel-bar-bg);
+  animation: tafel-bar var(--tafel-dur-bar-12) linear forwards;
+  pointer-events: none;
+}
+
+.tafel__bar--12s {
+  animation-duration: var(--tafel-dur-bar-12);
+}
+.tafel__bar--14s {
+  animation-duration: var(--tafel-dur-bar-14);
+}
+.tafel__bar--16s {
+  animation-duration: var(--tafel-dur-bar-16);
+}
+.tafel__bar--18s {
+  animation-duration: var(--tafel-dur-bar-18);
+}
+.tafel__bar--20s {
+  animation-duration: var(--tafel-dur-bar-20);
+}
+.tafel__bar--22s {
+  animation-duration: var(--tafel-dur-bar-22);
+}
+
+@keyframes tafel-bar {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Typografie & Elemente in der Tafel */
+.tafel__txt {
+  margin: 0;
+  font-weight: 800;
+  font-size: var(--text-base);
+  line-height: 1.2;
+  position: relative;
+}
+
+.tafel__txt--caps {
+  text-transform: uppercase;
+  font-size: 0.875rem;
+}
+
+.tafel__txt--glow {
+  text-shadow: var(--tafel-txt-glow);
+}
+
+.tafel__txt--outline {
+  text-shadow: var(--tafel-txt-outline-pink);
+}
+
+.tafel__txt--18 {
+  font-size: 1.125rem;
+}
+
+.tafel__txt--19 {
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+
+.tafel__txt--20 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.12;
+}
+
+.tafel__txt--22 {
+  font-size: 1.375rem;
+  line-height: 1.12;
+}
+
+.tafel__txt--clip {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.tafel__txt--steel {
+  color: var(--tafel-ink-steel);
+  font-weight: 700;
+  font-size: 1.875rem;
+  line-height: 1.12;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.tafel__txt--claim {
+  color: var(--tafel-ink-claim);
+  font-weight: 700;
+  font-size: 1.6875rem;
+  line-height: 1.08;
+  text-shadow: var(--tafel-txt-glow-claim);
+}
+
+.tafel__txt--claim span {
+  display: inline-block;
+  margin-top: var(--tafel-space-lg);
+  font-size: 3.5rem;
+}
+
+.tafel__txt--big {
+  font-size: 1.5rem;
+  line-height: 1.12;
+}
+
+.tafel__txt--neon {
+  color: var(--tafel-neon);
+  text-shadow: var(--tafel-txt-glow-neon);
+}
+
+.tafel__kicker {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tafel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tafel__id {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 1.25rem;
+  color: var(--tafel-orange);
+  text-shadow: var(--tafel-txt-glow-id);
+}
+
+.tafel__id--dark {
+  color: var(--tafel-ink-paper);
+  text-shadow: none;
+}
+
+.tafel__big {
+  font-family: var(--font);
+  font-weight: 900;
+  font-stretch: 125%;
+  font-size: 3rem;
+  line-height: 0.95;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.tafel__big--long {
+  font-size: 1.875rem;
+}
+
+.tafel__big--num {
+  font-size: 4rem;
+  line-height: 0.9;
+}
+
+.tafel__who {
+  display: flex;
+  align-items: center;
+  gap: var(--tafel-space-md);
+}
+
+.tafel__avatar {
+  width: var(--tafel-avatar-size);
+  height: var(--tafel-avatar-size);
+  object-fit: cover;
+  border: var(--tafel-border-strong) solid var(--tafel-ink-dark);
+  flex: none;
+}
+
+.tafel__icon {
+  flex: none;
+  display: block;
+  position: relative;
+}
+
+.tafel__icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.tafel__icon--28 {
+  width: var(--tafel-icon-28);
+  height: var(--tafel-icon-28);
+}
+
+.tafel__icon--52 {
+  width: var(--tafel-icon-52);
+  height: var(--tafel-icon-52);
+}
+
+.tafel__icon--56 {
+  width: var(--tafel-icon-56);
+  height: var(--tafel-icon-56);
+}
+
+.tafel__icon--60 {
+  width: var(--tafel-icon-60);
+  height: var(--tafel-icon-60);
+}
+
+.tafel__icon--76 {
+  width: var(--tafel-icon-76);
+  height: var(--tafel-icon-76);
+}
+
+.tafel__icon--holly {
+  width: var(--tafel-icon-holly-w);
+  height: var(--tafel-icon-holly-h);
+}
+
+.tafel__icon--steel {
+  width: var(--tafel-icon-wide);
+  height: var(--tafel-icon-steel-h);
+}
+
+.tafel__icon--belt {
+  width: var(--tafel-icon-wide);
+  height: var(--tafel-icon-belt-h);
+  color: var(--tafel-ink-light);
+}
+
+.tafel__icon--stamp {
+  width: var(--tafel-icon-wide);
+  height: var(--tafel-icon-wide);
+}
+
+.tafel__icon--neon {
+  color: var(--tafel-neon);
+  filter: var(--tafel-icon-glow-neon);
+}
+
+.tafel__iconbox {
+  flex: none;
+  width: var(--tafel-iconbox-size);
+  height: var(--tafel-iconbox-size);
+  background: var(--tafel-ink-light);
+  color: var(--tafel-ink-truck);
+  display: grid;
+  place-items: center;
+}
+
+.tafel__iconbox svg {
+  width: var(--tafel-iconbox-svg);
+  height: var(--tafel-iconbox-svg);
+}
+
+/* ---------- Farbwelten aus der Spielstadt (alle >= 4,5:1 Kontrast) ---------- */
+.tafel--green {
+  background: var(--tafel-bg-green);
+  color: var(--tafel-ink-dark);
+  box-shadow: var(--tafel-glow-green);
+}
+
+.tafel--yellow {
+  background: var(--tafel-bg-yellow);
+  color: var(--tafel-ink-yellow);
+  box-shadow: var(--tafel-glow-yellow);
+}
+
+.tafel--neon {
+  background: var(--tafel-bg-neon);
+  color: var(--tafel-bg-paper);
+  border: var(--tafel-border-mid) solid var(--tafel-neon);
+  box-shadow: var(--tafel-glow-neon);
+}
+
+.tafel--neon .tafel__kicker {
+  color: var(--tafel-orange);
+}
+
+.tafel--paper {
+  background: var(--tafel-bg-paper);
+  color: var(--tafel-ink-dark);
+  border: var(--tafel-border-strong) dashed var(--tafel-ink-dark);
+}
+
+.tafel--orange {
+  background: var(--tafel-bg-orange);
+  color: var(--tafel-ink-dark);
+  box-shadow: var(--tafel-glow-orange);
+  padding: var(--tafel-space-xl);
+}
+
+.tafel--pink {
+  background: var(--tafel-bg-pink);
+  color: var(--tafel-ink-dark);
+  box-shadow: var(--tafel-glow-pink);
+  padding: var(--tafel-space-lg);
+}
+
+.tafel--blue {
+  background: var(--tafel-bg-blue);
+  color: var(--tafel-ink-dark);
+  box-shadow: var(--tafel-glow-blue);
+}
+
+.tafel--gradient {
+  background: var(--tafel-bg-gradient-base);
+  color: var(--tafel-ink-dark);
+  box-shadow: var(--tafel-glow-gradient);
+  padding: var(--tafel-space-lg);
+}
+
+.tafel--sky {
+  background: var(--tafel-bg-sky);
+  color: var(--tafel-ink-dark);
+  box-shadow: var(--tafel-glow-sky);
+}
+
+.tafel--accent {
+  background: var(--tafel-bg-accent);
+  color: var(--tafel-ink-dark);
+  box-shadow: var(--tafel-glow-accent);
+  padding: var(--tafel-space-xl);
+}
+
+.tafel--stripes {
+  background: var(--tafel-bg-stripes);
+  color: var(--tafel-ink-steel);
+  box-shadow: var(--tafel-glow-stripes);
+  gap: var(--tafel-space-2xl);
+}
+
+.tafel--dots {
+  background: var(--tafel-bg-dots);
+  color: var(--tafel-ink-claim);
+  box-shadow: var(--tafel-glow-dots);
+}
+
+.tafel--blueprint {
+  background: var(--tafel-bg-blueprint);
+  color: var(--tafel-ink-light);
+  box-shadow: var(--tafel-glow-blueprint);
+  gap: var(--tafel-space-card);
+}
+
+.tafel--blueprint .tafel__kicker {
+  color: var(--tafel-ink-blueprint-kicker);
+  margin-top: var(--tafel-space-xs);
+}
+
+.tafel--alert {
+  background: var(--tafel-bg-alert);
+  color: var(--tafel-ink-light);
+  box-shadow: var(--tafel-glow-alert);
+  gap: var(--tafel-space-lg);
+}
+
+.tafel--stamp {
+  background: var(--tafel-bg-stamp);
+  color: var(--tafel-ink-stamp);
+  box-shadow: var(--tafel-glow-stamp);
+  gap: var(--tafel-space-xl);
+}
+
+.tafel--stamp .tafel__kicker {
+  color: var(--tafel-ink-stamp-kicker);
+}
+
+.tafel--dusk {
+  background: var(--tafel-bg-dusk);
+  color: var(--tafel-ink-light);
+  border: var(--tafel-border-mid) solid var(--tafel-neon);
+  box-shadow: var(--tafel-glow-dusk);
+  gap: var(--tafel-space-xl);
+}
+
+.tafel--neon .tafel__bar,
+.tafel--paper .tafel__bar {
+  background: var(--tafel-bar-accent);
+}
+
+/* ---------- Bewegte Hintergründe ---------- */
+.tafel > :not(.tafel__glare):not(.tafel__bar):not(.tafel__flash) {
+  position: relative;
+  z-index: 1;
+}
+
+.tafel::before {
+  content: "";
+  position: absolute;
+  inset: -90px;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--tafel-stripe-light) 0 22px,
+    transparent 22px 44px
+  );
+  animation: tafel-drift-44 var(--tafel-dur-drift) linear infinite;
+}
+
+@keyframes tafel-sheen {
+  0% {
+    transform: translateX(-110%);
+  }
+  35%,
+  100% {
+    transform: translateX(110%);
+  }
+}
+@keyframes tafel-drift-44 {
+  to {
+    transform: translateX(62.23px);
+  }
+}
+@keyframes tafel-drift-52 {
+  to {
+    transform: translateX(73.54px);
+  }
+}
+@keyframes tafel-drift-28 {
+  to {
+    transform: translateX(39.6px);
+  }
+}
+@keyframes tafel-drift-diag-26 {
+  to {
+    transform: translate(26px, 26px);
+  }
+}
+@keyframes tafel-drift-diag-20 {
+  to {
+    transform: translate(20px, 20px);
+  }
+}
+@keyframes tafel-rise-18 {
+  to {
+    transform: translateY(-18px);
+  }
+}
+@keyframes tafel-scan {
+  to {
+    transform: translateY(4px);
+  }
+}
+@keyframes tafel-pan-x {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes tafel-pan-y {
+  to {
+    transform: translateY(-50%);
+  }
+}
+
+.tafel--paper::before,
+.tafel--stamp::before {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--tafel-stripe-dark) 0 22px,
+    transparent 22px 44px
+  );
+}
+
+.tafel--neon::before {
+  background: repeating-linear-gradient(
+    0deg,
+    var(--tafel-scanline) 0 2px,
+    transparent 2px 4px
+  );
+  animation: tafel-scan var(--tafel-dur-scan) linear infinite;
+}
+
+.tafel--stripes::before {
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 26px,
+    var(--tafel-bg-stripes-alt) 26px 52px
+  );
+  animation: tafel-drift-52 var(--tafel-dur-stripes) linear infinite;
+}
+
+.tafel--alert::before {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--tafel-bg-alert-stripe) 0 14px,
+    transparent 14px 28px
+  );
+  animation: tafel-drift-28 var(--tafel-dur-alert) linear infinite;
+}
+
+.tafel--pink::before {
+  background:
+    repeating-conic-gradient(var(--tafel-bg-pink-alt) 0 25%, transparent 0 50%)
+    0 0 / 26px 26px;
+  animation: tafel-drift-diag-26 var(--tafel-dur-pink) linear infinite;
+}
+
+.tafel--dots::before {
+  background:
+    radial-gradient(var(--tafel-bg-dots-speck) 1.6px, transparent 2.2px) 0 0 /
+    18px 18px;
+  animation: tafel-rise-18 var(--tafel-dur-dots) linear infinite;
+}
+
+.tafel--blueprint::before {
+  background:
+    linear-gradient(var(--tafel-bg-blueprint-grid) 1px, transparent 1px) 0 0 /
+    20px 20px,
+    linear-gradient(90deg, var(--tafel-bg-blueprint-grid) 1px, transparent 1px)
+    0 0 / 20px 20px;
+  animation: tafel-drift-diag-20 var(--tafel-dur-blueprint) linear infinite;
+}
+
+.tafel--gradient::before {
+  inset: 0 auto 0 0;
+  width: 200%;
+  background: linear-gradient(
+    90deg,
+    var(--tafel-bg-gradient-start) 0%,
+    var(--tafel-bg-gradient-base) 25%,
+    var(--tafel-bg-gradient-end) 50%,
+    var(--tafel-bg-gradient-base) 75%,
+    var(--tafel-bg-gradient-start) 100%
+  );
+  animation: tafel-pan-x var(--tafel-dur-gradient) ease-in-out infinite
+    alternate;
+}
+
+.tafel--dusk::before {
+  inset: 0 0 auto 0;
+  height: 200%;
+  background: linear-gradient(
+    180deg,
+    var(--tafel-bg-dusk-top) 0%,
+    var(--tafel-bg-dusk) 50%,
+    var(--tafel-bg-dusk-top) 100%
+  );
+  animation: tafel-pan-y var(--tafel-dur-dusk) ease-in-out infinite alternate;
+}
+
+/* ---------- Handy & schmale Fenster: Laufband unter dem Kopf ---------- */
+.tafel-laufband {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  background: var(--tafel-mast-steel);
+  border-bottom: var(--tafel-border-mid) solid var(--tafel-mast-edge);
+  color: var(--tafel-ink-light);
+  font-family: var(--tafel-font);
+}
+
+.tafel-laufband__viewport {
+  overflow: hidden;
+  padding: var(--tafel-space-xs) 0;
+}
+
+.tafel-laufband__track {
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  animation: tafel-laufband-scroll var(--tafel-dur-laufband) linear infinite;
+}
+
+.tafel-laufband:hover .tafel-laufband__track,
+.tafel-laufband:focus-within .tafel-laufband__track {
+  animation-play-state: paused;
+}
+
+@keyframes tafel-laufband-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.tafel-laufband__group {
+  display: flex;
+  align-items: center;
+  gap: var(--tafel-space-md);
+  padding-right: var(--tafel-space-md);
+}
+
+.tafel-laufband__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tafel-space-sm);
+  min-height: var(--tafel-chip-min-h);
+  padding: var(--tafel-space-xs) var(--tafel-space-12);
+  border: var(--tafel-border-mid) solid var(--tafel-mast-edge);
+  font-family: var(--tafel-font);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--tafel-ink-light);
+  background: var(--tafel-bg-neon);
+}
+
+a.tafel-laufband__chip,
+button.tafel-laufband__chip {
+  cursor: pointer;
+}
+
+a.tafel-laufband__chip:hover,
+button.tafel-laufband__chip:hover {
+  text-decoration: none;
+  filter: var(--tafel-chip-hover-filter);
+}
+
+.tafel-laufband__kicker {
+  font-family: var(--mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: var(--tafel-space-2xs) var(--tafel-space-3xs);
+  background: var(--tafel-ink-dark);
+  color: var(--tafel-neon);
+}
+
+.tafel-laufband__avatar {
+  width: var(--tafel-chip-avatar-size);
+  height: var(--tafel-chip-avatar-size);
+  object-fit: cover;
+  border: var(--tafel-border-mid) solid var(--tafel-ink-dark);
+  flex: none;
+}
+
+.tafel-laufband__chip--green {
+  background: var(--tafel-bg-green);
+  color: var(--tafel-ink-dark);
+  border-color: var(--tafel-ink-dark);
+}
+.tafel-laufband__chip--yellow {
+  background: var(--tafel-bg-yellow);
+  color: var(--tafel-ink-yellow);
+  border-color: var(--tafel-ink-yellow);
+}
+.tafel-laufband__chip--neon {
+  background: var(--tafel-bg-neon);
+  color: var(--tafel-bg-paper);
+  border-color: var(--tafel-neon);
+}
+.tafel-laufband__chip--paper {
+  background: var(--tafel-bg-paper);
+  color: var(--tafel-ink-dark);
+  border: var(--tafel-border-mid) dashed var(--tafel-ink-dark);
+}
+.tafel-laufband__chip--orange {
+  background: var(--tafel-bg-orange);
+  color: var(--tafel-ink-dark);
+  border-color: var(--tafel-ink-dark);
+}
+.tafel-laufband__chip--pink {
+  background: var(--tafel-bg-pink);
+  color: var(--tafel-ink-dark);
+  border-color: var(--tafel-outline-pink);
+}
+.tafel-laufband__chip--blue {
+  background: var(--tafel-bg-blue);
+  color: var(--tafel-ink-dark);
+  border-color: var(--tafel-ink-dark);
+}
+.tafel-laufband__chip--gradient {
+  background: var(--tafel-bg-gradient-base);
+  color: var(--tafel-ink-dark);
+  border-color: var(--tafel-ink-dark);
+}
+.tafel-laufband__chip--sky {
+  background: var(--tafel-bg-sky);
+  color: var(--tafel-ink-dark);
+  border-color: var(--tafel-ink-dark);
+}
+.tafel-laufband__chip--accent {
+  background: var(--tafel-bg-accent);
+  color: var(--tafel-ink-dark);
+  border-color: var(--tafel-ink-dark);
+}
+.tafel-laufband__chip--stripes {
+  background: var(--tafel-bg-stripes);
+  color: var(--tafel-ink-steel);
+  border-color: var(--tafel-ink-steel);
+}
+.tafel-laufband__chip--dots {
+  background: var(--tafel-bg-dots);
+  color: var(--tafel-ink-dark);
+  border-color: var(--tafel-ink-dark);
+}
+.tafel-laufband__chip--blueprint {
+  background: var(--tafel-bg-blueprint);
+  color: var(--tafel-ink-light);
+  border-color: var(--tafel-ink-blueprint-kicker);
+}
+.tafel-laufband__chip--alert {
+  background: var(--tafel-bg-alert-chip);
+  color: var(--tafel-ink-light);
+  border-color: var(--tafel-ink-light);
+}
+.tafel-laufband__chip--stamp {
+  background: var(--tafel-bg-stamp);
+  color: var(--tafel-ink-stamp);
+  border-color: var(--tafel-ink-stamp);
+}
+.tafel-laufband__chip--dusk {
+  background: var(--tafel-bg-dusk);
+  color: var(--tafel-neon);
+  border-color: var(--tafel-neon);
+}
+
+.tafel-laufband--static {
+  padding: var(--tafel-space-sm) var(--tafel-space-lg);
+  display: flex;
+  justify-content: center;
+}
+
+.tafel-laufband--static .tafel-laufband__chip {
+  white-space: normal;
+  max-width: 100%;
+}
+
+/* Abschalten und Desktop-Ausblendung immer nach .tafel-laufband--static */
+[data-tafeln="off"] .tafel-laufband,
+[data-tafeln="off"] .tafel-laufband.tafel-laufband--static {
+  display: none;
+}
+
+@media (min-width: 1600px) and (min-height: 800px) {
+  .tafel-laufband,
+  .tafel-laufband.tafel-laufband--static {
+    display: none;
+  }
+}
+
+/* ---------- Handy & schmale Fenster: Einblendung (auf Basis von ui/Dialog) ---------- */
+.tafel-einblendung__panel {
+  max-width: var(--tafel-einblendung-width);
+  padding: var(--tafel-space-12);
+  background: var(--tafel-mast-steel);
+  box-shadow: var(--tafel-glow-neon);
+}
+
+.tafel-einblendung__head {
+  margin-bottom: var(--tafel-space-sm);
+  min-height: var(--space-5);
+  justify-content: center;
+}
+
+.tafel-einblendung__title {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tafel-neon);
+}
+
+.tafel-einblendung__stage {
+  position: relative;
+  min-height: var(--tafel-einblendung-stage-min);
+  overflow: hidden;
+}
+
+.tafel-einblendung__stage .tafel {
+  position: relative;
+  inset: auto;
+  min-height: var(--tafel-einblendung-stage-min);
+  height: auto;
+}
+
+.tafel-einblendung__foot {
+  margin-top: var(--tafel-space-md);
+  padding-top: var(--tafel-space-md);
+}
+
+@media (max-height: 500px) {
+  .tafel-einblendung__stage,
+  .tafel-einblendung__stage .tafel {
+    min-height: var(--tafel-einblendung-stage-compact);
+  }
+
+  .tafel-einblendung__stage .tafel__icon--stamp,
+  .tafel-einblendung__stage .tafel__icon--steel,
+  .tafel-einblendung__stage .tafel__icon--belt {
+    width: var(--tafel-icon-compact);
+    height: var(--tafel-icon-compact);
+  }
+}
+
+/* ---------- Bewegung reduzieren: keine Wechsel, kein Flackern, kein Laufband-Scrollen ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .tafel::before,
+  .tafel__glare,
+  .tafel__flash,
+  .tafel-laufband__track {
+    animation: none;
+  }
+
+  .tafel__bar,
+  .tafel__flash {
+    display: none;
+  }
+}

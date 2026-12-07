@@ -134,6 +134,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
+export function useOptionalToast(): ToastContextValue | null {
+  return useContext(ToastContext);
+}
+
 export function useToast(): ToastContextValue {
   const context = useContext(ToastContext);
   if (!context) {

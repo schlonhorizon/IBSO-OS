@@ -14,4 +14,16 @@
       : "dark";
   }
   document.documentElement.setAttribute("data-theme", theme);
+
+  // Tafeln: beim ersten Besuch aktiv, Wahl unter ibso.tafeln gemerkt.
+  let tafeln = null;
+  try {
+    tafeln = localStorage.getItem("ibso.tafeln");
+  } catch {
+    // Speicher nicht verfügbar: Standard aktiv.
+  }
+  document.documentElement.setAttribute(
+    "data-tafeln",
+    tafeln === "off" ? "off" : "on",
+  );
 })();

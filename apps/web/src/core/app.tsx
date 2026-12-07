@@ -22,7 +22,7 @@ import {
 import { fetchPing } from "./api";
 import { AccountMenu } from "./auth/account-menu";
 import { SessionGate } from "./auth/gate";
-import { Shell } from "./shell";
+import { collectRoutePaths, Shell } from "./shell";
 import { ThemeProvider } from "./theme";
 import { UiShowcase } from "./ui-showcase";
 
@@ -158,6 +158,8 @@ const routes = [
   { path: "*", element: <NotFound /> },
 ];
 
+const availableRoutes = collectRoutePaths(routes);
+
 export function App() {
   const content = useRoutes(routes);
   const navigate = useNavigate();
@@ -168,6 +170,7 @@ export function App() {
         <SessionGate>
           {({ profile, setProfile, signOut, signedOut }) => (
             <Shell
+              availableRoutes={availableRoutes}
               accountControl={
                 <AccountMenu
                   profile={profile}

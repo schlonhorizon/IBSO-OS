@@ -1,6 +1,6 @@
 import { Moon, Sun } from "lucide-react";
-import type { ReactNode } from "react";
-import { Link, NavLink } from "react-router";
+import { type ReactNode, useMemo } from "react";
+import { Link, NavLink, type RouteObject } from "react-router";
 import { modules as registeredModules, type WebModule } from "../modules";
 import { cn } from "../ui";
 import { ErrorBoundary } from "./error-boundary";
@@ -10,8 +10,70 @@ import { useTheme } from "./theme";
 export interface ShellProps {
   children: ReactNode;
   modules?: readonly WebModule[];
+  availableRoutes?: ReadonlySet<string>;
   tafelControl?: ReactNode;
   accountControl?: ReactNode;
+}
+
+function normalizeRoutePath(path: string): string {
+  const clean = path.split("?")[0]?.trim() ?? "";
+  if (!clean || clean === "/") {
+    return "/";
+  }
+  return clean.startsWith("/") ? clean : `/${clean}`;
+}
+
+function joinRoutePath(parent: string, child: string): string {
+  if (child.startsWith("/")) {
+    return normalizeRoutePath(child);
+  }
+  const base = parent === "/" ? "" : parent.replace(/\/+$/, "");
+  const suffix = child.replace(/^\/+/, "");
+  return normalizeRoutePath(`${base}/${suffix}`);
+}
+
+function walkRoutes(
+  routes: readonly RouteObject[],
+  parentPath: string,
+  out: Set<string>,
+): void {
+  for (const route of routes) {
+    if (route.path === "*") {
+      continue;
+    }
+    const currentPath =
+      typeof route.path === "string" && route.path.length > 0
+        ? joinRoutePath(parentPath, route.path)
+        : parentPath;
+    if (
+      typeof route.path === "string" &&
+      route.path.length > 0 &&
+      !currentPath.includes("*")
+    ) {
+      out.add(currentPath);
+    }
+    if (route.children && route.children.length > 0) {
+      walkRoutes(route.children, currentPath, out);
+    }
+  }
+}
+
+export function collectRoutePaths(
+  routes: readonly RouteObject[],
+): ReadonlySet<string> {
+  const paths = new Set<string>();
+  walkRoutes(routes, "", paths);
+  return paths;
+}
+
+export function collectModuleRoutePaths(
+  moduleList: readonly WebModule[],
+): ReadonlySet<string> {
+  const paths = new Set<string>(["/", "/ui"]);
+  for (const mod of moduleList) {
+    walkRoutes(mod.routes, "", paths);
+  }
+  return paths;
 }
 
 interface NavEntry {
@@ -55,17 +117,44 @@ export function buildNavEntries(modules: readonly WebModule[]): NavEntry[] {
 export function Shell({
   children,
   modules = registeredModules,
+  availableRoutes,
   tafelControl,
   accountControl,
 }: ShellProps) {
   const { theme, toggleTheme } = useTheme();
   const navEntries = buildNavEntries(modules);
+  const resolvedRoutes = useMemo(
+    () => availableRoutes ?? collectModuleRoutePaths(modules),
+    [availableRoutes, modules],
+  );
   const nextThemeLabel =
     theme === "dark"
       ? "Zum hellen Modus wechseln"
       : "Zum dunklen Modus wechseln";
 
-  return (
+  const shellModules = modules.filter((module) => module.shell !== undefined);
+  const headerControls = shellModules.flatMap((module) =>
+    module.shell?.headerControl
+      ? [{ id: module.id, Component: module.shell.headerControl }]
+      : [],
+  );
+  const belowHeaderSlots = shellModules.flatMap((module) =>
+    module.shell?.belowHeader
+      ? [{ id: module.id, Component: module.shell.belowHeader }]
+      : [],
+  );
+  const overlaySlots = shellModules.flatMap((module) =>
+    module.shell?.overlay
+      ? [{ id: module.id, Component: module.shell.overlay }]
+      : [],
+  );
+  const providers = shellModules.flatMap((module) =>
+    module.shell?.Provider
+      ? [{ id: module.id, Provider: module.shell.Provider }]
+      : [],
+  );
+
+  const shellTree = (
     <div className="flex min-h-screen flex-col">
       <a
         href="#main-content"
@@ -116,14 +205,17 @@ export function Shell({
             ))}
           </nav>
 
-          <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2 xl:ml-0">
+          <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 xl:ml-0">
             <MainframeStatus />
             {accountControl}
             <div
               data-slot="tafel-control"
-              className="flex shrink-0 items-center empty:hidden"
+              className="flex max-w-full shrink-0 items-center empty:hidden"
             >
-              {tafelControl}
+              {tafelControl ??
+                headerControls.map(({ id, Component }) => (
+                  <Component key={id} />
+                ))}
             </div>
 
             <button
@@ -152,6 +244,14 @@ export function Shell({
         <div className="fx-neonline" aria-hidden="true" />
       </header>
 
+      {belowHeaderSlots.map(({ id, Component }) => (
+        <Component key={id} />
+      ))}
+
+      {overlaySlots.map(({ id, Component }) => (
+        <Component key={id} />
+      ))}
+
       <main
         id="main-content"
         tabIndex={-1}
@@ -171,5 +271,14 @@ export function Shell({
         </div>
       </footer>
     </div>
+  );
+
+  return providers.reduceRight<ReactNode>(
+    (acc, { id, Provider }) => (
+      <Provider key={id} availableRoutes={resolvedRoutes}>
+        {acc}
+      </Provider>
+    ),
+    shellTree,
   );
 }

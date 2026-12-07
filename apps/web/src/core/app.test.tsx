@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -6,11 +7,24 @@ import type { WebModule } from "../modules";
 import { App } from "./app";
 import { sessionQueryKey } from "./auth/gate";
 import { MainframeStatus } from "./mainframe-status";
-import { buildNavEntries, Shell } from "./shell";
+import { buildNavEntries, collectRoutePaths, Shell } from "./shell";
 import { ThemeProvider } from "./theme";
 
 function DummyIcon() {
   return null;
+}
+
+let lastObservedRoutes: ReadonlySet<string> | undefined;
+
+function RouteObserverProvider({
+  children,
+  availableRoutes,
+}: {
+  children: ReactNode;
+  availableRoutes: ReadonlySet<string>;
+}) {
+  lastObservedRoutes = availableRoutes;
+  return <>{children}</>;
 }
 
 function renderApp(initialEntries: string[] = ["/"]) {
@@ -47,6 +61,43 @@ describe("App & Shell", () => {
     const headerEnd = html.indexOf("</header>");
     const headerHtml = html.slice(headerStart, headerEnd);
     expect(headerHtml).toContain('aria-label="Mainframe-Verbindung"');
+    expect(headerHtml).toContain('aria-label="Benutzerkonto: Tom"');
+    expect(headerHtml).toContain('data-slot="tafel-control"');
+    expect(headerHtml).toContain("Zum hellen Modus wechseln");
+    // Bedienelemente-Container darf auf 320 px umbrechen statt überzulaufen.
+    expect(headerHtml).toContain(
+      "ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 xl:ml-0",
+    );
+  });
+
+  it("rendert Tafeln nicht vor abgeschlossener Anmeldung (Login und Erst-PIN)", () => {
+    for (const sessionData of [
+      null,
+      {
+        id: 1,
+        slug: "tom",
+        name: "Tom",
+        photo: "/team/tom.jpg",
+        isAdmin: false,
+        pinMustChange: true,
+      },
+    ]) {
+      const client = new QueryClient();
+      client.setQueryData(sessionQueryKey, sessionData);
+
+      const html = renderToStaticMarkup(
+        <MemoryRouter initialEntries={["/"]}>
+          <QueryClientProvider client={client}>
+            <App />
+          </QueryClientProvider>
+        </MemoryRouter>,
+      );
+
+      expect(html).not.toContain('data-slot="tafel-control"');
+      expect(html).not.toContain("tafel-mast");
+      expect(html).not.toContain("tafel-laufband");
+      expect(html).not.toContain("tafel-einblendung");
+    }
   });
 
   it("rendert die Bausteine-Übersicht /ui mit allen Varianten", () => {
@@ -148,5 +199,65 @@ describe("App & Shell", () => {
     expect(shellHtml).toContain("Normtafel");
     expect(shellHtml).toContain("Team");
     expect(shellHtml).not.toContain("Intern");
+  });
+
+  it("sammelt Routen ohne Wildcards und reicht availableRoutes an Shell-Provider weiter", () => {
+    const collected = collectRoutePaths([
+      { path: "/", element: null },
+      { path: "/ui", element: null },
+      {
+        path: "/verzeichnis",
+        element: null,
+        children: [{ path: ":code", element: null }],
+      },
+      { path: "/profil/:slug", element: null },
+      { path: "*", element: null },
+    ]);
+
+    expect(collected).toEqual(
+      new Set([
+        "/",
+        "/ui",
+        "/verzeichnis",
+        "/verzeichnis/:code",
+        "/profil/:slug",
+      ]),
+    );
+
+    lastObservedRoutes = undefined;
+    const providerModules: WebModule[] = [
+      {
+        id: "normen",
+        title: "Normen",
+        icon: DummyIcon,
+        routes: [
+          { path: "/verzeichnis", element: null },
+          { path: "/neu", element: null },
+        ],
+      },
+      {
+        id: "observer",
+        title: "Observer",
+        icon: DummyIcon,
+        routes: [],
+        shell: {
+          Provider: RouteObserverProvider,
+        },
+      },
+    ];
+
+    renderToStaticMarkup(
+      <MemoryRouter>
+        <ThemeProvider initialTheme="dark">
+          <Shell modules={providerModules}>
+            <div>Inhalt</div>
+          </Shell>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    expect(lastObservedRoutes).toEqual(
+      new Set(["/", "/ui", "/verzeichnis", "/neu"]),
+    );
   });
 });
