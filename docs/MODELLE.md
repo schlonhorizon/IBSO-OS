@@ -1,0 +1,62 @@
+# Modellwahl und Kontingente
+
+Welches Tool, welches Modell, welche Stufe. Die Rangfolge: **erst die Qualität der Aufgabe, dann die Verteilung der Kontingente.** Jedes Issue nennt im Abschnitt „Modell“ den Hauptagenten, das Ausweichmodell und wer reviewt.
+
+Stand: Dezember 2026. Modelle ändern sich schnell; wenn ein Modell nicht mehr verfügbar ist, gilt das Ausweichmodell, und diese Datei wird angepasst.
+
+## Die vier Kontingente
+
+| Kontingent | Modelle | Rolle im Projekt |
+| --- | --- | --- |
+| **Claude (Hauptabo)** | Opus 5.5, Sonnet 5.5 | Leon braucht es täglich für anderes. **Schonen.** Nur Planung, Issues schreiben, Abnahme der kritischen Pull Requests, Hilfe wenn ein Agent festhängt. |
+| **Codex (ChatGPT)** | GPT-6.2 Sol, GPT-6.2 Astra, Terra, Luna | Arbeitstier für Server, Datenbank, Sicherheit, Logik. Stufen: low, medium, high, xhigh (Max und Ultra brauchen wir nicht). |
+| **Antigravity – Gemini** | Gemini 4 Neon, Hydrogen, Carbon | Arbeitstier für große Umbauten mit vielen Routine-Änderungen (Orchestrator: Neon plant, Hydrogen setzt um) und für kreative Oberflächen. Denkstufen: niedrig, mittel, hoch. |
+| **Antigravity – Claude** | Claude Opus 5.5, Sonnet 5.5 (thinking) | Eigenes Kontingent, unabhängig vom Hauptabo. Für Gestaltung mit Geschmack und saubere Oberflächen. |
+
+## Grundregeln
+
+1. **Standard:** Codex mit **Sol** (medium bis high) oder Antigravity mit **Orchestrator (Neon + Hydrogen)**. Damit wird der Großteil gebaut.
+2. **Schwere Geschütze nur bei Bedarf:** **Astra** (Codex) und **Carbon** (Antigravity) erst, wenn Sol oder Neon an einem harten Problem zweimal gescheitert sind. Dann Astra auf low oder medium; das reicht meist.
+3. **Kleine, klar beschriebene Aufgaben** (Texte ändern, Umbenennen, Tests ergänzen, Assets kopieren): **Hydrogen** (Denken mittel) oder Codex **Luna**/**Terra**.
+4. **Review immer durch eine andere Modellfamilie** als die, die gebaut hat. Review-Stufe niedriger als die Bau-Stufe (z. B. Sol medium, Neon mittel).
+5. **Hauptabo Claude** reviewt nur die Pull Requests, bei denen Fehler teuer werden: #1 (Fundament), #4 (Anmeldung), #8 (Datenübernahme vor dem Umschalten).
+6. **Parallel arbeiten heißt: verschiedene Kontingente.** Laufen zwei Agents gleichzeitig, dann möglichst nicht im selben Kontingent.
+7. **Kontingent leer mitten in der Aufgabe:** Zwischenstand auf den Branch pushen, im Issue kurz notieren, was fertig ist und was fehlt. Dann übernimmt das Ausweichmodell auf demselben Branch.
+
+## Subagenten und Manager-Agent
+
+- Ein Agent, der Subagenten startet, gibt Unteraufgaben an **das kleinste Modell, das reicht**:
+  - Code durchsuchen, lesen, zusammenfassen: Hydrogen, Luna oder Sonnet 5.5.
+  - Tests schreiben, Routine-Änderungen: dasselbe Modell wie der Hauptagent, eine Stufe niedriger.
+  - Nie eine höhere Stufe als der Hauptagent selbst.
+- Im Hauptabo Claude (Claude Code) keine Subagenten-Fächer starten.
+- Ein **Manager-Agent in Orca** läuft auf **Codex Sol medium** oder **Gemini Neon mittel**, nicht im Hauptabo. Er verteilt nach der Tabelle unten und hält sich an die Regel „höchstens drei Agents gleichzeitig, nie zwei im selben Modul“.
+
+## Zuordnung der Issues
+
+| Issue | Hauptagent | Ausweichen | Review |
+| --- | --- | --- | --- |
+| #1 Grundgerüst | Codex · Sol · high | Antigravity · Claude Opus 5.5 | Claude Hauptabo |
+| #2 Datenbank-Kern | Codex · Sol · high | Antigravity · Orchestrator (Neon hoch) | Antigravity · Neon mittel |
+| #3 Design-System und Shell | Antigravity · Claude Opus 5.5 | Antigravity · Neon hoch | Codex · Sol medium, Leon schaut drauf |
+| #4 Anmeldung | Codex · Sol · xhigh | Codex · Astra · low | Claude Hauptabo |
+| #5 Modul Normen | Antigravity · Orchestrator (Neon hoch + Hydrogen) | Codex · Sol · high | Codex · Sol medium |
+| #6 Modul Team | Antigravity · Claude Sonnet 5.5 | Antigravity · Hydrogen hoch | Codex · Sol medium |
+| #7 Modul Tafeln | Antigravity · Neon hoch | Antigravity · Claude Opus 5.5 | Codex · Sol medium, Leon schaut drauf |
+| #8 Import und Umschalten | Codex · Sol · high | Antigravity · Claude Opus 5.5 | Claude Hauptabo |
+| #9 Coins und Shop | Codex · Sol · medium | Antigravity · Orchestrator | Antigravity · Neon mittel |
+| #10 Feed | Antigravity · Orchestrator (Neon hoch + Hydrogen) | Codex · Sol · high | Codex · Sol medium |
+| #11 Medien und Gebäude | Codex · Sol · high | Antigravity · Claude Opus 5.5 | Antigravity · Neon mittel |
+| #12 Spieldaten und Fabrikplaner | Prüfung: Antigravity · Neon hoch; Planer: Codex · Astra · medium | Antigravity · Carbon | Claude Hauptabo |
+| #13 Prüfung Stadtkarte | Antigravity · Neon mittel | Codex · Sol · medium | Leon liest den Bericht |
+
+Phase 3 (#9 bis #12) ist vorläufig und wird beim Verfeinern der Issues bestätigt.
+
+### Spuren in Phase 1 und 2
+
+- **Codex:** #1 → #2 → #4 → #8
+- **Antigravity Gemini:** #13 (jederzeit) · #5 → #7
+- **Antigravity Claude:** #3 → #6
+- **Claude Hauptabo:** Reviews von #1, #4, #8
+
+So laufen bis zu drei Agents gleichzeitig, jeder in einem eigenen Kontingent.

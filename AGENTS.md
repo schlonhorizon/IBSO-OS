@@ -1,6 +1,8 @@
 # AGENTS.md – IBSO-OS
 
-Regeln für alle Coding-Agents (Claude Code, Codex, Antigravity und andere). Vor jedem Auftrag lesen, zusammen mit `docs/ARCHITECTURE.md`.
+Regeln für alle Coding-Agents, egal mit welchem Modell: Codex (Sol, Astra, Terra, Luna), Antigravity (Gemini Neon, Hydrogen, Carbon sowie Claude) und Claude Code. Vor jedem Auftrag lesen, zusammen mit `docs/ARCHITECTURE.md`.
+
+Diese Datei ist die einzige Regeldatei. Codex und Antigravity lesen sie direkt, Claude Code über `CLAUDE.md`. Lege keine `GEMINI.md` an (sie würde diese Datei in Antigravity überstimmen) und halte diese Datei unter 12 000 Zeichen.
 
 ## Arbeitsablauf
 
@@ -9,6 +11,14 @@ Regeln für alle Coding-Agents (Claude Code, Codex, Antigravity und andere). Vor
 3. Bleib im Umfang des Issues. Was dir zusätzlich auffällt, gehört in einen Kommentar im Issue, nicht in den Code.
 4. Öffne einen Pull Request mit `Closes #<nr>`, einer kurzen Beschreibung und einer Checkliste der Abnahmekriterien. Kennzeichne, was du nicht prüfen konntest.
 5. Die CI muss grün sein. Nur Leon mergt.
+6. Bei Aufgaben, die mehr als etwa fünf Dateien berühren: vor dem Programmieren einen kurzen Plan als Kommentar ins Issue schreiben. So kann ein anderes Modell übernehmen, falls dein Kontingent ausgeht.
+7. Ist dein Kontingent mitten in der Aufgabe erschöpft: Zwischenstand pushen und im Issue notieren, was fertig ist und was fehlt.
+
+## Modellwahl
+
+- Welches Tool, Modell und welche Stufe eine Aufgabe bekommt, steht im Issue unter „Modell“ und in `docs/MODELLE.md`.
+- Startest du Subagenten, gib Unteraufgaben an das kleinste Modell, das reicht, nie an eine höhere Stufe als deine eigene (Details in `docs/MODELLE.md`).
+- Nenne im Pull Request, mit welchem Tool, Modell und welcher Stufe gearbeitet wurde.
 
 ## Regeln
 
