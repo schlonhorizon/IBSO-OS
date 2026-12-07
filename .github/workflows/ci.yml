@@ -37,6 +37,6 @@ jobs:
           docker run --detach --name ibso-os --publish 127.0.0.1::3000 ibso-os:ci
           trap 'docker logs ibso-os; docker rm --force ibso-os' EXIT
           origin="http://$(docker port ibso-os 3000/tcp)"
-          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 "$origin/healthz"
+          curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 --max-time 3 "$origin/healthz"
           curl --fail --silent --show-error "$origin/api/ping"
           curl --fail --silent --show-error "$origin/norm/42" | grep -F '<title>IBSO-OS</title>'
