@@ -1,0 +1,488 @@
+import { randomInt, randomUUID } from "node:crypto";
+import { coinRules } from "@ibso/shared";
+import { eq } from "drizzle-orm";
+import { hc } from "hono/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createTestDatabase } from "../../../test/database.ts";
+import { type AppType, createApp } from "../../core/app.ts";
+import { setStartPin } from "../../core/auth/pins.ts";
+import { profiles } from "../../db/schema.ts";
+import { seedProfiles } from "../../db/seed.ts";
+import { seedCatalog } from "./catalog.ts";
+import { inventory, ledger, shopItems } from "./schema.ts";
+import { reportVisibility } from "./service.ts";
+
+let database: ReturnType<typeof createTestDatabase>;
+
+beforeEach(() => {
+  database = createTestDatabase();
+  seedProfiles(database.db);
+  seedCatalog(database.db);
+});
+
+afterEach(() => {
+  database.sqlite.close();
+});
+
+function createTestApp() {
+  return createApp({
+    db: database.db,
+    sessionSecret: randomUUID(),
+  });
+}
+
+async function loginWithStartPin(app: AppType, slug = "tom") {
+  const startPin = randomInt(10000).toString().padStart(4, "0");
+  await setStartPin(database.db, slug, startPin);
+  const loginRes = await app.request("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug, pin: startPin }),
+  });
+  expect(loginRes.status).toBe(200);
+  const cookie = loginRes.headers.get("set-cookie")?.split(";")[0] ?? "";
+  return { cookie, startPin };
+}
+
+async function createAuthenticatedClient(app: AppType, slug = "tom") {
+  const { cookie, startPin } = await loginWithStartPin(app, slug);
+  const personalPin = ((Number(startPin) + 1) % 10000)
+    .toString()
+    .padStart(4, "0");
+  const pinRes = await app.request("/api/auth/pin", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", cookie },
+    body: JSON.stringify({ pin: personalPin }),
+  });
+  expect(pinRes.status).toBe(200);
+
+  const client = hc<AppType>("http://localhost", {
+    fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      headers.set("cookie", cookie);
+      return app.request(input, { ...init, headers });
+    },
+  });
+
+  return { cookie, client, personalPin };
+}
+
+function profileId(slug: string): number {
+  const row = database.db
+    .select({ id: profiles.id })
+    .from(profiles)
+    .where(eq(profiles.slug, slug))
+    .get();
+  if (!row) throw new Error(`Profil ${slug} fehlt.`);
+  return row.id;
+}
+
+describe("Coins- und Shop-API (/api/coins)", () => {
+  it("schützt alle Coins-Routen ohne Sitzung und vor Erst-PIN-Wechsel", async () => {
+    const app = createTestApp();
+    const unauthRoutes = [
+      ["GET", "/api/coins/profiles/tom"],
+      ["GET", "/api/coins/board"],
+      ["GET", "/api/coins/shop"],
+      ["POST", "/api/coins/shop/bronze", {}],
+      ["POST", "/api/coins/inventory/1/equip"],
+      ["POST", "/api/coins/profiles/grill/transfer", { amount: 5 }],
+      [
+        "POST",
+        "/api/coins/profiles/grill/adjust",
+        { amount: 10, memo: "Test" },
+      ],
+      ["POST", "/api/coins/visibility", { visible: true }],
+      ["POST", "/api/coins/confetti"],
+    ] as const;
+
+    for (const [method, path, body] of unauthRoutes) {
+      const res = await app.request(path, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      expect(res.status, `${method} ${path}`).toBe(403);
+      expect(await res.json()).toEqual({
+        error: { code: "session_required", message: "Anmeldung erforderlich." },
+      });
+    }
+
+    const { cookie } = await loginWithStartPin(app, "tom");
+    const pendingRes = await app.request("/api/coins/shop", {
+      headers: { cookie },
+    });
+    expect(pendingRes.status).toBe(403);
+    expect(await pendingRes.json()).toEqual({
+      error: {
+        code: "pin_change_required",
+        message: "Bitte zuerst eine eigene PIN festlegen.",
+      },
+    });
+  });
+
+  it("vergibt Coins beim Anlegen einer Norm und bei Antworten sowie Reaktionen im Feed", async () => {
+    const app = createTestApp();
+    const tom = await createAuthenticatedClient(app, "tom");
+    const grill = await createAuthenticatedClient(app, "grill");
+
+    // 1. Norm anlegen -> +30 Coins und Titel-Aufstieg
+    const seriesRes = await tom.client.api.normen.series.$post({
+      json: { code: 1100, title: "Prüfreihe" },
+    });
+    expect(seriesRes.status).toBe(201);
+
+    const normRes = await tom.client.api.normen.norms.$post({
+      json: {
+        seriesCode: 1100,
+        title: "Münz-Prüfnorm",
+        blueprintName: "BP-MUENZ",
+        description: "Prüfung der automatischen Münzprämie.",
+      },
+    });
+    expect(normRes.status).toBe(201);
+
+    const accountAfterNorm = await (
+      await tom.client.api.coins.profiles[":slug"].$get({
+        param: { slug: "tom" },
+      })
+    ).json();
+    expect(accountAfterNorm.balance).toBe(coinRules.reward.norm);
+    expect(accountAfterNorm.earned).toBe(coinRules.reward.norm);
+    expect(accountAfterNorm.title).toBe("Registraturassistent");
+    expect(accountAfterNorm.statement?.[0]?.memo).toContain("Norm angelegt");
+
+    // 2. Feed-Beitrag von Tom, darauf Antwort + Reaktion von Grill (keine Selbstprämie)
+    const postRes = await tom.client.api.feed.posts.$post({
+      json: { body: "Neue Norm für alle fertig!" },
+    });
+    expect(postRes.status).toBe(201);
+    const post = await postRes.json();
+    if (!("id" in post)) throw new Error("Beitrag nicht erstellt");
+
+    // Selbst-Reaktion und Selbst-Antwort bringen keine Coins
+    await tom.client.api.feed.posts[":id"].reactions.$post({
+      param: { id: String(post.id) },
+      json: { type: "normgerecht" },
+    });
+    await tom.client.api.feed.posts.$post({
+      json: { body: "Nachtrag", parentId: post.id },
+    });
+
+    // Fremde Antwort (+3) und fremde Reaktion (+1, auch bei Umschalten nur einmal)
+    const replyRes = await grill.client.api.feed.posts.$post({
+      json: { body: "Sieht stark aus!", parentId: post.id },
+    });
+    expect(replyRes.status).toBe(201);
+
+    await grill.client.api.feed.posts[":id"].reactions.$post({
+      param: { id: String(post.id) },
+      json: { type: "normgerecht" },
+    });
+    await grill.client.api.feed.posts[":id"].reactions.$post({
+      param: { id: String(post.id) },
+      json: { type: "normgerecht" },
+    });
+    await grill.client.api.feed.posts[":id"].reactions.$post({
+      param: { id: String(post.id) },
+      json: { type: "normgerecht" },
+    });
+
+    const accountAfterFeed = await (
+      await tom.client.api.coins.profiles[":slug"].$get({
+        param: { slug: "tom" },
+      })
+    ).json();
+    const expected =
+      coinRules.reward.norm +
+      coinRules.reward.reply +
+      coinRules.reward.reaction;
+    expect(accountAfterFeed.balance).toBe(expected);
+    expect(accountAfterFeed.earned).toBe(expected);
+  });
+
+  it("zählt Tafel-Dienstzeit serverseitig mit Tageslimit und meldet über /visibility", async () => {
+    const app = createTestApp();
+    const tom = await createAuthenticatedClient(app, "tom");
+    const tomId = profileId("tom");
+
+    // Route-Test
+    const pulseRes = await tom.client.api.coins.visibility.$post({
+      json: { visible: true },
+    });
+    expect(pulseRes.status).toBe(200);
+    expect(await pulseRes.json()).toEqual({ awarded: false });
+
+    // Sichtbarkeit beendet setzt Zähler zurück
+    const hideRes = await tom.client.api.coins.visibility.$post({
+      json: { visible: false },
+    });
+    expect(hideRes.status).toBe(200);
+    expect(await hideRes.json()).toEqual({ awarded: false });
+
+    // Server-Zählung über 120s -> 1 Coin, max. 12 Coins/Tag
+    let now = Date.parse("2026-12-07T10:00:00.000Z");
+    let awardedCount = 0;
+    // 14 komplette 120-Sekunden-Zyklen simulieren (je 8 Pulse à 15s + Startpuls)
+    reportVisibility(database.db, tomId, true, now);
+    for (let i = 0; i < 14 * 8; i += 1) {
+      now += coinRules.visibilityPulseMs;
+      const result = reportVisibility(database.db, tomId, true, now);
+      if (result.awarded) awardedCount += 1;
+    }
+    expect(awardedCount).toBe(coinRules.tafelDailyLimit);
+
+    // Große Lücke (> visibilityMaxGapMs) setzt Zähler zurück
+    now += coinRules.visibilityMaxGapMs + 5000;
+    expect(reportVisibility(database.db, tomId, true, now)).toEqual({
+      awarded: false,
+    });
+  });
+
+  it("verhindert negative Käufe, bucht Käufe, rüstet Schmuck aus und unterstützt reine Daten-Artikel", async () => {
+    const app = createTestApp();
+    const schlon = await createAuthenticatedClient(app, "schlon");
+    const tom = await createAuthenticatedClient(app, "tom");
+
+    // Ohne Guthaben kein Kauf möglich
+    const brokeRes = await tom.client.api.coins.shop[":itemId"].$post({
+      param: { itemId: "bronze" },
+      json: {},
+    });
+    expect(brokeRes.status).toBe(409);
+    expect(await brokeRes.json()).toEqual({
+      error: {
+        code: "insufficient_coins",
+        message: "Das Coin-Guthaben reicht dafür nicht aus.",
+      },
+    });
+    expect(database.db.select().from(inventory).all()).toHaveLength(0);
+
+    // Reinen Daten-Artikel ohne Code-Änderung in shop_items einfügen
+    database.db
+      .insert(shopItems)
+      .values({
+        id: "test-datenartikel",
+        name: "Daten-Plakette",
+        description: "Nur eine Zeile in der Tabelle.",
+        price: 5,
+        kind: "download",
+        value: "pruefplakette.png",
+      })
+      .run();
+
+    // Admin schreibt Coins gut
+    const adjustRes = await schlon.client.api.coins.profiles[
+      ":slug"
+    ].adjust.$post({
+      param: { slug: "tom" },
+      json: { amount: 200, memo: "Startprämie" },
+    });
+    expect(adjustRes.status).toBe(200);
+
+    // Shop enthält alle 18 Standardartikel + den Daten-Artikel und keine unerwünschten Artikel
+    const shopRes = await tom.client.api.coins.shop.$get();
+    expect(shopRes.status).toBe(200);
+    const shopData = await shopRes.json();
+    expect(shopData.balance).toBe(200);
+    expect(shopData.items.some((i) => i.id === "test-datenartikel")).toBe(true);
+    for (const forbidden of [
+      "Beglaubigung",
+      "Sondergenehmigung",
+      "Abmahnung",
+    ]) {
+      expect(shopData.items.some((i) => i.name.includes(forbidden))).toBe(
+        false,
+      );
+    }
+
+    // Kauf des Daten-Artikels + Rahmen + Namensfarbe + Eigene Tafel
+    expect(
+      (
+        await tom.client.api.coins.shop[":itemId"].$post({
+          param: { itemId: "test-datenartikel" },
+          json: {},
+        })
+      ).status,
+    ).toBe(201);
+
+    const bronzeBuy = await tom.client.api.coins.shop[":itemId"].$post({
+      param: { itemId: "bronze" },
+      json: {},
+    });
+    expect(bronzeBuy.status).toBe(201);
+    const bronzeEntry = await bronzeBuy.json();
+    if (!("id" in bronzeEntry)) throw new Error("Inventar-ID fehlt");
+
+    // Doppelkauf abgelehnt
+    const dupBuy = await tom.client.api.coins.shop[":itemId"].$post({
+      param: { itemId: "bronze" },
+      json: {},
+    });
+    expect(dupBuy.status).toBe(409);
+
+    // Namensfarbe kaufen
+    expect(
+      (
+        await tom.client.api.coins.shop[":itemId"].$post({
+          param: { itemId: "name-orange" },
+          json: {},
+        })
+      ).status,
+    ).toBe(201);
+
+    // Spotlight ohne Text -> 400
+    const badSpotlight = await tom.client.api.coins.shop[":itemId"].$post({
+      param: { itemId: "spotlight" },
+      json: {},
+    });
+    expect(badSpotlight.status).toBe(400);
+
+    // Spotlight mit Text -> 201 und sichtbar auf /board
+    const okSpotlight = await tom.client.api.coins.shop[":itemId"].$post({
+      param: { itemId: "spotlight" },
+      json: { text: "Alles nach IBSO 1101!" },
+    });
+    expect(okSpotlight.status).toBe(201);
+
+    // Board prüft Rangliste, Spotlight & aktive Kosmetik
+    const boardRes = await tom.client.api.coins.board.$get();
+    expect(boardRes.status).toBe(200);
+    const board = await boardRes.json();
+    expect(board.spotlights).toHaveLength(1);
+    expect(board.spotlights[0]?.text).toBe("Alles nach IBSO 1101!");
+    expect(board.cosmetics).toEqual(
+      expect.arrayContaining([
+        { slug: "tom", kind: "frame", value: "bronze" },
+        { slug: "tom", kind: "name-color", value: "orange" },
+      ]),
+    );
+
+    // Rahmen ablegen über /inventory/:id/equip
+    const unequipRes = await tom.client.api.coins.inventory[":id"].equip.$post({
+      param: { id: String(bronzeEntry.id) },
+    });
+    expect(unequipRes.status).toBe(200);
+    expect(await unequipRes.json()).toEqual({ active: false });
+
+    const invalidEquip = await tom.client.api.coins.inventory[
+      ":id"
+    ].equip.$post({ param: { id: "abc" } });
+    expect(invalidEquip.status).toBe(400);
+  });
+
+  it("überweist Coins transaktional, erlaubt Admin-Buchungen mit Vermerk und prüft Konfetti beim nächsten Login", async () => {
+    const app = createTestApp();
+    const schlon = await createAuthenticatedClient(app, "schlon");
+    const tom = await createAuthenticatedClient(app, "tom");
+
+    // Nicht-Admin darf nicht anpassen
+    const forbiddenAdjust = await tom.client.api.coins.profiles[
+      ":slug"
+    ].adjust.$post({
+      param: { slug: "grill" },
+      json: { amount: 10, memo: "Unbefugt" },
+    });
+    expect(forbiddenAdjust.status).toBe(403);
+
+    // Admin bucht +50 und zieht -10 mit Vermerk ab
+    expect(
+      (
+        await schlon.client.api.coins.profiles[":slug"].adjust.$post({
+          param: { slug: "tom" },
+          json: { amount: 50, memo: "Sonderleistung" },
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await schlon.client.api.coins.profiles[":slug"].adjust.$post({
+          param: { slug: "tom" },
+          json: { amount: -10, memo: "Kaffeekasse" },
+        })
+      ).status,
+    ).toBe(200);
+
+    // Überweisung Tom -> Grill (15 Coins)
+    const selfTransfer = await tom.client.api.coins.profiles[
+      ":slug"
+    ].transfer.$post({
+      param: { slug: "tom" },
+      json: { amount: 5 },
+    });
+    expect(selfTransfer.status).toBe(400);
+
+    const transferRes = await tom.client.api.coins.profiles[
+      ":slug"
+    ].transfer.$post({
+      param: { slug: "grill" },
+      json: { amount: 15 },
+    });
+    expect(transferRes.status).toBe(200);
+
+    const tomAcc = await (
+      await tom.client.api.coins.profiles[":slug"].$get({
+        param: { slug: "tom" },
+      })
+    ).json();
+    const grillAccAsTom = await (
+      await tom.client.api.coins.profiles[":slug"].$get({
+        param: { slug: "grill" },
+      })
+    ).json();
+    const grillAccAsAdmin = await (
+      await schlon.client.api.coins.profiles[":slug"].$get({
+        param: { slug: "grill" },
+      })
+    ).json();
+
+    expect(tomAcc.balance).toBe(25);
+    expect(grillAccAsTom.balance).toBe(15);
+    expect(grillAccAsTom.statement).toBeNull();
+    expect(grillAccAsAdmin.statement?.[0]?.memo).toContain(
+      "Überweisung von Tom",
+    );
+    expect(
+      tomAcc.statement?.some((row) => row.memo === "Schlon · Kaffeekasse"),
+    ).toBe(true);
+
+    // Konfetti kaufen -> löst NICHT in der aktuellen Sitzung aus, sondern erst nach neuem Login
+    expect(
+      (
+        await tom.client.api.coins.shop[":itemId"].$post({
+          param: { itemId: "confetti" },
+          json: {},
+        })
+      ).status,
+    ).toBe(201);
+
+    const sameSessionConfetti = await (
+      await tom.client.api.coins.confetti.$post()
+    ).json();
+    expect(sameSessionConfetti).toEqual({ confetti: false });
+
+    // Neu anmelden (neue Sitzung mit createdAt >= purchasedAt)
+    const relogin = await app.request("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug: "tom", pin: tom.personalPin }),
+    });
+    expect(relogin.status).toBe(200);
+    const newCookie = relogin.headers.get("set-cookie")?.split(";")[0] ?? "";
+
+    const nextLoginConfetti = await app.request("/api/coins/confetti", {
+      method: "POST",
+      headers: { cookie: newCookie },
+    });
+    expect(nextLoginConfetti.status).toBe(200);
+    expect(await nextLoginConfetti.json()).toEqual({ confetti: true });
+
+    // Einmalig: zweiter Aufruf liefert false
+    const secondCall = await app.request("/api/coins/confetti", {
+      method: "POST",
+      headers: { cookie: newCookie },
+    });
+    expect(await secondCall.json()).toEqual({ confetti: false });
+    expect(database.db.select().from(ledger).all().length).toBeGreaterThan(0);
+  });
+});

@@ -41,6 +41,10 @@
   --anthracite: #383e42; /* RAL 7016 */
   --on-orange: #0d0e0f;
   --on-blue: #0d0e0f;
+  --frame-bronze: #b87333;
+  --frame-silver: #b8c2c8;
+  --frame-gold: #e6b422;
+  --frame-hazard: #ffd21f;
 
   /* Ränder und Form */
   --border: 3px;

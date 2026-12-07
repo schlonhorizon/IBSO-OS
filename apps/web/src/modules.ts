@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import type { RouteObject } from "react-router";
+import { manifest as coins } from "./modules/coins";
 import { manifest as feed } from "./modules/feed";
 import { manifest as normen } from "./modules/normen";
 import { manifest as tafeln } from "./modules/tafeln";
@@ -42,6 +43,7 @@ export interface ShellSlots {
   Provider?: ComponentType<ShellProviderProps>;
   headerControl?: ComponentType;
   belowHeader?: ComponentType;
+  belowMain?: ComponentType;
   overlay?: ComponentType;
 }
 
@@ -57,4 +59,10 @@ export interface WebModule {
   shell?: ShellSlots;
 }
 
-export const modules: readonly WebModule[] = [normen, team, feed, tafeln];
+export const modules: readonly WebModule[] = [
+  normen,
+  team,
+  feed,
+  coins,
+  tafeln,
+];

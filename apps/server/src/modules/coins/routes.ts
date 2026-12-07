@@ -1,17 +1,37 @@
 import { zValidator } from "@hono/zod-validator";
-import { adjustmentSchema, purchaseSchema, transferSchema, visibilitySchema } from "@ibso/shared";
+import {
+  adjustmentSchema,
+  purchaseSchema,
+  transferSchema,
+  visibilitySchema,
+} from "@ibso/shared";
 import { Hono } from "hono";
 import type { AppEnv } from "../../core/app.ts";
 import { authError } from "../../core/auth/session.ts";
 import {
-  adjustCoins, claimConfetti, CoinError, equipItem, purchaseItem, readAccount,
-  readBoard, readShop, reportVisibility, transferCoins,
+  adjustCoins,
+  CoinError,
+  claimConfetti,
+  equipItem,
+  purchaseItem,
+  readAccount,
+  readBoard,
+  readShop,
+  reportVisibility,
+  transferCoins,
 } from "./service.ts";
 
 function validateJson<T extends Parameters<typeof zValidator>[1]>(schema: T) {
   return zValidator("json", schema, (result, c) => {
     if (!result.success) {
-      return c.json(authError("invalid_input", "Bitte prüfe deine Eingaben."), 400);
+      const issue = result.error.issues[0];
+      return c.json(
+        authError(
+          "invalid_input",
+          issue?.message ?? "Bitte prüfe deine Eingaben.",
+        ),
+        400,
+      );
     }
   });
 }
@@ -23,28 +43,59 @@ export const router = new Hono<AppEnv>()
     }
     throw error;
   })
-  .get("/profiles/:slug", (c) => c.json(readAccount(c.var.db, c.req.param("slug"), c.var.profile)))
+  .get("/profiles/:slug", (c) =>
+    c.json(readAccount(c.var.db, c.req.param("slug"), c.var.profile)),
+  )
   .get("/board", (c) => c.json(readBoard(c.var.db)))
   .get("/shop", (c) => c.json(readShop(c.var.db, c.var.profile.id)))
   .post("/shop/:itemId", validateJson(purchaseSchema), (c) =>
-    c.json(purchaseItem(c.var.db, c.var.profile.id, c.req.param("itemId"), c.req.valid("json").text), 201),
+    c.json(
+      purchaseItem(
+        c.var.db,
+        c.var.profile.id,
+        c.req.param("itemId"),
+        c.req.valid("json").text,
+      ),
+      201,
+    ),
   )
   .post("/inventory/:id/equip", (c) => {
     const id = Number(c.req.param("id"));
     if (!Number.isSafeInteger(id) || id < 1) {
-      return c.json(authError("invalid_input", "Ungültiger Inventareintrag."), 400);
+      return c.json(
+        authError("invalid_input", "Ungültiger Inventareintrag."),
+        400,
+      );
     }
     return c.json(equipItem(c.var.db, c.var.profile.id, id));
   })
   .post("/profiles/:slug/transfer", validateJson(transferSchema), (c) =>
-    c.json(transferCoins(c.var.db, c.var.profile, c.req.param("slug"), c.req.valid("json").amount)),
+    c.json(
+      transferCoins(
+        c.var.db,
+        c.var.profile,
+        c.req.param("slug"),
+        c.req.valid("json").amount,
+      ),
+    ),
   )
   .post("/profiles/:slug/adjust", validateJson(adjustmentSchema), (c) => {
-    if (!c.var.profile.isAdmin) return c.json(authError("admin_required", "Zugriff nur für die Verwaltung."), 403);
+    if (!c.var.profile.isAdmin) {
+      return c.json(
+        authError("admin_required", "Zugriff nur für die Verwaltung."),
+        403,
+      );
+    }
     const { amount, memo } = c.req.valid("json");
-    return c.json(adjustCoins(c.var.db, c.var.profile, c.req.param("slug"), amount, memo));
+    return c.json(
+      adjustCoins(c.var.db, c.var.profile, c.req.param("slug"), amount, memo),
+    );
   })
   .post("/visibility", validateJson(visibilitySchema), (c) =>
-    c.json(reportVisibility(c.var.db, c.var.profile.id, c.req.valid("json").visible)),
+    c.json(
+      reportVisibility(c.var.db, c.var.profile.id, c.req.valid("json").visible),
+    ),
   )
-  .post("/confetti", (c) => c.json(claimConfetti(c.var.db, c.var.profile.id, c.var.sessionId)));
+  .post("/confetti", (c) =>
+    c.json(claimConfetti(c.var.db, c.var.profile.id, c.var.sessionId)),
+  );

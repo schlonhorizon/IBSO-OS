@@ -1,0 +1,323 @@
+/* IBSO Modul Coins & Shop – Kosmetik, Druckseiten, Konfetti & Münztafel.
+   Keine festen Farben außerhalb von tokens.css, keine werbetypischen Bezeichner. */
+
+/* ---------- Namensfarben (alle >= 4,5:1 Kontrast in Hell & Dunkel) ---------- */
+[data-coin-name-color="blue"] {
+  color: var(--link);
+}
+
+[data-coin-name-color="orange"] {
+  color: var(--accent-text);
+}
+
+[data-coin-name-color="green"] {
+  color: var(--success);
+}
+
+/* ---------- Profilfoto-Rahmen ---------- */
+[data-coin-frame="bronze"] {
+  border-color: var(--frame-bronze);
+  box-shadow: 0 0 0 var(--border) var(--frame-bronze);
+}
+
+[data-coin-frame="silver"] {
+  border-color: var(--frame-silver);
+  box-shadow: 0 0 0 var(--border) var(--frame-silver);
+}
+
+[data-coin-frame="gold"] {
+  border-color: var(--frame-gold);
+  box-shadow:
+    0 0 0 var(--border) var(--frame-gold),
+    var(--space-1) var(--space-1) 0 var(--frame-gold);
+}
+
+[data-coin-frame="neon"] {
+  border-color: var(--neon);
+  box-shadow:
+    0 0 0 var(--border-mid) var(--orange),
+    var(--glow);
+}
+
+[data-coin-frame="hazard"] {
+  padding: var(--space-1);
+  border-color: var(--black);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--frame-hazard) 0 var(--space-1),
+    var(--black) var(--space-1) var(--space-2)
+  );
+  box-shadow: var(--shadow-hard);
+}
+
+/* Kompakte Avatare im Feed / in Listen behalten Proportionen */
+[data-slot="avatar"][data-coin-frame="bronze"],
+[data-slot="avatar"][data-coin-frame="silver"],
+[data-slot="avatar"][data-coin-frame="gold"] {
+  box-shadow: 0 0 0 var(--border-mid) currentColor;
+}
+
+[data-slot="avatar"][data-coin-frame="bronze"] {
+  box-shadow: 0 0 0 var(--border-mid) var(--frame-bronze);
+}
+
+[data-slot="avatar"][data-coin-frame="silver"] {
+  box-shadow: 0 0 0 var(--border-mid) var(--frame-silver);
+}
+
+[data-slot="avatar"][data-coin-frame="gold"] {
+  box-shadow: 0 0 0 var(--border-mid) var(--frame-gold);
+}
+
+[data-slot="avatar"][data-coin-frame="hazard"] {
+  padding: var(--border-mid);
+  box-shadow: none;
+}
+
+/* ---------- Shop-Vorschauen ---------- */
+.coin-frame-preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  border: var(--border-thin) solid var(--line-soft);
+  background: var(--bg);
+}
+
+.coin-frame-sample {
+  display: grid;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  border: var(--border) solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+/* ---------- Aktive 24-h-Tafel unter der Kopfleiste ---------- */
+.coin-spotlight-strip {
+  border-bottom: var(--border) solid var(--orange);
+  background: var(--black);
+  color: var(--white);
+}
+
+.coin-spotlight-strip__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  max-width: var(--content-width);
+  margin-inline: auto;
+  padding: var(--space-1) var(--space-3);
+}
+
+/* ---------- Konfetti-Effekt beim nächsten Login ---------- */
+.coin-confetti-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: var(--space-2);
+  background: var(--overlay);
+  animation: fx-fade var(--dur) var(--ease) both;
+}
+
+.coin-confetti-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: var(--dialog-width-md);
+  border: var(--border) solid var(--neon);
+  background: var(--black);
+  color: var(--white);
+  padding: var(--space-4);
+  text-align: center;
+  box-shadow: var(--glow), var(--shadow-hard-accent);
+}
+
+.coin-confetti-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.coin-confetti-piece {
+  position: absolute;
+  top: calc(var(--space-4) * -1);
+  width: 10px;
+  height: 18px;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: coin-confetti-fall 3.2s linear infinite;
+}
+
+.coin-confetti-piece--orange {
+  background: var(--orange);
+}
+.coin-confetti-piece--neon {
+  background: var(--neon);
+}
+.coin-confetti-piece--blue {
+  background: var(--blue);
+}
+.coin-confetti-piece--white {
+  background: var(--white);
+}
+.coin-confetti-piece--success {
+  background: var(--success);
+}
+
+.coin-confetti-piece--lane-0 {
+  left: 4%;
+  animation-delay: 0ms;
+  animation-duration: 2.7s;
+}
+.coin-confetti-piece--lane-1 {
+  left: 10%;
+  animation-delay: 240ms;
+  animation-duration: 3.1s;
+}
+.coin-confetti-piece--lane-2 {
+  left: 16%;
+  animation-delay: 680ms;
+  animation-duration: 2.6s;
+}
+.coin-confetti-piece--lane-3 {
+  left: 22%;
+  animation-delay: 120ms;
+  animation-duration: 3.4s;
+}
+.coin-confetti-piece--lane-4 {
+  left: 28%;
+  animation-delay: 480ms;
+  animation-duration: 2.9s;
+}
+.coin-confetti-piece--lane-5 {
+  left: 34%;
+  animation-delay: 900ms;
+  animation-duration: 2.8s;
+}
+.coin-confetti-piece--lane-6 {
+  left: 40%;
+  animation-delay: 180ms;
+  animation-duration: 3.2s;
+}
+.coin-confetti-piece--lane-7 {
+  left: 46%;
+  animation-delay: 560ms;
+  animation-duration: 2.5s;
+}
+.coin-confetti-piece--lane-8 {
+  left: 52%;
+  animation-delay: 320ms;
+  animation-duration: 3s;
+}
+.coin-confetti-piece--lane-9 {
+  left: 58%;
+  animation-delay: 760ms;
+  animation-duration: 2.7s;
+}
+.coin-confetti-piece--lane-10 {
+  left: 64%;
+  animation-delay: 80ms;
+  animation-duration: 3.3s;
+}
+.coin-confetti-piece--lane-11 {
+  left: 70%;
+  animation-delay: 420ms;
+  animation-duration: 2.9s;
+}
+.coin-confetti-piece--lane-12 {
+  left: 76%;
+  animation-delay: 840ms;
+  animation-duration: 2.6s;
+}
+.coin-confetti-piece--lane-13 {
+  left: 82%;
+  animation-delay: 260ms;
+  animation-duration: 3.1s;
+}
+.coin-confetti-piece--lane-14 {
+  left: 88%;
+  animation-delay: 620ms;
+  animation-duration: 2.8s;
+}
+.coin-confetti-piece--lane-15 {
+  left: 94%;
+  animation-delay: 140ms;
+  animation-duration: 3.2s;
+}
+
+@keyframes coin-confetti-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  10% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 108vh, 0) rotate(540deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin-confetti-stage {
+    display: none;
+  }
+}
+
+/* ---------- Druckseiten (Krankmeldung, Parkausweis, Zertifikat) ---------- */
+.coin-print-sheet {
+  border: var(--border) solid var(--strong);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-hard);
+}
+
+.coin-print-hazard {
+  height: var(--space-2);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--orange) 0 var(--space-1),
+    var(--black) var(--space-1) var(--space-2)
+  );
+}
+
+@media print {
+  header,
+  footer,
+  .tafel-mast,
+  .tafel-laufband,
+  .tafel-einblendung,
+  .coin-spotlight-strip,
+  .coin-print-controls,
+  .coin-confetti-overlay {
+    /* biome-ignore lint/complexity/noImportantStyles: Blendet Shell-Elemente beim Ausdrucken zuverlässig aus */
+    display: none !important;
+  }
+
+  main {
+    max-width: none;
+    padding: 0;
+  }
+
+  .coin-print-sheet {
+    box-shadow: none;
+    border-color: var(--black);
+    background: var(--white);
+    color: var(--black);
+    break-inside: avoid;
+  }
+}

@@ -24,7 +24,9 @@ export function createEventEmitter(
       .returning()
       .get();
     await Promise.all(
-      manifests.map(async (manifest) => manifest.subscriptions[type]?.(event, db)),
+      manifests.map(async (manifest) =>
+        manifest.subscriptions[type]?.(event, db),
+      ),
     );
     return event;
   };

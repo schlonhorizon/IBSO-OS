@@ -1,0 +1,353 @@
+// @vitest-environment jsdom
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import type { SessionProfile } from "@ibso/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { describe, expect, it } from "vitest";
+import { sessionQueryKey } from "../../core/auth/gate";
+import { ToastProvider } from "../../ui";
+import { CoinAccount } from "./account";
+import { type Account, type Board, coinKeys, type ShopData } from "./api";
+import { BoardPage } from "./board";
+import { PrintDocumentPage } from "./print";
+import { applyCosmeticsToDom } from "./runtime";
+import { assetUrl, ShopPage } from "./shop";
+
+const SAMPLE_SESSION: SessionProfile = {
+  id: 1,
+  slug: "tom",
+  name: "Tom",
+  photo: "/team/tom.jpg",
+  isAdmin: true,
+  pinMustChange: false,
+};
+
+const SAMPLE_ACCOUNT: Account = {
+  id: 1,
+  slug: "tom",
+  name: "Tom",
+  balance: 140,
+  earned: 260,
+  title: "Oberrevisor für Normenertrag",
+  frame: "gold",
+  nameColor: "orange",
+  statement: [
+    {
+      id: 2,
+      amount: -75,
+      kind: "purchase",
+      memo: "Mitarbeiter des Monats",
+      createdAt: "2026-12-07T14:00:00.000Z",
+    },
+    {
+      id: 1,
+      amount: 30,
+      kind: "norm",
+      memo: "Norm angelegt · IBSO 1101",
+      createdAt: "2026-12-07T12:00:00.000Z",
+    },
+  ],
+  inventory: [
+    {
+      id: 10,
+      active: true,
+      text: null,
+      expiresAt: null,
+      usedAt: null,
+      purchasedAt: "2026-12-07T13:00:00.000Z",
+      item: {
+        id: "gold",
+        name: "Goldrahmen",
+        description: "Für Personalakten mit besonderer Strahlkraft.",
+        price: 45,
+        kind: "frame",
+        value: "gold",
+      },
+    },
+    {
+      id: 11,
+      active: false,
+      text: null,
+      expiresAt: null,
+      usedAt: null,
+      purchasedAt: "2026-12-07T14:00:00.000Z",
+      item: {
+        id: "employee",
+        name: "Mitarbeiter des Monats",
+        description: "Persönliches Zertifikat.",
+        price: 75,
+        kind: "print",
+        value: "employee",
+      },
+    },
+    {
+      id: 12,
+      active: false,
+      text: null,
+      expiresAt: null,
+      usedAt: null,
+      purchasedAt: "2026-12-07T14:05:00.000Z",
+      item: {
+        id: "sick-note",
+        name: "Krankmeldung für Rudolf",
+        description: "Vordruck.",
+        price: 10,
+        kind: "print",
+        value: "sick-note",
+      },
+    },
+    {
+      id: 13,
+      active: false,
+      text: null,
+      expiresAt: null,
+      usedAt: null,
+      purchasedAt: "2026-12-07T14:10:00.000Z",
+      item: {
+        id: "parking-permit",
+        name: "Mainframe-Parkausweis",
+        description: "Parkausweis.",
+        price: 18,
+        kind: "print",
+        value: "parking-permit",
+      },
+    },
+  ],
+  isOwn: true,
+  canAdjust: true,
+};
+
+const SAMPLE_SHOP: ShopData = {
+  balance: 140,
+  items: [
+    {
+      id: "bronze",
+      name: "Bronzerahmen",
+      description: "Erste Ausführung.",
+      price: 12,
+      kind: "frame",
+      value: "bronze",
+      owned: false,
+    },
+    {
+      id: "inspection",
+      name: "Prüfplakette IBSO 1101",
+      description: "Offizielle Sticker-Grafik als PNG.",
+      price: 8,
+      kind: "download",
+      value: "pruefplakette.png",
+      owned: true,
+    },
+    {
+      id: "spotlight",
+      name: "Eigene Tafel",
+      description: "Dein Text auf einer IBSO-Tafel für 24 Stunden.",
+      price: 100,
+      kind: "spotlight",
+      value: null,
+      owned: false,
+    },
+  ],
+};
+
+const SAMPLE_BOARD: Board = {
+  ranking: [
+    {
+      slug: "tom",
+      name: "Tom",
+      photo: "/team/tom.jpg",
+      balance: 140,
+      earned: 260,
+      title: "Oberrevisor für Normenertrag",
+    },
+    {
+      slug: "grill",
+      name: "Grill",
+      photo: "/team/grill.jpg",
+      balance: 50,
+      earned: 30,
+      title: "Registraturassistent",
+    },
+  ],
+  spotlights: [
+    {
+      id: 7,
+      name: "Tom",
+      slug: "tom",
+      text: "Norm 1101 gilt ab sofort im gesamten Sektor!",
+      expiresAt: "2026-12-08T12:00:00.000Z",
+    },
+  ],
+  cosmetics: [
+    { slug: "tom", kind: "frame", value: "gold" },
+    { slug: "tom", kind: "name-color", value: "orange" },
+  ],
+};
+
+function makeClient() {
+  const client = new QueryClient();
+  client.setQueryData(sessionQueryKey, SAMPLE_SESSION);
+  client.setQueryData(coinKeys.account("tom"), SAMPLE_ACCOUNT);
+  client.setQueryData(coinKeys.shop, SAMPLE_SHOP);
+  client.setQueryData(coinKeys.board, SAMPLE_BOARD);
+  client.setQueryData(["coins", "norm-count", 1], 7);
+  return client;
+}
+
+describe("Web-Modul Coins & Shop", () => {
+  it("liefert sichere Grafik-URLs und hat alle 5 IBSO-Shop-Grafiken im public-Ordner", () => {
+    const publicDir = resolve(import.meta.dirname, "../../../public");
+    for (const file of [
+      "pruefplakette.png",
+      "diensttasse.jpg",
+      "dienstshirt.jpg",
+      "blaupause-handy.png",
+      "fachwerk-desktop.png",
+    ]) {
+      expect(assetUrl(file)).toBe(`/shop-grafiken/${file}`);
+      expect(existsSync(resolve(publicDir, "shop-grafiken", file))).toBe(true);
+    }
+    expect(assetUrl("../secret.png")).toBeNull();
+    expect(assetUrl("script.svg")).toBeNull();
+    expect(assetUrl(null)).toBeNull();
+  });
+
+  it("rendert den IBSO-Shop mit Guthaben, Vorschauen, Kategorien und Kaufstatus", () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/shop"]}>
+        <QueryClientProvider client={makeClient()}>
+          <ToastProvider>
+            <ShopPage />
+          </ToastProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    expect(html).toContain("IBSO-Shop");
+    expect(html).toContain("Guthaben · 140 Coins");
+    expect(html).toContain("Bronzerahmen");
+    expect(html).toContain("Prüfplakette IBSO 1101");
+    expect(html).toContain("/shop-grafiken/pruefplakette.png");
+    expect(html).toContain("Im Inventar");
+    expect(html).toContain("Text für die Tafel");
+  });
+
+  it("rendert Münzkonto, Titel, Kontoauszug, Inventar und Admin-Buchung auf dem Profil", () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/profil/tom"]}>
+        <QueryClientProvider client={makeClient()}>
+          <ToastProvider>
+            <CoinAccount slug="tom" />
+          </ToastProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    expect(html).toContain("Münzkonto");
+    expect(html).toContain("Oberrevisor für Normenertrag");
+    expect(html).toContain("140 Coins");
+    expect(html).toContain("260 Coins");
+    expect(html).toContain("Norm angelegt · IBSO 1101");
+    expect(html).toContain("Goldrahmen");
+    expect(html).toContain("Angelegt");
+    expect(html).toContain("Korrektur buchen");
+  });
+
+  it("rendert die Rangliste als Daten-Tafel mit aktiven 24-h-Tafeln", () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/muenztafel"]}>
+        <QueryClientProvider client={makeClient()}>
+          <BoardPage />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    expect(html).toContain("Münztafel");
+    expect(html).toContain("Live-Daten-Tafel");
+    expect(html).toContain("Tom");
+    expect(html).toContain("Grill");
+    expect(html).toContain("Norm 1101 gilt ab sofort im gesamten Sektor!");
+  });
+
+  it("rendert alle Druckvorlagen mit Profildaten und sperrt nicht gekaufte Vorlagen", () => {
+    const renderPrint = (itemId: string) =>
+      renderToStaticMarkup(
+        <MemoryRouter initialEntries={[`/shop/druck/${itemId}`]}>
+          <QueryClientProvider client={makeClient()}>
+            <Routes>
+              <Route
+                path="/shop/druck/:itemId"
+                element={<PrintDocumentPage />}
+              />
+            </Routes>
+          </QueryClientProvider>
+        </MemoryRouter>,
+      );
+
+    const employeeHtml = renderPrint("employee");
+    expect(employeeHtml).toContain("Mitarbeiter des Monats");
+    expect(employeeHtml).toContain("Tom");
+    expect(employeeHtml).toContain("Oberrevisor für Normenertrag");
+    expect(employeeHtml).toContain(">7<");
+    expect(employeeHtml).toContain("Dokument drucken");
+
+    const sickHtml = renderPrint("sick-note");
+    expect(sickHtml).toContain("Rudolf schmilzt, bitte um Freistellung");
+
+    const parkingHtml = renderPrint("parking-permit");
+    expect(parkingHtml).toContain("Mainframe-Parkausweis");
+
+    const lockedHtml = renderPrint("unbekannt");
+    expect(lockedHtml).toContain("Druckvorlage nicht freigeschaltet");
+  });
+
+  it("wendet Rahmen und Namensfarben per data-Attribut auf Profil und Feed an", () => {
+    const main = document.createElement("main");
+    main.innerHTML = `
+      <section aria-label="Akte von Tom">
+        <div><div><img src="/team/tom.jpg" alt="Tom" /></div></div>
+        <h1>Tom</h1>
+      </section>
+      <article>
+        <a href="/profil/tom">
+          <span data-slot="avatar"><img src="/team/tom.jpg" alt="Tom" /></span>
+          <span class="wrap-anywhere">Tom</span>
+        </a>
+      </article>
+    `;
+
+    applyCosmeticsToDom(main, SAMPLE_BOARD.cosmetics, "/profil/tom");
+
+    expect(main.querySelector("h1")?.getAttribute("data-coin-name-color")).toBe(
+      "orange",
+    );
+    expect(
+      main
+        .querySelector("section img")
+        ?.parentElement?.getAttribute("data-coin-frame"),
+    ).toBe("gold");
+    expect(
+      main
+        .querySelector('[data-slot="avatar"]')
+        ?.getAttribute("data-coin-frame"),
+    ).toBe("gold");
+    expect(
+      main
+        .querySelector("article span.wrap-anywhere")
+        ?.getAttribute("data-coin-name-color"),
+    ).toBe("orange");
+
+    // Ablegen entfernt die Attribute sauber
+    applyCosmeticsToDom(main, [], "/profil/tom");
+    expect(main.querySelector("h1")?.hasAttribute("data-coin-name-color")).toBe(
+      false,
+    );
+    expect(
+      main
+        .querySelector('[data-slot="avatar"]')
+        ?.hasAttribute("data-coin-frame"),
+    ).toBe(false);
+  });
+});

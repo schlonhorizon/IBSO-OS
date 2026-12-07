@@ -41,6 +41,7 @@ export function Avatar({
 }: AvatarProps) {
   return (
     <RadixAvatar.Root
+      data-slot="avatar"
       className={cn(
         "relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden border-[length:var(--border-mid)] bg-surface-2",
         highlight ? "border-neon fx-glow-soft" : "border-line",

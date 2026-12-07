@@ -10,9 +10,20 @@ import { manifest as team } from "./modules/team/index.ts";
 export interface ServerModule {
   id: string;
   subscriptions: Readonly<
-    Partial<Record<EventType, (event: StoredEvent, db: AppDatabase) => void | Promise<void>>>
+    Partial<
+      Record<
+        EventType,
+        (event: StoredEvent, db: AppDatabase) => void | Promise<void>
+      >
+    >
   >;
   seed?: (db: AppDatabase) => void;
 }
 
-export const modules: readonly ServerModule[] = [ping, normen, team, feed, coins];
+export const modules: readonly ServerModule[] = [
+  ping,
+  normen,
+  team,
+  feed,
+  coins,
+];
