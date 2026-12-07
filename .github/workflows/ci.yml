@@ -24,6 +24,8 @@ jobs:
       - run: pnpm -r typecheck
       - run: pnpm -r test
       - run: pnpm -r build
+      - run: pnpm exec playwright install --with-deps chromium --only-shell
+      - run: pnpm test:e2e
 
   docker:
     name: Docker-Image und Healthcheck
@@ -41,16 +43,18 @@ jobs:
             docker volume rm ibso-os-ci-data
           }
           trap cleanup EXIT
+          export SESSION_SECRET="$(openssl rand -hex 32)"
 
           start_container() {
             docker run --detach --name ibso-os --publish 127.0.0.1::3000 \
-              --mount source=ibso-os-ci-data,target=/data ibso-os:ci
+              --env SESSION_SECRET --mount source=ibso-os-ci-data,target=/data ibso-os:ci
             origin="http://$(docker port ibso-os 3000/tcp)"
             curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 --max-time 3 "$origin/healthz"
           }
 
           start_container
-          curl --fail --silent --show-error "$origin/api/ping"
+          test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "$origin/api/ping")" = 401
+          curl --fail --silent --show-error "$origin/api/auth/profiles" | grep -F '"slug":"tom"'
           curl --fail --silent --show-error "$origin/norm/42" | grep -F '<title>IBSO-OS</title>'
           docker exec ibso-os node -e '
             const db = require("better-sqlite3")("/data/ibso.db")

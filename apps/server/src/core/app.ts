@@ -1,23 +1,37 @@
 import { serveStatic } from "@hono/node-server/serve-static";
+import type { SessionProfile } from "@ibso/shared";
 import { Hono } from "hono";
-import { basicAuth } from "hono/basic-auth";
+import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import type { AppDatabase } from "../db/client.ts";
 import * as ping from "../modules/ping/index.ts";
+import {
+  adminAuthRoutes,
+  publicAuthRoutes,
+  sessionRoutes,
+} from "./auth/routes.ts";
+import {
+  authError,
+  createSessionAuth,
+  requirePersonalPin,
+} from "./auth/session.ts";
 import { createEventEmitter } from "./events.ts";
 
 export type AppEnv = {
-  Variables: { emit: ReturnType<typeof createEventEmitter> };
+  Variables: {
+    emit: ReturnType<typeof createEventEmitter>;
+    profile: SessionProfile;
+    sessionId: string;
+  };
 };
 
 interface AppOptions {
   db: AppDatabase;
   webRoot?: string;
-  username?: string;
-  password?: string;
+  sessionSecret: string;
 }
 
-export function createApp({ db, webRoot, username, password }: AppOptions) {
+export function createApp({ db, webRoot, sessionSecret }: AppOptions) {
   const app = new Hono<AppEnv>()
     .use(
       "*",
@@ -35,30 +49,42 @@ export function createApp({ db, webRoot, username, password }: AppOptions) {
     )
     .get("/healthz", (c) => c.json({ status: "ok" }));
 
-  if (username && password) {
-    app.use(
-      "*",
-      basicAuth({
-        username,
-        password,
-        realm: "IBSO-OS",
-        invalidUserMessage: {
-          error: {
-            code: "unauthorized",
-            message: "Anmeldung erforderlich.",
-          },
-        },
-      }),
-    );
-  }
-
+  const auth = createSessionAuth(db, sessionSecret);
   const emit = createEventEmitter(db);
   const routes = app
     .use("/api/*", async (c, next) => {
+      c.header("Cache-Control", "no-store");
+      if (
+        c.req.method !== "GET" &&
+        c.req.method !== "HEAD" &&
+        ["cross-site", "same-site"].includes(
+          c.req.header("Sec-Fetch-Site") ?? "",
+        )
+      ) {
+        return c.json(
+          authError("forbidden", "Diese Anfrage ist nur aus IBSO-OS erlaubt."),
+          403,
+        );
+      }
       c.set("emit", emit);
       await next();
     })
+    .route("/api/auth", publicAuthRoutes(db, auth))
+    .use("/api/*", auth.requireSession)
+    .route("/api/auth", sessionRoutes(db, auth))
+    .route("/api/auth/admin", adminAuthRoutes(db))
+    .use("/api/*", requirePersonalPin)
     .route("/api/ping", ping.router);
+  routes.onError((error, c) => {
+    if (error instanceof HTTPException && error.status === 400) {
+      return c.json(
+        authError("invalid_input", "Die Anfrage konnte nicht gelesen werden."),
+        400,
+      );
+    }
+    console.error("Interner Serverfehler.", error.name);
+    return c.json(authError("internal_error", "Interner Serverfehler."), 500);
+  });
   routes.notFound((c) =>
     c.json(
       { error: { code: "not_found", message: "Seite nicht gefunden." } },

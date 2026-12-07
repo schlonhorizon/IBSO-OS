@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { EventType } from "@ibso/shared";
 import { sql } from "drizzle-orm";
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { blob, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 const utcNow = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
@@ -33,12 +33,17 @@ export const sessions = sqliteTable("sessions", {
   userAgent: text("user_agent"),
 });
 
+export const profilePhotos = sqliteTable("profile_photos", {
+  profileId: integer("profile_id")
+    .primaryKey()
+    .references(() => profiles.id, { onDelete: "cascade" }),
+  jpeg: blob("jpeg", { mode: "buffer" }).notNull(),
+});
+
 export const events = sqliteTable("events", {
   id: integer("id").primaryKey(),
   type: text("type").$type<EventType>().notNull(),
-  actorId: integer("actor_id")
-    .notNull()
-    .references(() => profiles.id),
+  actorId: integer("actor_id").references(() => profiles.id),
   subjectType: text("subject_type"),
   subjectId: integer("subject_id"),
   data: text("data", { mode: "json" })

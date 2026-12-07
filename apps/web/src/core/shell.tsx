@@ -11,6 +11,7 @@ export interface ShellProps {
   children: ReactNode;
   modules?: readonly WebModule[];
   tafelControl?: ReactNode;
+  accountControl?: ReactNode;
 }
 
 interface NavEntry {
@@ -55,6 +56,7 @@ export function Shell({
   children,
   modules = registeredModules,
   tafelControl,
+  accountControl,
 }: ShellProps) {
   const { theme, toggleTheme } = useTheme();
   const navEntries = buildNavEntries(modules);
@@ -116,7 +118,7 @@ export function Shell({
 
           <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2 xl:ml-0">
             <MainframeStatus />
-
+            {accountControl}
             <div
               data-slot="tafel-control"
               className="flex shrink-0 items-center empty:hidden"

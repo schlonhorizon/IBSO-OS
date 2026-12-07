@@ -1,0 +1,260 @@
+import { randomInt, randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import sharp from "sharp";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createTestDatabase } from "../../../test/database.ts";
+import { events, profiles, sessions } from "../../db/schema.ts";
+import { seedProfiles } from "../../db/seed.ts";
+import { createApp } from "../app.ts";
+import { setStartPin } from "./pins.ts";
+
+let database: ReturnType<typeof createTestDatabase>;
+let app: ReturnType<typeof createApp>;
+const authRoot = "/api/auth";
+const startPin = randomInt(10000).toString().padStart(4, "0");
+const personalPin = ((Number(startPin) + 1) % 10000)
+  .toString()
+  .padStart(4, "0");
+
+beforeEach(() => {
+  database = createTestDatabase();
+  seedProfiles(database.db);
+  app = createApp({ db: database.db, sessionSecret: randomUUID() });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  database.sqlite.close();
+});
+
+function post(path: string, body?: unknown, cookie?: string) {
+  return app.request(`${authRoot}${path}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...(cookie ? { cookie } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+function signIn(slug: string, pin = startPin) {
+  return post("/login", { slug, pin });
+}
+
+function getCookie(response: Response) {
+  return response.headers.get("set-cookie")?.split(";")[0] ?? "";
+}
+
+async function setupSession(slug: string) {
+  await setStartPin(database.db, slug, startPin);
+  const response = await signIn(slug);
+  expect(response.status).toBe(200);
+  const cookie = getCookie(response);
+  expect((await post("/pin", { pin: personalPin }, cookie)).status).toBe(200);
+  return cookie;
+}
+
+it("liefert nur Anmeldeprofile ohne Sicherheitsdaten und schützt private Routen", async () => {
+  const list = await app.request(`${authRoot}/profiles`);
+  expect(list.status).toBe(200);
+  expect(list.headers.get("cache-control")).toBe("no-store");
+  expect(await list.json()).toEqual({
+    profiles: [
+      { slug: "flxwdns", name: "FlxwDNS", photo: "/team/flxwdns.jpg" },
+      { slug: "grill", name: "Grill", photo: "/team/grill.jpg" },
+      { slug: "schlon", name: "Schlon", photo: "/team/schlon.jpg" },
+      { slug: "tom", name: "Tom", photo: "/team/tom.jpg" },
+    ],
+  });
+  expect((await app.request(`${authRoot}/me`)).status).toBe(401);
+  expect((await post("/logout")).status).toBe(401);
+  expect((await post("/pin", { pin: personalPin })).status).toBe(401);
+  expect((await post("/admin/profiles", {})).status).toBe(401);
+  expect((await signIn("rudolf")).status).toBe(401);
+  expect((await signIn("unbekannt")).status).toBe(401);
+  expect(
+    database.db
+      .select()
+      .from(events)
+      .where(eq(events.type, "auth.failed"))
+      .all()
+      .map(({ actorId }) => actorId),
+  ).toEqual([expect.any(Number), null]);
+});
+
+it("sperrt nach fünf Fehlversuchen und lässt nach exakt fünf Minuten wieder anmelden", async () => {
+  await setStartPin(database.db, "tom", startPin);
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    expect((await signIn("tom", personalPin)).status).toBe(401);
+  }
+  const fifth = await signIn("tom", personalPin);
+  expect(fifth.status).toBe(423);
+  expect(await fifth.json()).toMatchObject({
+    lockedUntil: new Date(now + 300_000).toISOString(),
+  });
+  clock.mockReturnValue(now + 299_999);
+  expect((await signIn("tom")).status).toBe(423);
+  clock.mockReturnValue(now + 300_000);
+  expect((await signIn("tom")).status).toBe(200);
+  expect(
+    database.db
+      .select({ type: events.type })
+      .from(events)
+      .all()
+      .map(({ type }) => type),
+  ).toEqual([
+    "auth.failed",
+    "auth.failed",
+    "auth.failed",
+    "auth.failed",
+    "auth.failed",
+    "auth.failed",
+    "session.started",
+  ]);
+});
+
+it("erzwingt den PIN-Wechsel, verlängert aktive Sitzungen und löscht sie beim Abmelden", async () => {
+  await setStartPin(database.db, "schlon", startPin);
+  const signedIn = await signIn("schlon");
+  expect(signedIn.status).toBe(200);
+  expect(signedIn.headers.get("set-cookie")).toMatch(
+    /ibso_session=.+; Max-Age=2592000; Path=\/; HttpOnly; Secure; SameSite=Lax/i,
+  );
+  const cookie = getCookie(signedIn);
+  const headers = { cookie };
+  const { profile } = await signedIn.json();
+  expect(profile).toMatchObject({ slug: "schlon", pinMustChange: true });
+  expect(profile).not.toHaveProperty("pinHash");
+  expect(
+    await (await app.request(`${authRoot}/me`, { headers })).json(),
+  ).toEqual({ profile });
+  expect((await app.request("/api/ping", { headers })).status).toBe(403);
+  expect(
+    (await post("/admin/profiles/schlon/unlock", undefined, cookie)).status,
+  ).toBe(403);
+  expect((await post("/pin", { pin: startPin }, cookie)).status).toBe(400);
+  const changed = await post("/pin", { pin: personalPin }, cookie);
+  expect(changed.status).toBe(200);
+  expect(await changed.json()).toMatchObject({
+    profile: { pinMustChange: false },
+  });
+  expect((await signIn("schlon")).status).toBe(401);
+  expect(
+    (await app.request("/api/ping", { headers: { cookie: `${cookie}x` } }))
+      .status,
+  ).toBe(401);
+  expect((await app.request("/api/ping", { headers })).status).toBe(200);
+
+  const initial = database.db.select().from(sessions).get();
+  vi.spyOn(Date, "now").mockReturnValue(
+    Date.parse(initial?.lastSeenAt ?? "") + 86_400_000,
+  );
+  const resumed = await app.request(`${authRoot}/me`, { headers });
+  expect(resumed.headers.get("set-cookie")).toContain("Max-Age=2592000");
+  expect(database.db.select().from(sessions).get()?.expiresAt).toBe(
+    new Date(Date.now() + 30 * 86_400_000).toISOString(),
+  );
+
+  const loggedOut = await post("/logout", undefined, cookie);
+  expect(loggedOut.status).toBe(204);
+  expect(loggedOut.headers.get("set-cookie")).toContain("Max-Age=0");
+  expect((await app.request(`${authRoot}/me`, { headers })).status).toBe(401);
+  expect(database.db.select().from(sessions).all()).toEqual([]);
+});
+
+it("lässt Admins PINs zurücksetzen und Sperren aufheben, ohne alte Sitzungen zu übernehmen", async () => {
+  const admin = await setupSession("schlon");
+  const employee = await setupSession("tom");
+  expect(
+    (await post("/admin/profiles/tom/reset-pin", { pin: startPin }, employee))
+      .status,
+  ).toBe(403);
+  expect(
+    (await post("/admin/profiles/tom/unlock", undefined, employee)).status,
+  ).toBe(403);
+  database.db
+    .update(profiles)
+    .set({
+      lockedUntil: new Date(Date.now() + 60_000).toISOString(),
+      failedAttempts: 5,
+    })
+    .where(eq(profiles.slug, "tom"))
+    .run();
+  expect((await signIn("tom", personalPin)).status).toBe(423);
+  expect(
+    (await post("/admin/profiles/tom/unlock", undefined, admin)).status,
+  ).toBe(204);
+  expect((await signIn("tom", personalPin)).status).toBe(200);
+  expect(
+    (await post("/admin/profiles/tom/reset-pin", { pin: startPin }, admin))
+      .status,
+  ).toBe(200);
+  expect(
+    (await post("/admin/profiles/rudolf/reset-pin", { pin: startPin }, admin))
+      .status,
+  ).toBe(404);
+  expect(
+    (await app.request(`${authRoot}/me`, { headers: { cookie: employee } }))
+      .status,
+  ).toBe(401);
+  expect(await (await signIn("tom")).json()).toMatchObject({
+    profile: { pinMustChange: true },
+  });
+});
+
+it("speichert das quadratische Profilfoto und liefert es zur Profilauswahl aus", async () => {
+  const admin = await setupSession("schlon");
+  const employee = await setupSession("tom");
+  const name = "Neue Kollegin";
+  const photo = (
+    await sharp({
+      create: { width: 600, height: 600, channels: 3, background: "orange" },
+    })
+      .jpeg()
+      .toBuffer()
+  ).toString("base64");
+  expect(
+    (await post("/admin/profiles", { name, pin: startPin, photo }, employee))
+      .status,
+  ).toBe(403);
+  expect(
+    (
+      await post(
+        "/admin/profiles",
+        {
+          name,
+          pin: startPin,
+          photo: Buffer.from("kein Foto").toString("base64"),
+        },
+        admin,
+      )
+    ).status,
+  ).toBe(400);
+  const created = await post(
+    "/admin/profiles",
+    { name, pin: startPin, photo },
+    admin,
+  );
+  expect(created.status).toBe(201);
+  const { profile } = await created.json();
+  expect(profile.slug).toBe("neue-kollegin");
+  const image = await app.request(profile.photo);
+  expect(image.headers.get("content-type")).toBe("image/jpeg");
+  expect(
+    await sharp(Buffer.from(await image.arrayBuffer())).metadata(),
+  ).toMatchObject({ width: 600, height: 600 });
+  expect((await app.request(`${authRoot}/photos/unbekannt`)).status).toBe(404);
+  expect(
+    database.db
+      .select()
+      .from(events)
+      .where(eq(events.type, "profile.created"))
+      .get()?.subjectId,
+  ).toBe(profile.id);
+  expect(await (await signIn(profile.slug)).json()).toMatchObject({
+    profile: { pinMustChange: true },
+  });
+});

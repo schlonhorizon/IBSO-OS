@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2, Layers } from "lucide-react";
-import { Link, useRoutes } from "react-router";
+import { Link, useNavigate, useRoutes } from "react-router";
 import { modules } from "../modules";
 import {
   Badge,
@@ -20,6 +20,8 @@ import {
   ToastProvider,
 } from "../ui";
 import { fetchPing } from "./api";
+import { AccountMenu } from "./auth/account-menu";
+import { SessionGate } from "./auth/gate";
 import { Shell } from "./shell";
 import { ThemeProvider } from "./theme";
 import { UiShowcase } from "./ui-showcase";
@@ -123,7 +125,7 @@ function Home() {
       {modules.length === 0 && (
         <EmptyState
           title="Noch keine Module eingehängt"
-          description="Normen, Team, Tafeln und Anmeldung werden über ihre Manifeste in der Shell registriert."
+          description="Normen, Team und Tafeln werden über ihre Manifeste in der Shell registriert."
         />
       )}
     </div>
@@ -158,11 +160,31 @@ const routes = [
 
 export function App() {
   const content = useRoutes(routes);
+  const navigate = useNavigate();
 
   return (
     <ThemeProvider>
       <ToastProvider>
-        <Shell>{content}</Shell>
+        <SessionGate>
+          {({ profile, setProfile, signOut, signedOut }) => (
+            <Shell
+              accountControl={
+                <AccountMenu
+                  profile={profile}
+                  onPinChanged={setProfile}
+                  onSessionRevoked={signedOut}
+                  onSwitch={signOut}
+                  onLogout={async () => {
+                    await signOut();
+                    navigate("/", { replace: true });
+                  }}
+                />
+              }
+            >
+              {content}
+            </Shell>
+          )}
+        </SessionGate>
       </ToastProvider>
     </ThemeProvider>
   );

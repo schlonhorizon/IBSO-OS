@@ -22,6 +22,10 @@ pnpm dev
 - Die API läuft unter `http://127.0.0.1:4101`. Mit `PORT=4110 pnpm dev` verwenden Server und Vite-Proxy stattdessen Port 4110.
 - Vite leitet `/api/*` und `/healthz` an den Server weiter. Die Startseite zeigt den Status von `/api/ping`.
 
+Für die erste Anmeldung eine Start-PIN setzen, etwa mit `pnpm --silent --filter server set-pin schlon <PIN>`. Die CLI nutzt `DATA_DIR` oder lokal `apps/server/data`. Beim ersten Anmelden muss das Profil eine neue PIN wählen. Im gebauten Container lautet der Befehl `node dist/set-pin.js schlon <PIN>`.
+
+Vor dem ersten Start der Produktion `SESSION_SECRET` als zufälligen Wert mit mindestens 32 Byte in Coolify hinterlegen. Die Start-PINs direkt an die Teammitglieder übergeben.
+
 Für eine lokale Prüfung wie in der CI:
 
 ```sh
@@ -29,4 +33,6 @@ pnpm biome check
 pnpm -r typecheck
 pnpm -r test
 pnpm -r build
+pnpm exec playwright install chromium --only-shell
+pnpm test:e2e
 ```

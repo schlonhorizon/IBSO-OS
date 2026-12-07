@@ -12,7 +12,12 @@ export function createEventEmitter(
   db: AppDatabase,
   manifests: readonly ServerModule[] = modules,
 ) {
-  return async function emit(type: EventType, input: EventInput) {
+  return async function emit<T extends EventType>(
+    type: T,
+    input: EventInput & {
+      actorId: T extends "auth.failed" ? number | null : number;
+    },
+  ) {
     const event = db
       .insert(events)
       .values({ ...input, type })

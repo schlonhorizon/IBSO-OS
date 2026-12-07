@@ -770,7 +770,7 @@ export function UiShowcase() {
         <SectionHeading
           index="07"
           title="PIN-Pad"
-          subtitle="Optik und Eingabe (Anmelde-Logik folgt in #4) · Tastatur 0–9 nutzbar"
+          subtitle="Mechanische Tasten und Siebensegment-Anzeige"
         />
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[auto_minmax(0,1fr)]">
           <PinPad
@@ -808,9 +808,9 @@ export function UiShowcase() {
             </Field>
             <p className="text-sm text-fg-dim">
               Das PIN-Pad unterstützt Maus-, Touch- und Tastatureingaben
-              (Ziffern, Backspace, Escape). Im Fehlerzustand wackelt die Anzeige
-              per <code className="font-mono text-xs">fx-shake</code>{" "}
-              (deaktiviert bei „Bewegung reduzieren“).
+              (Ziffern, Rücktaste, Escape). Bei Freigabe läuft eine Neonlinie um
+              das Gehäuse. Ein Fehler lässt die Anzeige wackeln und rot
+              aufflackern.
             </p>
             <p className="font-mono text-xs uppercase text-fg-faint">
               Aktuelle Eingabelänge: {pinValue.length} / 4 Stellen

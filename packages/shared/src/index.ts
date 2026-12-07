@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+export * from "./auth.ts";
 export type { EventType } from "./events.ts";
 
 export const pingSchema = z.object({

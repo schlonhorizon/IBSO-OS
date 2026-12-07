@@ -72,7 +72,30 @@
   --dialog-width-md: 520px;
   --dialog-width-lg: 680px;
   --toast-width: 440px;
-  --pinpad-width: 304px;
+  --pinpad-width: 336px;
+  --pinpad-display-height: 120px;
+  --pinpad-digit-height: 48px;
+  --pinpad-digit-width: 28px;
+  --pinpad-key-height: 56px;
+  --pinpad-key-travel: 4px;
+  --boot-width: 720px;
+  --boot-duration-ms: 3600;
+  --boot-duration: calc(var(--boot-duration-ms) * 1ms);
+  --boot-truss-ink: color-mix(in srgb, var(--black) 70%, var(--orange));
+  --boot-truss:
+    repeating-linear-gradient(
+      45deg,
+      var(--boot-truss-ink) 0 var(--border-mid),
+      transparent var(--border-mid) var(--space-3)
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      var(--boot-truss-ink) 0 var(--border-mid),
+      transparent var(--border-mid) var(--space-3)
+    );
+  --auth-width: 864px;
+  --auth-signal-duration-ms: 600;
+  --auth-signal-duration: calc(var(--auth-signal-duration-ms) * 1ms);
   --mainframe-width: 384px;
   --mainframe-width-compact: 104px;
   --mainframe-height: 44px;
@@ -170,6 +193,14 @@
 /* Abgeleitete Tokens: an jeder Modus-Wurzel neu berechnet, damit sie auch
    verschachtelt (z. B. dunkle Kopfleiste im Hellmodus) stimmen. */
 :where(:root, [data-theme]) {
+  --pinpad-deck: linear-gradient(150deg, var(--surface-2), var(--bg) 72%);
+  --pinpad-key-face: linear-gradient(var(--surface-2), var(--surface));
+  --pinpad-glass: repeating-linear-gradient(
+    0deg,
+    transparent 0 var(--border),
+    var(--grid) var(--border) var(--pinpad-key-travel)
+  );
+  --boot-scan: linear-gradient(transparent, var(--truss-line), transparent);
   --shadow-hard: 4px 4px 0 var(--strong);
   --shadow-hard-accent: 4px 4px 0 var(--orange);
   --shadow-hard-danger: 4px 4px 0 var(--danger);
