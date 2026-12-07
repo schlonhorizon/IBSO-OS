@@ -1,5 +1,6 @@
 import type { TeamMember } from "@ibso/shared";
 import { eq } from "drizzle-orm";
+import { Hono } from "hono";
 import { hc } from "hono/client";
 import {
   afterEach,
@@ -10,9 +11,11 @@ import {
   it,
 } from "vitest";
 import { createTestDatabase } from "../../../test/database.ts";
-import { type AppType, createApp } from "../../core/app.ts";
+import { type AppEnv, type AppType, createApp } from "../../core/app.ts";
+import { createEventEmitter } from "../../core/events.ts";
 import { events, profiles } from "../../db/schema.ts";
 import { seedProfiles } from "../../db/seed.ts";
+import { router as teamRouter } from "./routes.ts";
 
 let database: ReturnType<typeof createTestDatabase>;
 
@@ -32,6 +35,18 @@ function createClient() {
       app.request(input, init),
   });
   return { app, client };
+}
+
+function createAuthenticatedTeamApp(sessionProfileId: number) {
+  const emit = createEventEmitter(database.db);
+  return new Hono<AppEnv>()
+    .use("/api/*", async (c, next) => {
+      c.set("db", database.db);
+      c.set("emit", emit);
+      c.set("profile", { id: sessionProfileId });
+      await next();
+    })
+    .route("/api/team", teamRouter);
 }
 
 describe("Team-API (/api/team)", () => {
@@ -91,12 +106,13 @@ describe("Team-API (/api/team)", () => {
     });
   });
 
-  it("aktualisiert alle Aktenfelder, schützt die Personalnummer und erzeugt profile.updated", async () => {
-    const { client } = createClient();
+  it("aktualisiert alle Aktenfelder, nutzt nur die Sitzung als Ereignis-Urheber und ignoriert Client-actorId", async () => {
+    const app = createAuthenticatedTeamApp(3);
 
-    const response = await client.api.team.profiles[":slug"].$put({
-      param: { slug: "tom" },
-      json: {
+    const response = await app.request("/api/team/profiles/tom", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
         title: "  Leiter Logistik  ",
         specialty: "Zugnetze",
         favoritePart: "Fließband Mk5",
@@ -106,8 +122,8 @@ describe("Team-API (/api/team)", () => {
         clearanceLevel: 4,
         favoriteResource: "Caterium-Erz",
         status: "verschollen in der Höhle",
-        actorId: 3,
-      },
+        actorId: 5,
+      }),
     });
 
     expect(response.status).toBe(200);
@@ -144,6 +160,32 @@ describe("Team-API (/api/team)", () => {
         status: "verschollen in der Höhle",
       },
     });
+  });
+
+  it("schreibt ohne Sitzung kein stellvertretendes Ereignis für Zielperson oder Client-actorId", async () => {
+    const { app } = createClient();
+
+    const response = await app.request("/api/team/profiles/rudolf", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: "Schneebeauftragter",
+        actorId: 5,
+      }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      slug: "rudolf",
+      title: "Schneebeauftragter",
+    });
+
+    const storedEvents = database.db
+      .select()
+      .from(events)
+      .where(eq(events.type, "profile.updated"))
+      .all();
+    expect(storedEvents).toHaveLength(0);
   });
 
   it("lehnt ungültige Eingaben bei Akten-Änderungen mit 400 ab", async () => {

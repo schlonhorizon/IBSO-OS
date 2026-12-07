@@ -114,21 +114,26 @@ function isTeamNorm(value: unknown): value is TeamNorm {
 /**
  * Lädt Normen über die Normen-API (/api/normen/norms).
  * Solange #5 nicht eingehängt ist (404), wird eine leere Liste zurückgegeben.
+ * Andere HTTP- oder Netzwerkfehler werden weitergeleitet.
  */
 export async function fetchTeamNorms(): Promise<TeamNorm[]> {
-  try {
-    const response = await fetch("/api/normen/norms");
-    if (!response.ok) {
-      return [];
-    }
-    const payload: unknown = await response.json();
-    if (!Array.isArray(payload)) {
-      return [];
-    }
-    return payload.filter(isTeamNorm);
-  } catch {
+  const response = await fetch("/api/normen/norms");
+  if (response.status === 404) {
     return [];
   }
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(
+        response,
+        "Die Normen konnten nicht geladen werden.",
+      ),
+    );
+  }
+  const payload: unknown = await response.json();
+  if (!Array.isArray(payload)) {
+    throw new Error("Die Normen-Antwort hatte ein unerwartetes Format.");
+  }
+  return payload.filter(isTeamNorm);
 }
 
 export function useTeamMembers() {

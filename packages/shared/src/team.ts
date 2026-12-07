@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-export type SchemaOf<TOutput, TInput = TOutput> = z.ZodType<TOutput, TInput>;
-
 export const TEAM_STATUSES = [
   "im Dienst",
   "in der Kantine",
@@ -94,7 +92,6 @@ export const updateProfileDetailsSchema = z.object({
     .optional()
     .default(""),
   status: teamStatusSchema.optional().default("im Dienst"),
-  actorId: z.number().int().positive().nullable().optional(),
 });
 
 export type UpdateProfileDetailsInput = z.input<

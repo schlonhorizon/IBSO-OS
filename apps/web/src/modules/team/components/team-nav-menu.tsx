@@ -1,7 +1,15 @@
-import { ChevronDown, Users } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { Users } from "lucide-react";
 import { Link, useLocation } from "react-router";
-import { Avatar, Badge, cn } from "../../../ui";
+import {
+  Avatar,
+  Badge,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  NavMenuTrigger,
+} from "../../../ui";
 import { useTeamMembers } from "../api";
 
 export interface TeamNavMenuProps {
@@ -9,86 +17,25 @@ export interface TeamNavMenuProps {
 }
 
 export function TeamNavMenu({ label }: TeamNavMenuProps) {
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const menuId = useId();
   const location = useLocation();
   const { data: members = [], isPending } = useTeamMembers();
 
   const isActive =
     location.pathname === "/team" || location.pathname.startsWith("/profil/");
 
-  // Close dropdown whenever the route changes
-  useEffect(() => {
-    void location.pathname;
-    setOpen(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-
-    function handlePointerDown(event: PointerEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    }
-
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open]);
-
   return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-haspopup="menu"
-        aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((current) => !current)}
-        className={cn(
-          "inline-flex h-11 shrink-0 items-center gap-1.5 border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none text-white fx-transition-fast",
-          isActive
-            ? "border-neon fx-glow-active"
-            : "border-transparent hover:border-anthracite",
-        )}
-      >
-        <span>{label}</span>
-        <ChevronDown
-          className={cn(
-            "h-4 w-4 text-orange fx-transition-fast",
-            open && "rotate-180",
-          )}
-          strokeWidth={2.5}
-          aria-hidden="true"
-        />
-      </button>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <NavMenuTrigger active={isActive}>{label}</NavMenuTrigger>
+      </DropdownMenuTrigger>
 
-      {open && (
-        <div
-          id={menuId}
-          role="menu"
-          aria-label="Team-Navigation"
-          data-theme="dark"
-          className="absolute right-0 top-[calc(100%+var(--space-1))] z-30 flex min-w-64 flex-col border-[length:var(--border-mid)] border-neon bg-black text-white fx-glow fx-enter"
+      <DropdownMenuContent data-theme="dark" aria-label="Team-Navigation">
+        <DropdownMenuItem
+          asChild
+          active={location.pathname === "/team"}
+          className="font-mono text-xs uppercase tracking-[0.06em] text-accent"
         >
-          <Link
-            to="/team"
-            role="menuitem"
-            onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 border-b border-anthracite px-3.5 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.06em] text-orange no-underline hover:bg-hover hover:no-underline"
-          >
+          <Link to="/team">
             <Users
               className="h-4 w-4 shrink-0"
               strokeWidth={2.5}
@@ -96,25 +43,24 @@ export function TeamNavMenu({ label }: TeamNavMenuProps) {
             />
             <span>Alle Mitarbeiter</span>
           </Link>
+        </DropdownMenuItem>
 
-          {isPending && members.length === 0 && (
-            <span className="px-3.5 py-2.5 font-mono text-xs text-fg-dim">
-              Profile werden geladen …
-            </span>
-          )}
+        <DropdownMenuSeparator />
 
-          {members.map((member) => (
-            <Link
-              key={member.slug}
-              to={`/profil/${member.slug}`}
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className={cn(
-                "flex items-center gap-3 border-b border-anthracite px-3.5 py-2 text-sm font-bold text-white no-underline last:border-b-0 hover:bg-hover hover:no-underline",
-                location.pathname === `/profil/${member.slug}` &&
-                  "bg-hover text-orange",
-              )}
-            >
+        {isPending && members.length === 0 && (
+          <div className="px-[var(--space-2)] py-[var(--space-1)] font-mono text-xs text-fg-dim">
+            Profile werden geladen …
+          </div>
+        )}
+
+        {members.map((member) => (
+          <DropdownMenuItem
+            key={member.slug}
+            asChild
+            active={location.pathname === `/profil/${member.slug}`}
+            className="gap-[var(--space-2)]"
+          >
+            <Link to={`/profil/${member.slug}`}>
               <Avatar
                 src={member.photo}
                 alt={member.name}
@@ -128,9 +74,9 @@ export function TeamNavMenu({ label }: TeamNavMenuProps) {
                 </Badge>
               )}
             </Link>
-          ))}
-        </div>
-      )}
-    </div>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

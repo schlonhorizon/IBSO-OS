@@ -183,20 +183,15 @@ export function updateTeamMemberBySlug(
 
 export function resolveEventActorId(
   db: AppDatabase,
-  candidates: Array<number | null | undefined>,
+  candidate: number | null | undefined,
 ): number | null {
-  for (const candidate of candidates) {
-    if (typeof candidate !== "number" || !Number.isInteger(candidate)) {
-      continue;
-    }
-    const existing = db
-      .select({ id: profiles.id })
-      .from(profiles)
-      .where(eq(profiles.id, candidate))
-      .get();
-    if (existing) {
-      return existing.id;
-    }
+  if (typeof candidate !== "number" || !Number.isInteger(candidate)) {
+    return null;
   }
-  return null;
+  const existing = db
+    .select({ id: profiles.id })
+    .from(profiles)
+    .where(eq(profiles.id, candidate))
+    .get();
+  return existing ? existing.id : null;
 }

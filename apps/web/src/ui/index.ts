@@ -40,8 +40,25 @@ export {
   DialogTitle,
   DialogTrigger,
 } from "./dialog";
+export {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  type DropdownMenuItemProps,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  NavMenuTrigger,
+  type NavMenuTriggerProps,
+} from "./dropdown-menu";
 export { Field, type FieldProps } from "./field";
 export { Input, type InputProps } from "./input";
+export {
+  MeterBar,
+  type MeterBarAccent,
+  type MeterBarProps,
+} from "./meter-bar";
 export {
   Panel,
   PanelHeader,
@@ -64,6 +81,13 @@ export {
   SelectTrigger,
   SelectValue,
 } from "./select";
+export {
+  StatGrid,
+  type StatGridProps,
+  StatItem,
+  type StatItemProps,
+  type StatItemVariant,
+} from "./stat-grid";
 export {
   EmptyState,
   type EmptyStateProps,

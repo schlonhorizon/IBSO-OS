@@ -1,6 +1,12 @@
 import { TEAM_STATUSES, type TeamMember, type TeamStatus } from "@ibso/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useState,
+} from "react";
 import {
   Badge,
   Button,
@@ -10,6 +16,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
   Field,
   Input,
   Select,
@@ -26,6 +33,7 @@ export interface EditProfileDialogProps {
   member: TeamMember;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  trigger?: ReactNode;
 }
 
 const CLEARANCE_LEVELS = [1, 2, 3, 4, 5] as const;
@@ -34,6 +42,7 @@ export function EditProfileDialog({
   member,
   open,
   onOpenChange,
+  trigger,
 }: EditProfileDialogProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -110,9 +119,10 @@ export function EditProfileDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent size="lg">
         <DialogHeader>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-[var(--space-1)]">
             <span className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
               Mitarbeiterakte
             </span>
@@ -125,8 +135,8 @@ export function EditProfileDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <form onSubmit={handleSubmit} className="space-y-[var(--space-2)]">
+          <div className="grid grid-cols-1 gap-[var(--space-2)] sm:grid-cols-2">
             <Field label="Funktion" htmlFor={`${baseId}-title`}>
               <Input
                 id={`${baseId}-title`}
@@ -148,7 +158,7 @@ export function EditProfileDialog({
             </Field>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-[var(--space-2)] sm:grid-cols-2">
             <Field label="Gehaltsstufe" htmlFor={`${baseId}-pay-grade`}>
               <Input
                 id={`${baseId}-pay-grade`}
@@ -179,7 +189,7 @@ export function EditProfileDialog({
             </Field>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-[var(--space-2)] sm:grid-cols-2">
             <Field label="Lieblingsbauteil" htmlFor={`${baseId}-part`}>
               <Input
                 id={`${baseId}-part`}
@@ -201,7 +211,7 @@ export function EditProfileDialog({
             </Field>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-[var(--space-2)] sm:grid-cols-2">
             <Field label="Status" htmlFor={`${baseId}-status`}>
               <Select
                 value={status}

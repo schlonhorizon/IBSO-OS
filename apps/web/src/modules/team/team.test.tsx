@@ -5,15 +5,16 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 import { ToastProvider } from "../../ui";
-import { normsForMember, type TeamNorm } from "./api";
+import { fetchTeamNorms, normsForMember, type TeamNorm } from "./api";
 import { TeamNavMenu } from "./components/team-nav-menu";
+import { TeamStats } from "./components/team-stats";
 import { ProfilePage } from "./routes/profile-page";
 import { TeamPage } from "./routes/team-page";
 
@@ -89,6 +90,10 @@ function createSeededClient(norms: readonly TeamNorm[] = SAMPLE_NORMS) {
   client.setQueryData(["team", "norms"], norms);
   return client;
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("Modul Team", () => {
   it("rendert TeamPage mit Karten, Rudolf als Spaßmitarbeiter und Normen-Statistik", () => {
@@ -170,45 +175,163 @@ describe("Modul Team", () => {
     expect(rudolfHtml).toContain("Rudolf denkt noch nach. Das kann dauern.");
   });
 
-  it("öffnet das Team-Menü mit allen Profilen und Alle-Mitarbeiter-Link", async () => {
+  it("öffnet das Team-Menü mit Tastatur, navigiert per Pfeiltaste und gibt Fokus bei Escape zurück", async () => {
     const client = createSeededClient();
     const container = document.createElement("div");
     document.body.appendChild(container);
     const root = createRoot(container);
 
-    await act(async () => {
-      root.render(
-        <MemoryRouter initialEntries={["/team"]}>
-          <QueryClientProvider client={client}>
-            <TeamNavMenu label="Team" />
-          </QueryClientProvider>
-        </MemoryRouter>,
+    try {
+      await act(async () => {
+        root.render(
+          <MemoryRouter initialEntries={["/team"]}>
+            <QueryClientProvider client={client}>
+              <TeamNavMenu label="Team" />
+            </QueryClientProvider>
+          </MemoryRouter>,
+        );
+      });
+
+      const button = container.querySelector("button");
+      expect(button?.textContent).toContain("Team");
+      expect(button?.getAttribute("aria-expanded")).toBe("false");
+
+      await act(async () => {
+        button?.focus();
+        button?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+        );
+      });
+
+      expect(button?.getAttribute("aria-expanded")).toBe("true");
+      const menu = document.body.querySelector('[role="menu"]');
+      expect(menu).not.toBeNull();
+
+      const links = Array.from(
+        menu?.querySelectorAll<HTMLAnchorElement>('a[role="menuitem"]') ?? [],
       );
-    });
+      expect(
+        links.map((link) => ({
+          href: link.getAttribute("href"),
+          text: link.textContent,
+        })),
+      ).toEqual([
+        { href: "/team", text: "Alle Mitarbeiter" },
+        { href: "/profil/tom", text: "Tom" },
+        { href: "/profil/rudolf", text: "Rudolf der SchneemannSpaß" },
+      ]);
+      expect(document.activeElement).toBe(links[0]);
 
-    const button = container.querySelector("button");
-    expect(button?.textContent).toContain("Team");
-    expect(button?.getAttribute("aria-expanded")).toBe("false");
+      await act(async () => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(document.activeElement).toBe(links[1]);
 
-    await act(async () => {
-      button?.click();
-    });
+      await act(async () => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
 
-    expect(button?.getAttribute("aria-expanded")).toBe("true");
-    const links = Array.from(container.querySelectorAll("a")).map((link) => ({
-      href: link.getAttribute("href"),
-      text: link.textContent,
-    }));
-    expect(links).toEqual([
-      { href: "/team", text: "Alle Mitarbeiter" },
-      { href: "/profil/tom", text: "Tom" },
-      { href: "/profil/rudolf", text: "Rudolf der SchneemannSpaß" },
-    ]);
+      expect(button?.getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(button);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+    }
+  });
 
-    await act(async () => {
-      root.unmount();
-    });
-    container.remove();
+  it("gibt beim Schließen des Akten-Dialogs den Fokus an Akte bearbeiten zurück", async () => {
+    const client = createSeededClient();
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      await act(async () => {
+        root.render(
+          <MemoryRouter initialEntries={["/profil/tom"]}>
+            <QueryClientProvider client={client}>
+              <ToastProvider>
+                <Routes>
+                  <Route path="/profil/:slug" element={<ProfilePage />} />
+                </Routes>
+              </ToastProvider>
+            </QueryClientProvider>
+          </MemoryRouter>,
+        );
+      });
+
+      const editButton = Array.from(container.querySelectorAll("button")).find(
+        (btn) => btn.textContent?.includes("Akte bearbeiten"),
+      );
+      expect(editButton).toBeDefined();
+
+      await act(async () => {
+        editButton?.focus();
+        editButton?.click();
+      });
+
+      const dialog = document.body.querySelector('[role="dialog"]');
+      expect(dialog).not.toBeNull();
+
+      const cancelButton = Array.from(
+        dialog?.querySelectorAll("button") ?? [],
+      ).find((btn) => btn.textContent?.includes("Abbrechen"));
+      expect(cancelButton).toBeDefined();
+
+      await act(async () => {
+        cancelButton?.click();
+      });
+
+      expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(editButton);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+    }
+  });
+
+  it("behandelt beim Normenabruf nur 404 als leer und meldet Server- oder Netzfehler weiter", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(null, { status: 404 }),
+    );
+    await expect(fetchTeamNorms()).resolves.toEqual([]);
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: { code: "server_error", message: "Datenbank defekt." },
+        }),
+        { status: 500, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    await expect(fetchTeamNorms()).rejects.toThrow("Datenbank defekt.");
+
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(
+      new Error("Verbindung verloren"),
+    );
+    await expect(fetchTeamNorms()).rejects.toThrow("Verbindung verloren");
+
+    const errorHtml = renderToStaticMarkup(
+      <MemoryRouter>
+        <TeamStats
+          members={SAMPLE_MEMBERS}
+          norms={[]}
+          normsError={new Error("Datenbank defekt.")}
+        />
+      </MemoryRouter>,
+    );
+    expect(errorHtml).toContain("Normenstatistik nicht verfügbar");
+    expect(errorHtml).toContain("Datenbank defekt.");
   });
 
   it("ordnet Normen per ID, Slug oder Namen dem richtigen Mitarbeiter zu", () => {

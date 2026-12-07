@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import {
   Badge,
   Button,
+  cn,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -12,6 +13,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  StatGrid,
+  StatItem,
 } from "../../../ui";
 import {
   normsForMember,
@@ -39,23 +42,17 @@ function DossierField({
   className,
 }: DossierFieldProps & { className?: string }) {
   return (
-    <div
-      className={
-        className ? `bg-surface px-4 py-3 ${className}` : "bg-surface px-4 py-3"
-      }
-    >
-      <dt className="flex items-center justify-between gap-2 text-[10px] font-extrabold font-wide uppercase tracking-[0.12em] text-fg-faint">
+    <div className={cn("bg-surface p-[var(--space-2)]", className)}>
+      <dt className="flex items-center justify-between gap-[var(--space-1)] text-[10px] font-extrabold font-wide uppercase tracking-[0.12em] text-fg-faint">
         <span>{label}</span>
         {note && <span className="font-mono font-semibold">{note}</span>}
       </dt>
       <dd
-        className={
-          mono
-            ? "mt-1 wrap-anywhere font-mono font-bold text-fg"
-            : multiline
-              ? "mt-1 wrap-anywhere whitespace-pre-wrap font-semibold text-fg"
-              : "mt-1 wrap-anywhere font-semibold text-fg"
-        }
+        className={cn(
+          "mt-[var(--space-1)] wrap-anywhere text-fg",
+          mono ? "font-mono font-bold" : "font-semibold",
+          multiline && "whitespace-pre-wrap",
+        )}
       >
         {value ? value : <span className="text-fg-faint">–</span>}
       </dd>
@@ -99,6 +96,11 @@ export function ProfilePage() {
   const allMembers = membersQuery.data ?? [member];
   const norms = normsQuery.data ?? [];
   const memberNorms = normsForMember(norms, member);
+  const normsError = normsQuery.isError
+    ? normsQuery.error instanceof Error
+      ? normsQuery.error
+      : new Error("Die Normen konnten nicht geladen werden.")
+    : null;
 
   const seriesCounts = new Map<number, number>();
   for (const norm of memberNorms) {
@@ -115,12 +117,12 @@ export function ProfilePage() {
     member.title || (member.isFun ? "Spaßmitarbeiter" : "Mitarbeiter der IBSO");
 
   return (
-    <div className="space-y-10">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
+    <div className="space-y-[var(--space-5)]">
+      <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
+        <div className="space-y-[var(--space-1)]">
           <Link
             to="/team"
-            className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-[0.08em] text-fg-dim hover:text-accent"
+            className="inline-flex items-center gap-[var(--space-1)] font-mono text-xs font-bold uppercase tracking-[0.08em] text-fg-dim hover:text-accent"
           >
             <ArrowLeft
               className="h-3.5 w-3.5"
@@ -136,14 +138,14 @@ export function ProfilePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex w-full min-w-0 flex-col gap-[var(--space-1)] sm:w-auto sm:flex-row sm:items-center sm:gap-[var(--space-2)]">
           <label
             htmlFor={switcherId}
-            className="text-[11px] font-extrabold font-wide uppercase tracking-[0.1em] text-fg-dim"
+            className="shrink-0 text-[11px] font-extrabold font-wide uppercase tracking-[0.1em] text-fg-dim"
           >
             Mitarbeiter
           </label>
-          <div className="min-w-56">
+          <div className="w-full min-w-0 sm:w-64">
             <Select
               value={member.slug}
               onValueChange={(nextSlug) => {
@@ -169,9 +171,9 @@ export function ProfilePage() {
 
       <section
         aria-label={`Akte von ${member.name}`}
-        className="grid grid-cols-1 items-start gap-8 md:grid-cols-[320px_minmax(0,1fr)]"
+        className="grid grid-cols-1 items-start gap-[var(--space-4)] md:grid-cols-[320px_minmax(0,1fr)]"
       >
-        <div className="space-y-4">
+        <div className="space-y-[var(--space-2)]">
           <div
             className={
               member.isFun
@@ -188,11 +190,11 @@ export function ProfilePage() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-[length:var(--border)] border-line bg-surface px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-[var(--space-1)] border-[length:var(--border)] border-line bg-surface p-[var(--space-2)]">
             <span className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-accent">
               {member.personnelNumber}
             </span>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-[var(--space-1)]">
               {member.isFun && <Badge variant="valid">Spaßmitarbeiter</Badge>}
               <Badge variant={statusBadgeVariant(member.status)}>
                 {member.status}
@@ -201,8 +203,8 @@ export function ProfilePage() {
           </div>
         </div>
 
-        <div className="min-w-0 space-y-6">
-          <div className="space-y-2">
+        <div className="min-w-0 space-y-[var(--space-3)]">
+          <div className="space-y-[var(--space-1)]">
             <h1 className="wrap-anywhere text-3xl font-black font-wider uppercase leading-[0.95] tracking-[-0.02em] text-fg sm:text-5xl">
               {member.name}
             </h1>
@@ -212,48 +214,30 @@ export function ProfilePage() {
           </div>
 
           {member.motto && (
-            <blockquote className="border-l-[length:var(--border)] border-orange pl-4 text-xl font-extrabold font-wide leading-snug text-fg">
+            <blockquote className="border-l-[length:var(--border)] border-orange pl-[var(--space-2)] text-xl font-extrabold font-wide leading-snug text-fg">
               „{member.motto}“
             </blockquote>
           )}
 
-          <div className="grid grid-cols-2 gap-[var(--border)] border-[length:var(--border)] border-line bg-line sm:grid-cols-4">
-            <div className="bg-surface p-4">
-              <div className="font-sans text-3xl font-black font-wider leading-none text-fg tabular-nums">
-                {memberNorms.length}
-              </div>
-              <div className="mt-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-fg-dim">
-                Normen
-              </div>
-            </div>
-
-            <div className="bg-surface p-4">
-              <div className="font-mono text-2xl font-bold leading-none text-fg">
-                {favoriteSeries ? `IBSO ${favoriteSeries}` : "–"}
-              </div>
-              <div className="mt-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-fg-dim">
-                Lieblingsreihe
-              </div>
-            </div>
-
-            <div className="bg-surface p-4">
-              <div className="font-mono text-2xl font-bold leading-none text-fg tabular-nums">
-                Stufe {member.clearanceLevel}/5
-              </div>
-              <div className="mt-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-fg-dim">
-                Freigabe
-              </div>
-            </div>
-
-            <div className="bg-surface p-4">
-              <div className="wrap-anywhere text-sm font-extrabold font-wide uppercase leading-tight text-fg">
-                {member.status}
-              </div>
-              <div className="mt-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-fg-dim">
-                Status
-              </div>
-            </div>
-          </div>
+          <StatGrid columns={4}>
+            <StatItem
+              label="Normen"
+              value={normsError ? "–" : memberNorms.length}
+            />
+            <StatItem
+              label="Lieblingsreihe"
+              value={
+                normsError || !favoriteSeries ? "–" : `IBSO ${favoriteSeries}`
+              }
+              variant="mono"
+            />
+            <StatItem
+              label="Freigabe"
+              value={`Stufe ${member.clearanceLevel}/5`}
+              variant="mono"
+            />
+            <StatItem label="Status" value={member.status} variant="label" />
+          </StatGrid>
 
           <dl className="grid grid-cols-1 gap-px border-[length:var(--border)] border-line bg-line-soft sm:grid-cols-2">
             <DossierField
@@ -287,15 +271,22 @@ export function ProfilePage() {
             />
           </dl>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="primary" onClick={() => setEditOpen(true)}>
-              <Pencil
-                className="h-4 w-4"
-                strokeWidth={2.5}
-                aria-hidden="true"
-              />
-              Akte bearbeiten
-            </Button>
+          <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+            <EditProfileDialog
+              member={member}
+              open={editOpen}
+              onOpenChange={setEditOpen}
+              trigger={
+                <Button variant="primary">
+                  <Pencil
+                    className="h-4 w-4"
+                    strokeWidth={2.5}
+                    aria-hidden="true"
+                  />
+                  Akte bearbeiten
+                </Button>
+              }
+            />
             <Button variant="ghost" asChild>
               <Link
                 to={`/verzeichnis?autor=${encodeURIComponent(member.name)}`}
@@ -312,24 +303,34 @@ export function ProfilePage() {
         </div>
       </section>
 
-      <section aria-label={`Normen von ${member.name}`} className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-4 border-b-[length:var(--border)] border-line pb-3">
+      <section
+        aria-label={`Normen von ${member.name}`}
+        className="space-y-[var(--space-2)]"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-[var(--space-2)] border-b-[length:var(--border)] border-line pb-[var(--space-2)]">
           <h2 className="wrap-anywhere text-2xl font-black font-wider uppercase leading-tight text-fg">
             Normen von {member.name}
           </h2>
           <span className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-fg-faint">
-            {memberNorms.length}{" "}
-            {memberNorms.length === 1 ? "Eintrag" : "Einträge"}
+            {normsError
+              ? "Normenabruf gestört"
+              : `${memberNorms.length} ${memberNorms.length === 1 ? "Eintrag" : "Einträge"}`}
           </span>
         </div>
 
-        {memberNorms.length > 0 ? (
+        {normsError ? (
+          <ErrorState
+            title="Normen nicht erreichbar"
+            message={normsError.message}
+            onRetry={() => void normsQuery.refetch()}
+          />
+        ) : memberNorms.length > 0 ? (
           <div className="divide-y divide-line-soft border-[length:var(--border)] border-line bg-surface">
             {memberNorms.map((norm) => (
               <Link
                 key={norm.id}
                 to={`/norm/${norm.id}`}
-                className="grid grid-cols-1 items-center gap-2 border-l-[length:var(--stripe)] border-l-transparent px-4 py-3 text-fg no-underline fx-transition-fast hover:border-l-neon hover:bg-hover hover:no-underline md:grid-cols-[150px_minmax(0,1fr)_220px]"
+                className="grid grid-cols-1 items-center gap-[var(--space-1)] border-l-[length:var(--stripe)] border-l-transparent p-[var(--space-2)] text-fg no-underline fx-transition-fast hover:border-l-neon hover:bg-hover hover:no-underline md:grid-cols-[150px_minmax(0,1fr)_220px]"
               >
                 <span className="font-mono font-bold text-accent">
                   {norm.ibsoId}
@@ -354,12 +355,6 @@ export function ProfilePage() {
           />
         )}
       </section>
-
-      <EditProfileDialog
-        member={member}
-        open={editOpen}
-        onOpenChange={setEditOpen}
-      />
     </div>
   );
 }

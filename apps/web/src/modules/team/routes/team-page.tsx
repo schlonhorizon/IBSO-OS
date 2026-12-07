@@ -21,9 +21,15 @@ export function TeamPage() {
   const members = membersQuery.data ?? [];
   const norms = normsQuery.data ?? [];
 
+  const normsError = normsQuery.isError
+    ? normsQuery.error instanceof Error
+      ? normsQuery.error
+      : new Error("Die Normen konnten nicht geladen werden.")
+    : null;
+
   return (
-    <div className="space-y-10">
-      <header className="space-y-3">
+    <div className="space-y-[var(--space-5)]">
+      <header className="space-y-[var(--space-2)]">
         <p className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
           Personalabteilung
         </p>
@@ -62,7 +68,7 @@ export function TeamPage() {
       {membersQuery.isSuccess && members.length > 0 && (
         <>
           <section aria-label="Mitarbeiterübersicht">
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {members.map((member) => {
                 const memberNorms = normsForMember(norms, member);
                 const roleLabel =
@@ -89,11 +95,11 @@ export function TeamPage() {
 
                       <div
                         className={cn(
-                          "relative flex flex-1 flex-col gap-2.5 px-5 py-4 pl-6 before:absolute before:inset-y-0 before:left-0 before:w-[var(--stripe)] before:content-['']",
+                          "relative flex flex-1 flex-col gap-[var(--space-1)] p-[var(--space-2)] pl-[var(--space-3)] before:absolute before:inset-y-0 before:left-0 before:w-[var(--stripe)] before:content-['']",
                           member.isFun ? "before:bg-blue" : "before:bg-orange",
                         )}
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-[var(--space-1)]">
                           <span className="font-mono text-xs font-bold uppercase tracking-[0.06em] text-accent">
                             {member.personnelNumber}
                           </span>
@@ -102,7 +108,7 @@ export function TeamPage() {
                           </Badge>
                         </div>
 
-                        <div className="space-y-1">
+                        <div className="space-y-[var(--space-1)]">
                           <h2 className="wrap-anywhere text-xl font-black font-wide uppercase leading-tight text-fg">
                             {member.name}
                           </h2>
@@ -117,7 +123,7 @@ export function TeamPage() {
                           </Badge>
                         )}
 
-                        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-3 font-mono text-xs font-bold text-fg-dim">
+                        <div className="mt-auto flex flex-wrap items-center justify-between gap-[var(--space-1)] border-t border-line-soft pt-[var(--space-2)] font-mono text-xs font-bold text-fg-dim">
                           <span>
                             {memberNorms.length}{" "}
                             {memberNorms.length === 1 ? "Norm" : "Normen"}
@@ -132,7 +138,12 @@ export function TeamPage() {
             </div>
           </section>
 
-          <TeamStats members={members} norms={norms} />
+          <TeamStats
+            members={members}
+            norms={norms}
+            normsError={normsError}
+            onRetryNorms={() => void normsQuery.refetch()}
+          />
         </>
       )}
     </div>

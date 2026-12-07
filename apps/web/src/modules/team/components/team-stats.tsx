@@ -1,14 +1,28 @@
 import type { TeamMember } from "@ibso/shared";
 import { Link } from "react-router";
-import { Avatar, Panel, PanelHeader, PanelTitle } from "../../../ui";
+import {
+  Avatar,
+  ErrorState,
+  MeterBar,
+  Panel,
+  PanelHeader,
+  PanelTitle,
+} from "../../../ui";
 import { normMatchesMember, normsForMember, type TeamNorm } from "../api";
 
 export interface TeamStatsProps {
   members: readonly TeamMember[];
   norms: readonly TeamNorm[];
+  normsError?: Error | null;
+  onRetryNorms?: () => void;
 }
 
-export function TeamStats({ members, norms }: TeamStatsProps) {
+export function TeamStats({
+  members,
+  norms,
+  normsError = null,
+  onRetryNorms,
+}: TeamStatsProps) {
   const rows = members
     .map((member) => ({
       member,
@@ -31,95 +45,84 @@ export function TeamStats({ members, norms }: TeamStatsProps) {
       <PanelHeader>
         <PanelTitle>Normen je Mitarbeiter</PanelTitle>
         <span className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-fg-faint">
-          {norms.length} {norms.length === 1 ? "Norm" : "Normen"} gesamt
+          {normsError
+            ? "Normenabruf gestört"
+            : `${norms.length} ${norms.length === 1 ? "Norm" : "Normen"} gesamt`}
         </span>
       </PanelHeader>
 
-      <ol className="divide-y divide-line-soft border-[length:var(--border)] border-line bg-bg">
-        {rows.map((row, index) => {
-          const widthPct = Math.round((row.total / maxCount) * 1000) / 10;
-          return (
-            <li
-              key={row.member.slug}
-              className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[36px_240px_minmax(0,1fr)_80px]"
-            >
-              <span className="font-mono text-base font-bold text-accent tabular-nums">
-                {index + 1}
-              </span>
-
-              <Link
-                to={`/profil/${row.member.slug}`}
-                className="flex min-w-0 items-center gap-3 font-extrabold font-wide text-fg no-underline hover:text-accent hover:no-underline"
+      {normsError ? (
+        <ErrorState
+          title="Normenstatistik nicht verfügbar"
+          message={normsError.message}
+          onRetry={onRetryNorms}
+        />
+      ) : (
+        <>
+          <ol className="divide-y divide-line-soft border-[length:var(--border)] border-line bg-bg">
+            {rows.map((row, index) => (
+              <li
+                key={row.member.slug}
+                className="grid grid-cols-[var(--space-3)_minmax(0,1fr)_auto] items-center gap-x-[var(--space-2)] gap-y-[var(--space-1)] px-[var(--space-2)] py-[var(--space-2)] md:grid-cols-[var(--space-4)_240px_minmax(0,1fr)_var(--space-8)]"
               >
-                <Avatar
-                  src={row.member.photo}
-                  alt={row.member.name}
-                  size="md"
-                  highlight={row.member.isFun}
-                />
-                <span className="min-w-0 truncate">{row.member.name}</span>
-              </Link>
+                <span className="font-mono text-base font-bold text-accent tabular-nums">
+                  {index + 1}
+                </span>
 
-              <div className="col-span-2 col-start-2 md:col-span-1 md:col-start-auto">
-                <svg
-                  viewBox="0 0 100 18"
-                  preserveAspectRatio="none"
-                  className="block h-4 w-full border border-line-soft bg-surface-2"
-                  aria-hidden="true"
+                <Link
+                  to={`/profil/${row.member.slug}`}
+                  className="flex min-w-0 items-center gap-[var(--space-2)] font-extrabold font-wide text-fg no-underline hover:text-accent hover:no-underline"
                 >
-                  {widthPct > 0 && (
-                    <rect
-                      x="0"
-                      y="0"
-                      width={widthPct}
-                      height="18"
-                      className={row.member.isFun ? "fill-blue" : "fill-orange"}
-                    />
-                  )}
-                </svg>
-              </div>
+                  <Avatar
+                    src={row.member.photo}
+                    alt={row.member.name}
+                    size="md"
+                    highlight={row.member.isFun}
+                  />
+                  <span className="min-w-0 truncate">{row.member.name}</span>
+                </Link>
 
-              <span className="text-right font-mono text-lg font-bold text-fg tabular-nums">
-                {row.total}
-              </span>
-            </li>
-          );
-        })}
-
-        {unassignedCount > 0 && (
-          <li className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 text-fg-faint md:grid-cols-[36px_240px_minmax(0,1fr)_80px]">
-            <span className="font-mono text-base font-bold">–</span>
-            <span className="min-w-0 truncate text-sm font-semibold">
-              Ohne / andere Autoren
-            </span>
-            <div className="col-span-2 col-start-2 md:col-span-1 md:col-start-auto">
-              <svg
-                viewBox="0 0 100 18"
-                preserveAspectRatio="none"
-                className="block h-4 w-full border border-line-soft bg-surface-2"
-                aria-hidden="true"
-              >
-                <rect
-                  x="0"
-                  y="0"
-                  width={Math.round((unassignedCount / maxCount) * 1000) / 10}
-                  height="18"
-                  className="fill-fg-faint"
+                <MeterBar
+                  value={row.total}
+                  max={maxCount}
+                  accent={row.member.isFun ? "blue" : "orange"}
+                  ariaLabel={`${row.member.name}: ${row.total} von ${maxCount} Normen`}
+                  className="col-span-2 col-start-2 md:col-span-1 md:col-start-auto"
                 />
-              </svg>
-            </div>
-            <span className="text-right font-mono text-lg font-bold tabular-nums">
-              {unassignedCount}
-            </span>
-          </li>
-        )}
-      </ol>
 
-      {norms.length === 0 && (
-        <p className="mt-3 font-mono text-xs text-fg-faint">
-          Noch keine Normen aus dem Normen-Modul vorhanden – Werte aktualisieren
-          sich automatisch, sobald Normen angelegt sind.
-        </p>
+                <span className="text-right font-mono text-lg font-bold text-fg tabular-nums">
+                  {row.total}
+                </span>
+              </li>
+            ))}
+
+            {unassignedCount > 0 && (
+              <li className="grid grid-cols-[var(--space-3)_minmax(0,1fr)_auto] items-center gap-x-[var(--space-2)] gap-y-[var(--space-1)] px-[var(--space-2)] py-[var(--space-2)] text-fg-faint md:grid-cols-[var(--space-4)_240px_minmax(0,1fr)_var(--space-8)]">
+                <span className="font-mono text-base font-bold">–</span>
+                <span className="min-w-0 truncate text-sm font-semibold">
+                  Ohne / andere Autoren
+                </span>
+                <MeterBar
+                  value={unassignedCount}
+                  max={maxCount}
+                  accent="neutral"
+                  ariaLabel={`Ohne oder andere Autoren: ${unassignedCount} von ${maxCount} Normen`}
+                  className="col-span-2 col-start-2 md:col-span-1 md:col-start-auto"
+                />
+                <span className="text-right font-mono text-lg font-bold tabular-nums">
+                  {unassignedCount}
+                </span>
+              </li>
+            )}
+          </ol>
+
+          {norms.length === 0 && (
+            <p className="mt-[var(--space-2)] font-mono text-xs text-fg-faint">
+              Noch keine Normen aus dem Normen-Modul vorhanden – Werte
+              aktualisieren sich automatisch, sobald Normen angelegt sind.
+            </p>
+          )}
+        </>
       )}
     </Panel>
   );
