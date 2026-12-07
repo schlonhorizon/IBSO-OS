@@ -72,7 +72,7 @@ ibso-os/
 | Variable | Zweck |
 | --- | --- |
 | `PORT` | Standard `3000` |
-| `DATA_DIR` | Standard `/data`; Datenbank `ibso.db`, `backups/`, später `media/` |
+| `DATA_DIR` | Standard `/data`, bei `pnpm dev` `apps/server/data`; Datenbank `ibso.db`, `backups/`, später `media/` |
 | `SESSION_SECRET` | Zufallswert zum Signieren der Sitzungs-Cookies |
 | `TEMP_BASIC_AUTH_USER`, `TEMP_BASIC_AUTH_PASSWORD` | Vorübergehender Schutz von `ibso-next`, bis die PIN-Anmeldung live ist. Sind sie leer, ist der Schutz aus. |
 
@@ -114,7 +114,7 @@ Regeln:
 
 ## 7. Ereignisse
 
-`core/events.ts` stellt `emit(type, { actorId, subjectType, subjectId, data })` bereit. Das Ereignis wird gespeichert, danach rufen sich die Abonnenten anderer Module auf (im selben Prozess).
+`core/events.ts` bindet `emit(type, { actorId, subjectType, subjectId, data })` an die Datenbank. Modul-Routen greifen über `c.var.emit` darauf zu. Das Ereignis wird gespeichert, danach ruft der Server die Abonnenten aus den Modul-Manifesten im selben Prozess auf.
 
 Namensschema: `<objekt>.<verb>` in englischer Kleinschreibung, z. B. `norm.created`, `norm.updated`, `norm.status_changed`, `series.created`, `profile.updated`, `session.started`, `tafel.viewed`. Neue Typen werden in `packages/shared/src/events.ts` als Union-Typ gepflegt.
 

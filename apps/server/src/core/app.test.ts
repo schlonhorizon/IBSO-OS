@@ -2,12 +2,40 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createApp } from "./app.ts";
+import type { Ping } from "@ibso/shared";
+import { hc } from "hono/client";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+} from "vitest";
+import { createTestDatabase } from "../../test/database.ts";
+import { type AppType, createApp } from "./app.ts";
+
+let database: ReturnType<typeof createTestDatabase>;
+
+beforeEach(() => {
+  database = createTestDatabase();
+});
+
+afterEach(() => {
+  database.sqlite.close();
+});
+
+function createTestApp(
+  options: Omit<Parameters<typeof createApp>[0], "db"> = {},
+) {
+  return createApp({ ...options, db: database.db });
+}
 
 describe("API", () => {
   it("meldet den Status auf /healthz auch bei aktivem Passwortschutz", async () => {
-    const app = createApp({ username: "test", password: randomUUID() });
+    const app = createTestApp({ username: "test", password: randomUUID() });
     const response = await app.request("/healthz");
 
     expect(response.status).toBe(200);
@@ -22,12 +50,25 @@ describe("API", () => {
   ])(
     "antwortet auf /api/ping ohne vollständige Zugangsdaten",
     async (options) => {
-      const response = await createApp(options).request("/api/ping");
+      const response = await createTestApp(options).request("/api/ping");
 
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ status: "ok" });
     },
   );
+
+  it("stellt die Modulroute im typisierten Hono-Client bereit", async () => {
+    const app = createTestApp();
+    const client = hc<AppType>("http://localhost", {
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) =>
+        app.request(input, init),
+    });
+    const response = await client.api.ping.$get();
+    const result = await response.json();
+
+    expectTypeOf(result).toEqualTypeOf<Ping>();
+    expect(result).toEqual({ status: "ok" });
+  });
 });
 
 describe("Web-Auslieferung", () => {
@@ -49,7 +90,7 @@ describe("Web-Auslieferung", () => {
   it.each(["/", "/verzeichnis", "/assets/app.css", "/api/ping"])(
     "verlangt ein Browser-Passwort für %s",
     async (path) => {
-      const app = createApp({ webRoot, username, password });
+      const app = createTestApp({ webRoot, username, password });
       const denied = await app.request(path);
       const invalid = await app.request(path, {
         headers: {
@@ -67,7 +108,7 @@ describe("Web-Auslieferung", () => {
   );
 
   it("liefert den SPA-Fallback mit strenger CSP und die vorhandenen Assets", async () => {
-    const app = createApp({ webRoot });
+    const app = createTestApp({ webRoot });
     const page = await app.request("/norm/42");
     const css = await app.request("/assets/app.css");
 
@@ -85,7 +126,7 @@ describe("Web-Auslieferung", () => {
   it.each(["/api", "/api/unbekannt", "/assets/fehlt.css"])(
     "liefert für %s einen 404-Fehler ohne SPA-Fallback",
     async (path) => {
-      const response = await createApp({ webRoot }).request(path);
+      const response = await createTestApp({ webRoot }).request(path);
 
       expect(response.status).toBe(404);
       expect(await response.json()).toEqual({
