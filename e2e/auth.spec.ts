@@ -181,11 +181,11 @@ test("Rudolf gelangt ohne PIN-Wechsel direkt in die Shell", async ({
   await expect(page.getByRole("button", { name: "PIN ändern" })).toHaveCount(0);
 });
 
-test("Admin kann ein zugeschnittenes Profilfoto übernehmen", async ({
+test("Admin kann Rudolfs PIN verwalten und ein neues Profil anlegen", async ({
   page,
   isMobile,
 }) => {
-  test.skip(isMobile, "Der Fotozuschnitt wird im Desktop-Durchlauf geprüft.");
+  test.skip(isMobile, "Das Admin-Menü wird im Desktop-Durchlauf geprüft.");
   await page.goto("/");
   await expect(
     page.getByRole("button", { name: "Boot überspringen" }),
@@ -209,6 +209,20 @@ test("Admin kann ein zugeschnittenes Profilfoto übernehmen", async ({
     personalPin,
     false,
   );
+  await page.getByRole("button", { name: "Benutzerkonto: Schlon" }).click();
+  await page.getByRole("button", { name: "Anmeldeprofile verwalten" }).click();
+  await page.getByRole("combobox", { name: "Profil" }).click();
+  await page.getByRole("option", { name: "Rudolf der Schneemann" }).click();
+  await page.getByLabel("Neue gemeinsame PIN").fill(startPin);
+  await page.getByRole("button", { name: "PIN zurücksetzen" }).click();
+  await expect(
+    page.getByText("Gemeinsame PIN gesetzt", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Sperre aufheben" }).click();
+  await expect(
+    page.getByText("Profilsperre aufgehoben", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Dialog schließen" }).click();
   await page.getByRole("button", { name: "Benutzerkonto: Schlon" }).click();
   await page.getByRole("button", { name: "Kollegen einstellen" }).click();
   await page
