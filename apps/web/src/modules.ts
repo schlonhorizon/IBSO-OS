@@ -4,13 +4,24 @@ import { manifest as normen } from "./modules/normen";
 import { manifest as tafeln } from "./modules/tafeln";
 import { manifest as team } from "./modules/team";
 
-export interface ModuleMenuItem {
+export interface ModuleMenuSubItem {
   to: string;
+  label: string;
+  end?: boolean;
+  icon?: ComponentType<SVGProps<SVGSVGElement>>;
+}
+
+export type ModuleMenuPosition = "left" | "right";
+
+export interface ModuleMenuItem {
+  to?: string;
   label: string;
   order: number;
   end?: boolean;
   accent?: boolean;
+  position?: ModuleMenuPosition;
   icon?: ComponentType<SVGProps<SVGSVGElement>>;
+  items?: readonly ModuleMenuSubItem[];
 }
 
 export interface ModuleNavEntry {

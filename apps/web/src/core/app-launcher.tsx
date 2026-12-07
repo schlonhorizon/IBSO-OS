@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui";
-import type { NavEntry } from "./shell";
+import type { LauncherEntry } from "./shell";
 import { useTheme } from "./theme";
 
 const tileSelector = '[data-launcher-tile="true"]';
@@ -18,8 +18,8 @@ export interface AppLauncherProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCloseAutoFocus: (event: Event) => void;
-  entries: readonly NavEntry[];
-  isEntryActive: (entry: NavEntry) => boolean;
+  entries: readonly LauncherEntry[];
+  isEntryActive: (entry: LauncherEntry) => boolean;
   mobileTafelControl?: ReactNode;
 }
 

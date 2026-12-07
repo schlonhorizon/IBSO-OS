@@ -116,11 +116,48 @@ describe("App & Shell", () => {
   it("hängt das Modul Normen in Shell-Navigation und Startroute ein", () => {
     const html = renderApp(["/"]);
 
-    expect(html).toContain("Normtafel");
-    expect(html).toContain("Verzeichnis");
-    expect(html).toContain("+ Neue Norm");
+    const navStart = html.indexOf('aria-label="Hauptnavigation"');
+    const navEnd = html.indexOf("</nav>", navStart);
+    const navHtml = html.slice(navStart, navEnd);
+    const normenPos = navHtml.indexOf("Normensystem");
+    const teamPos = navHtml.indexOf("Team");
+    const newNormPos = navHtml.indexOf("+ Neue Norm");
+
+    expect(normenPos).toBeGreaterThan(-1);
+    expect(teamPos).toBeGreaterThan(normenPos);
+    expect(newNormPos).toBeGreaterThan(teamPos);
+    expect(navHtml).not.toContain("Bausteine");
+
+    const footerStart = html.indexOf("<footer");
+    const footerHtml = html.slice(footerStart);
+    expect(footerHtml).toContain("Bausteine");
+    expect(footerHtml).toContain('href="/ui"');
+
     expect(html).toContain("MAINFRAME IBSO-01");
     expect(html).toContain('data-slot="tafel-control"');
+  });
+
+  it("markiert Normensystem als aktiv auf / und /verzeichnis und Team als normalen Link ohne Dropdown", () => {
+    for (const path of ["/", "/verzeichnis"]) {
+      const html = renderApp([path]);
+      const navStart = html.indexOf('aria-label="Hauptnavigation"');
+      const navEnd = html.indexOf("</nav>", navStart);
+      const navHtml = html.slice(navStart, navEnd);
+      expect(navHtml).toMatch(
+        /<button[^>]*border-neon[^>]*><span>Normensystem<\/span>/,
+      );
+    }
+
+    const teamHtml = renderApp(["/team"]);
+    const navStart = teamHtml.indexOf('aria-label="Hauptnavigation"');
+    const navEnd = teamHtml.indexOf("</nav>", navStart);
+    const navHtml = teamHtml.slice(navStart, navEnd);
+    expect(navHtml).not.toMatch(
+      /<button[^>]*border-neon[^>]*><span>Normensystem<\/span>/,
+    );
+    expect(navHtml).toMatch(
+      /<a[^>]*border-neon[^>]*href="\/team"[^>]*>Team<\/a>/,
+    );
   });
 
   it("rendert die Bausteine-Übersicht /ui mit allen Varianten", () => {
@@ -222,7 +259,6 @@ describe("App & Shell", () => {
       ["Normtafel", "/"],
       ["Team", "/team"],
       ["Feed", "/feed"],
-      ["Bausteine", "/ui"],
     ]);
 
     const shellHtml = renderToStaticMarkup(

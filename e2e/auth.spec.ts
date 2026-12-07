@@ -131,20 +131,30 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
   ).toBeVisible();
 
   if (isMobile) {
-    // Kompakte Handy-Leiste: Mainframe nur als Ring, Profil, Menüknopf; kein Überlauf bei 320 px.
+    // Kompakte Handy-Leiste: Mainframe nur als Ring, Profil, Menüknopf; „+ Neue Norm“ bleibt sichtbar; kein Überlauf bei 320 px und 390 px.
     const originalViewport = page.viewportSize();
+    const newNormMobile = header.getByRole("link", { name: "+ Neue Norm" });
+    const footerBausteine = page
+      .getByRole("contentinfo")
+      .getByRole("link", { name: "Bausteine" });
+    await expect(footerBausteine).toBeVisible();
+
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 640 });
+      await expect(newNormMobile).toBeVisible();
+      const mfBox = await mainframe.boundingBox();
+      expect(mfBox?.width ?? 999).toBeLessThanOrEqual(46);
+      expect(mfBox?.height ?? 999).toBeLessThanOrEqual(46);
+      expect(
+        await header.evaluate((element) => element.scrollWidth),
+      ).toBeLessThanOrEqual(
+        await header.evaluate((element) => element.clientWidth),
+      );
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+    }
     await page.setViewportSize({ width: 320, height: 640 });
-    const mfBox = await mainframe.boundingBox();
-    expect(mfBox?.width ?? 999).toBeLessThanOrEqual(46);
-    expect(mfBox?.height ?? 999).toBeLessThanOrEqual(46);
-    expect(
-      await header.evaluate((element) => element.scrollWidth),
-    ).toBeLessThanOrEqual(
-      await header.evaluate((element) => element.clientWidth),
-    );
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(320);
 
     const mobileMenuBtn = header.getByRole("button", {
       name: "Alle Apps und Menü öffnen",
@@ -210,6 +220,39 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
         Math.abs((themeBoxAfter?.x ?? 0) - themeXBefore),
       ).toBeLessThanOrEqual(1);
       await tafelToggle.click();
+
+      // Hauptmenü-Reihenfolge: Normensystem (Dropdown) · Team · + Neue Norm rechts; Bausteine im Footer.
+      const normenTrigger = nav.getByRole("button", { name: "Normensystem" });
+      const teamLink = nav.getByRole("link", { name: "Team" });
+      const newNormLink = nav.getByRole("link", { name: "+ Neue Norm" });
+      await expect(normenTrigger).toBeVisible();
+      await expect(teamLink).toBeVisible();
+      await expect(newNormLink).toBeVisible();
+      await expect(nav.getByRole("link", { name: "Bausteine" })).toHaveCount(0);
+      await expect(
+        page.getByRole("contentinfo").getByRole("link", { name: "Bausteine" }),
+      ).toBeVisible();
+
+      const normenBox = await normenTrigger.boundingBox();
+      const teamBox = await teamLink.boundingBox();
+      const newNormBox = await newNormLink.boundingBox();
+      expect(normenBox && teamBox && newNormBox).toBeTruthy();
+      if (normenBox && teamBox && newNormBox) {
+        expect(normenBox.x).toBeLessThan(teamBox.x);
+        expect(teamBox.x).toBeLessThan(newNormBox.x);
+      }
+      await normenTrigger.click();
+      const normenMenu = page.getByRole("menu", {
+        name: "Normensystem-Navigation",
+      });
+      await expect(
+        normenMenu.getByRole("menuitem", { name: "Normtafel" }),
+      ).toBeVisible();
+      await expect(
+        normenMenu.getByRole("menuitem", { name: "Verzeichnis" }),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(normenTrigger).toBeFocused();
     }
   }
   await menu.click();

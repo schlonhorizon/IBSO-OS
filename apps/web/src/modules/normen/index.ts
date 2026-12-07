@@ -15,10 +15,21 @@ export const manifest: WebModule = {
     { path: "/neu", Component: GeneratorPage },
     { path: "/norm/:id", Component: DetailPage },
   ],
-  menu: { label: "Normtafel", order: 1 },
   menuItems: [
-    { to: "/", label: "Normtafel", order: 1, end: true },
-    { to: "/verzeichnis", label: "Verzeichnis", order: 2 },
-    { to: "/neu", label: "+ Neue Norm", order: 90, accent: true },
+    {
+      label: "Normensystem",
+      order: 1,
+      items: [
+        { to: "/", label: "Normtafel", end: true },
+        { to: "/verzeichnis", label: "Verzeichnis" },
+      ],
+    },
+    {
+      to: "/neu",
+      label: "+ Neue Norm",
+      order: 90,
+      accent: true,
+      position: "right",
+    },
   ],
 };
