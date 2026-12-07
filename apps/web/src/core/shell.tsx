@@ -141,6 +141,7 @@ export function Shell({
     () => availableRoutes ?? collectModuleRoutePaths(modules),
     [availableRoutes, modules],
   );
+  const moduleById = new Map(modules.map((module) => [module.id, module]));
   const nextThemeLabel =
     theme === "dark"
       ? "Zum hellen Modus wechseln"
@@ -200,27 +201,34 @@ export function Shell({
             aria-label="Hauptnavigation"
             className="order-last flex w-full flex-wrap items-center gap-1 xl:order-none xl:ml-auto xl:w-auto"
           >
-            {navEntries.map((entry) => (
-              <NavLink
-                key={entry.key}
-                to={entry.to}
-                end={entry.end}
-                className={({ isActive }) =>
-                  cn(
-                    "inline-flex h-11 shrink-0 items-center border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none no-underline hover:no-underline fx-transition-fast",
-                    entry.accent
-                      ? isActive
-                        ? "border-neon bg-orange text-on-orange fx-glow"
-                        : "border-orange bg-orange text-on-orange hover:border-neon hover:fx-glow"
-                      : isActive
-                        ? "border-neon text-white fx-glow-active"
-                        : "border-transparent text-white hover:border-anthracite",
-                  )
-                }
-              >
-                {entry.label}
-              </NavLink>
-            ))}
+            {navEntries.map((entry) => {
+              const MenuComponent = moduleById.get(entry.key)?.menuComponent;
+              if (MenuComponent) {
+                return <MenuComponent key={entry.key} label={entry.label} />;
+              }
+
+              return (
+                <NavLink
+                  key={entry.key}
+                  to={entry.to}
+                  end={entry.end}
+                  className={({ isActive }) =>
+                    cn(
+                      "inline-flex h-11 shrink-0 items-center border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none no-underline hover:no-underline fx-transition-fast",
+                      entry.accent
+                        ? isActive
+                          ? "border-neon bg-orange text-on-orange fx-glow"
+                          : "border-orange bg-orange text-on-orange hover:border-neon hover:fx-glow"
+                        : isActive
+                          ? "border-neon text-white fx-glow-active"
+                          : "border-transparent text-white hover:border-anthracite",
+                    )
+                  }
+                >
+                  {entry.label}
+                </NavLink>
+              );
+            })}
           </nav>
 
           <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 xl:ml-0">

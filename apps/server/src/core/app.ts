@@ -7,6 +7,7 @@ import { secureHeaders } from "hono/secure-headers";
 import type { AppDatabase } from "../db/client.ts";
 import * as normen from "../modules/normen/index.ts";
 import * as ping from "../modules/ping/index.ts";
+import * as team from "../modules/team/index.ts";
 import type { BrowserCredentials } from "./auth/basic.ts";
 import {
   adminAuthRoutes,
@@ -100,7 +101,8 @@ export function createApp({
     .route("/api/auth/admin", adminAuthRoutes(db))
     .use("/api/*", requirePersonalPin)
     .route("/api/ping", ping.router)
-    .route("/api/normen", normen.router);
+    .route("/api/normen", normen.router)
+    .route("/api/team", team.router);
   routes.onError((error, c) => {
     if (error instanceof HTTPException) {
       if (error.status === 401) return error.getResponse();

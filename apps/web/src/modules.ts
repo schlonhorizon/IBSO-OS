@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode, SVGProps } from "react";
 import type { RouteObject } from "react-router";
 import { manifest as normen } from "./modules/normen";
 import { manifest as tafeln } from "./modules/tafeln";
+import { manifest as team } from "./modules/team";
 
 export interface ModuleMenuItem {
   to: string;
@@ -30,7 +31,8 @@ export interface WebModule {
   routes: RouteObject[];
   menu?: { label: string; order: number };
   menuItems?: readonly ModuleMenuItem[];
+  menuComponent?: ComponentType<{ label: string }>;
   shell?: ShellSlots;
 }
 
-export const modules: readonly WebModule[] = [normen, tafeln];
+export const modules: readonly WebModule[] = [normen, team, tafeln];

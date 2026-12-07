@@ -3,6 +3,7 @@ import type { AppDatabase } from "./db/client.ts";
 import type { StoredEvent } from "./db/schema.ts";
 import { manifest as normen } from "./modules/normen/index.ts";
 import { manifest as ping } from "./modules/ping/index.ts";
+import { manifest as team } from "./modules/team/index.ts";
 
 export interface ServerModule {
   id: string;
@@ -12,4 +13,4 @@ export interface ServerModule {
   seed?: (db: AppDatabase) => void;
 }
 
-export const modules: readonly ServerModule[] = [ping, normen];
+export const modules: readonly ServerModule[] = [ping, normen, team];
