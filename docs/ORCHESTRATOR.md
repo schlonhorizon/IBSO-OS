@@ -92,7 +92,7 @@ Stufen immer ausdrücklich mit `--effort` setzen, nie den Standard. Die genauen 
 
 ## Issues außerhalb der Phasen
 
-#13 (Prüfung Stadtkarte) hängt an nichts und läuft parallel zu Phase 1, sobald ein Platz frei ist.
+#13 (Prüfung Stadtkarte) hängt an nichts und läuft parallel zu Phase 1, sobald ein Platz frei ist. #14 (Spielstand auslesen) folgt nach dem Merge von #13, sobald Leon den Spielstand unter `/home/leon/ibso-data/saves/` abgelegt hat.
 
 ## Start-Prompt für Leon
 

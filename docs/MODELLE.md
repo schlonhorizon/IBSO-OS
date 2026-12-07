@@ -62,13 +62,14 @@ Stand: Dezember 2026. Modelle ändern sich schnell; wenn ein Modell nicht mehr v
 | #11 Medien und Gebäude | Codex · Sol · high | Antigravity · Claude Opus 5.5 · Hoch | Antigravity · Neon mittel |
 | #12 Spieldaten und Fabrikplaner | Prüfung: Antigravity · Neon hoch; Planer: Codex · Astra · medium | Antigravity · Carbon | Claude Hauptabo · Opus 5.5 · Hoch |
 | #13 Prüfung Stadtkarte | Antigravity · Neon mittel | Codex · Sol · medium | Leon liest den Bericht |
+| #14 Prototyp Spielstand auslesen | Antigravity · Gemini Neon mittel | Codex · Sol · medium | Codex · Sol medium |
 
 Phase 3 (#9 bis #12) ist vorläufig und wird beim Verfeinern der Issues bestätigt.
 
 ### Spuren in Phase 1 und 2
 
 - **Codex:** #1 → #2 → #4 → #8
-- **Antigravity Gemini:** #13 (jederzeit) · #5 → #7
+- **Antigravity Gemini:** #13 → #14 (jederzeit, sobald Spielstand da) · #5 → #7
 - **Antigravity Claude:** #3 → #6
 - **Claude Hauptabo:** Reviews von #1, #4, #8
 
