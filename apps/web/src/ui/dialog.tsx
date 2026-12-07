@@ -21,22 +21,26 @@ export function DialogContent({
   return (
     <RadixDialog.Portal>
       <RadixDialog.Overlay className="fixed inset-0 z-50 bg-overlay fx-fade" />
-      <RadixDialog.Content
-        className={cn(
-          "fixed top-1/2 left-1/2 z-50 max-h-[88vh] w-[calc(100%-32px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto border-[length:var(--border-mid)] border-neon bg-surface p-6 text-fg fx-glow fx-enter focus:outline-none",
-          size === "lg" ? "max-w-[680px]" : "max-w-[520px]",
-          className,
-        )}
-        {...props}
-      >
-        {children}
-        <RadixDialog.Close
-          aria-label="Dialog schließen"
-          className="absolute top-4 right-4 inline-flex h-9 w-9 items-center justify-center border-[length:var(--border-mid)] border-line bg-transparent text-fg-dim fx-transition-fast hover:border-neon hover:text-fg"
+      <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-[var(--space-2)]">
+        <RadixDialog.Content
+          className={cn(
+            "pointer-events-auto relative max-h-[88vh] w-full overflow-y-auto border-[length:var(--border-mid)] border-neon bg-surface p-6 text-fg fx-glow fx-enter focus:outline-none",
+            size === "lg"
+              ? "max-w-[var(--dialog-width-lg)]"
+              : "max-w-[var(--dialog-width-md)]",
+            className,
+          )}
+          {...props}
         >
-          <X className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
-        </RadixDialog.Close>
-      </RadixDialog.Content>
+          {children}
+          <RadixDialog.Close
+            aria-label="Dialog schließen"
+            className="absolute top-4 right-4 inline-flex h-9 w-9 items-center justify-center border-[length:var(--border-mid)] border-line bg-transparent text-fg-dim fx-transition-fast hover:border-neon hover:text-fg"
+          >
+            <X className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+          </RadixDialog.Close>
+        </RadixDialog.Content>
+      </div>
     </RadixDialog.Portal>
   );
 }

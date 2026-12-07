@@ -2,6 +2,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { Select as RadixSelect } from "radix-ui";
 import type { ComponentPropsWithoutRef } from "react";
 import { cn } from "./cn";
+import { mergeDescribedBy, useFieldContext } from "./field";
 
 export const Select = RadixSelect.Root;
 export const SelectGroup = RadixSelect.Group;
@@ -10,10 +11,20 @@ export const SelectValue = RadixSelect.Value;
 export function SelectTrigger({
   className,
   children,
+  "aria-describedby": ariaDescribedBy,
+  "aria-errormessage": ariaErrorMessage,
+  "aria-invalid": ariaInvalid,
+  "aria-required": ariaRequired,
   ...props
 }: ComponentPropsWithoutRef<typeof RadixSelect.Trigger>) {
+  const field = useFieldContext();
+
   return (
     <RadixSelect.Trigger
+      aria-required={ariaRequired ?? (field?.required || undefined)}
+      aria-invalid={ariaInvalid ?? (field?.invalid || undefined)}
+      aria-describedby={mergeDescribedBy(ariaDescribedBy, field?.describedBy)}
+      aria-errormessage={ariaErrorMessage ?? field?.errorId}
       className={cn(
         "flex w-full items-center justify-between gap-2 border-[length:var(--border)] border-line bg-input px-3 py-2.5 text-left text-base text-fg fx-transition-fast focus-visible:outline-none focus-visible:border-blue focus-visible:fx-glow-focus data-[placeholder]:text-fg-faint aria-[invalid=true]:border-danger disabled:opacity-45 disabled:cursor-not-allowed",
         className,

@@ -37,15 +37,19 @@ export async function measureMainframePing(
   }
 }
 
-export function formatMainframeStatus(state: MainframeState): string {
+export function formatMainframeDetail(state: MainframeState): string {
   switch (state.status) {
     case "checking":
-      return `MAINFRAME ${MAINFRAME_NODE} · PRÜFUNG …`;
+      return "PRÜFUNG …";
     case "connected":
-      return `MAINFRAME ${MAINFRAME_NODE} · VERBUNDEN · ${state.latencyMs} ms`;
+      return `VERBUNDEN · ${state.latencyMs} ms`;
     case "disconnected":
-      return `MAINFRAME ${MAINFRAME_NODE} · VERBINDUNG GETRENNT`;
+      return "VERBINDUNG GETRENNT";
   }
+}
+
+export function formatMainframeStatus(state: MainframeState): string {
+  return `MAINFRAME ${MAINFRAME_NODE} · ${formatMainframeDetail(state)}`;
 }
 
 export function useMainframeStatus(

@@ -86,7 +86,11 @@ const SURFACE_SWATCHES = [
     className: "bg-surface text-accent",
   },
   { name: "Gefahr", token: "--danger", className: "bg-danger text-on-danger" },
-  { name: "Erfolg", token: "--success", className: "bg-success text-black" },
+  {
+    name: "Erfolg",
+    token: "--success",
+    className: "bg-success text-on-success",
+  },
 ] as const;
 
 const SAMPLE_TILES = [
@@ -98,18 +102,18 @@ const SAMPLE_TILES = [
     accent: "orange" as const,
   },
   {
-    code: "IBSO-200",
-    title: "Förderbandbrücken, Höhenstaffelung und Kreuzungen",
-    series: "200er · Logistik",
-    count: "9 Normen",
-    accent: "orange" as const,
-  },
-  {
     code: "IBSO-900",
     title: "Sondervorschriften für saisonale Baustellenobjekte",
     series: "900er · Sonderbau",
     count: "3 Normen",
     accent: "blue" as const,
+  },
+  {
+    code: "IBSO-000",
+    title: "Allgemeine Grundsätze und archivierte Bestandsakten",
+    series: "000er · Archiv",
+    count: "6 Normen",
+    accent: "neutral" as const,
   },
 ] as const;
 
@@ -150,6 +154,28 @@ export function UiShowcase() {
   const [pinValue, setPinValue] = useState("42");
   const [pinStatus, setPinStatus] = useState<PinPadStatus>("idle");
 
+  async function handleCopySampleCode() {
+    const sampleCode = "IBSO-104";
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(sampleCode);
+        toast({
+          title: "Kennung kopiert",
+          description: `${sampleCode} wurde in die Zwischenablage kopiert.`,
+          variant: "success",
+        });
+        return;
+      }
+    } catch {
+      // Fallback below when clipboard access is blocked
+    }
+    toast({
+      title: "Zwischenablage nicht verfügbar",
+      description: `Kennung ${sampleCode} konnte in dieser Umgebung nicht kopiert werden.`,
+      variant: "danger",
+    });
+  }
+
   return (
     <div className="space-y-14">
       <header className="space-y-4">
@@ -169,7 +195,7 @@ export function UiShowcase() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Badge variant="accent">
+            <Badge variant="accent" fixedWidth>
               Modus: {theme === "dark" ? "Dunkel" : "Hell"}
             </Badge>
             <Button variant="default" onClick={toggleTheme}>
@@ -313,8 +339,9 @@ export function UiShowcase() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label="Kennung kopieren"
-                  title="Kennung kopieren"
+                  aria-label="Kennung IBSO-104 kopieren"
+                  title="Kennung IBSO-104 kopieren"
+                  onClick={() => void handleCopySampleCode()}
                 >
                   <Copy className="h-4 w-4" strokeWidth={2.5} />
                 </Button>
@@ -391,7 +418,7 @@ export function UiShowcase() {
             </Tile>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid gap-6 lg:grid-cols-3">
             <Card interactive>
               <CardHeader>
                 <div>
@@ -417,13 +444,24 @@ export function UiShowcase() {
 
             <Panel accent="orange">
               <PanelHeader>
-                <PanelTitle>Panel mit Akzentkante</PanelTitle>
+                <PanelTitle>Panel mit oranger Kante</PanelTitle>
                 <Badge variant="neutral">Bauvorschrift</Badge>
               </PanelHeader>
               <p className="text-sm text-fg-dim">
                 Panels fassen Formulare, Filterleisten oder Detailansichten
                 zusammen. Die optionale 6-px-Kante links markiert wichtige
                 Arbeitsbereiche.
+              </p>
+            </Panel>
+
+            <Panel accent="blue">
+              <PanelHeader>
+                <PanelTitle>Panel mit blauer Kante</PanelTitle>
+                <Badge variant="valid">Hinweis</Badge>
+              </PanelHeader>
+              <p className="text-sm text-fg-dim">
+                Die blaue Akzentkante hebt Hinweise, Querverweise und ergänzende
+                Systeminformationen visuell ab.
               </p>
             </Panel>
           </div>
@@ -453,6 +491,7 @@ export function UiShowcase() {
                 <Input
                   id="demo-code"
                   mono
+                  required
                   defaultValue="IBSO-104"
                   placeholder="IBSO-000"
                 />
@@ -498,10 +537,21 @@ export function UiShowcase() {
               <Input id="demo-error" aria-invalid="true" defaultValue="HQ" />
             </Field>
 
-            <Field label="Beschreibung" htmlFor="demo-desc">
+            <Field label="Kurzbeschreibung (kompakt)" htmlFor="demo-desc-short">
+              <Textarea
+                id="demo-desc-short"
+                size="short"
+                placeholder="Knappe Zusammenfassung der Bauvorschrift …"
+              />
+            </Field>
+
+            <Field
+              label="Ausführliche Begründung (Standard)"
+              htmlFor="demo-desc"
+              hint="Standardhöhe für mehrzeilige Normtexte und Ausnahmen."
+            >
               <Textarea
                 id="demo-desc"
-                size="short"
                 placeholder="Technische Vorgaben, Abstände und Ausnahmen dokumentieren …"
               />
             </Field>
@@ -721,7 +771,7 @@ export function UiShowcase() {
           title="PIN-Pad"
           subtitle="Optik und Eingabe (Anmelde-Logik folgt in #4) · Tastatur 0–9 nutzbar"
         />
-        <div className="grid items-start gap-6 lg:grid-cols-[auto_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[auto_minmax(0,1fr)]">
           <PinPad
             value={pinValue}
             onChange={(next) => {
@@ -738,7 +788,7 @@ export function UiShowcase() {
             }
             status={pinStatus}
           />
-          <Panel className="space-y-4">
+          <Panel className="min-w-0 space-y-4">
             <PanelHeader>
               <PanelTitle>Zustands-Vorschau</PanelTitle>
             </PanelHeader>

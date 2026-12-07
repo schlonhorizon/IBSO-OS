@@ -1,6 +1,7 @@
 export { Avatar, type AvatarProps, type AvatarSize } from "./avatar";
 export {
   Badge,
+  type BadgeFixedWidth,
   type BadgeProps,
   type BadgeVariant,
   STATUS_BADGE_LABEL,

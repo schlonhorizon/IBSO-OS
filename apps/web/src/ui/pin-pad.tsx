@@ -104,7 +104,7 @@ export function PinPad({
       aria-label={label}
       onKeyDown={handleKeyDown}
       className={cn(
-        "w-full max-w-[304px] border-[length:var(--border)] border-line bg-surface p-5",
+        "w-full max-w-[var(--pinpad-width)] border-[length:var(--border)] border-line bg-surface p-5",
         status === "error" && "border-danger",
         status === "success" && "border-success",
         className,

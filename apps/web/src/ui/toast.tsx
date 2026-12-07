@@ -127,7 +127,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         ))}
         <RadixToast.Viewport
           label="Meldungen ({hotkey})"
-          className="fixed bottom-16 left-1/2 z-60 flex w-[min(440px,calc(100%-32px))] -translate-x-1/2 flex-col gap-2 outline-none sm:bottom-6"
+          className="fixed bottom-20 left-1/2 z-60 flex w-[min(var(--toast-width),calc(100%-var(--space-4)))] -translate-x-1/2 flex-col gap-2 outline-none sm:bottom-16"
         />
       </RadixToast.Provider>
     </ToastContext.Provider>

@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { WebModule } from "../modules";
 import { App } from "./app";
+import { MainframeStatus } from "./mainframe-status";
 import { buildNavEntries, Shell } from "./shell";
 import { ThemeProvider } from "./theme";
 
@@ -42,9 +43,33 @@ describe("App & Shell", () => {
     expect(html).toContain("Gültig");
     expect(html).toContain("Zurückgezogen");
     expect(html).toContain("IBSO-100");
+    expect(html).toContain("IBSO-000");
+    expect(html).toContain("Panel mit blauer Kante");
+    expect(html).toContain("Ausführliche Begründung (Standard)");
+    expect(html).toContain("bg-success text-on-success");
+    expect(html).toContain('id="demo-code"');
+    expect(html).toContain('aria-describedby="demo-code-hint"');
+    expect(html).toContain('aria-describedby="demo-error-error"');
+    expect(html).toContain('aria-errormessage="demo-error-error"');
     expect(html).toContain("PIN-Eingabe");
     expect(html).toContain("Lade-, Fehler- &amp; Leerzustände");
     expect(html).toContain('aria-label="Meldungen (F8)"');
+  });
+
+  it("rendert MainframeStatus vollständig ohne truncate für Verbunden und Getrennt", () => {
+    const connectedHtml = renderToStaticMarkup(
+      <MainframeStatus overrideState={{ status: "connected", latencyMs: 7 }} />,
+    );
+    expect(connectedHtml).toContain("MAINFRAME FFM-01");
+    expect(connectedHtml).toContain("VERBUNDEN · 7 ms");
+    expect(connectedHtml).not.toContain("truncate");
+
+    const disconnectedHtml = renderToStaticMarkup(
+      <MainframeStatus overrideState={{ status: "disconnected" }} />,
+    );
+    expect(disconnectedHtml).toContain("MAINFRAME FFM-01");
+    expect(disconnectedHtml).toContain("VERBINDUNG GETRENNT");
+    expect(disconnectedHtml).not.toContain("truncate");
   });
 
   it("zeigt bei unbekannten Pfaden eine 404-Meldung", () => {

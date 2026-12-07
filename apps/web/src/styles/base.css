@@ -14,13 +14,22 @@
   body {
     min-height: 100vh;
     background:
-      url("/truss.svg") 0 0 / 320px 320px,
-      linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 32px 32px,
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 32px 32px,
+      url("/truss.svg") 0 0 / var(--truss-tile) var(--truss-tile),
+      linear-gradient(
+        var(--grid) var(--border-thin),
+        transparent var(--border-thin)
+      )
+      0 0 / var(--grid-size) var(--grid-size),
+      linear-gradient(
+        90deg,
+        var(--grid) var(--border-thin),
+        transparent var(--border-thin)
+      )
+      0 0 / var(--grid-size) var(--grid-size),
       var(--bg);
     color: var(--text);
     font-family: var(--font);
-    font-size: 16px;
+    font-size: var(--text-base);
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     transition:
@@ -39,7 +48,7 @@
 
   :focus-visible {
     outline: var(--border) solid var(--blue);
-    outline-offset: 2px;
+    outline-offset: var(--border-mid);
   }
 
   ::selection {

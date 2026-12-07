@@ -22,6 +22,17 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   className,
 }: SegmentedControlProps<T>) {
+  const columnsClass =
+    options.length === 4
+      ? "grid-cols-2 sm:grid-cols-4"
+      : options.length > 4
+        ? "grid-cols-2 sm:grid-cols-none sm:grid-flow-col sm:auto-cols-fr"
+        : options.length === 3
+          ? "grid-cols-3"
+          : options.length === 2
+            ? "grid-cols-2"
+            : "grid-cols-1";
+
   return (
     <ToggleGroup.Root
       type="single"
@@ -33,7 +44,8 @@ export function SegmentedControl<T extends string>({
         }
       }}
       className={cn(
-        "inline-flex w-full border-[length:var(--border)] border-line bg-surface",
+        "grid w-full gap-[var(--border)] border-[length:var(--border)] border-line bg-line",
+        columnsClass,
         className,
       )}
     >
@@ -42,7 +54,7 @@ export function SegmentedControl<T extends string>({
           key={option.value}
           value={option.value}
           disabled={option.disabled}
-          className="flex-1 basis-0 border-l-[length:var(--border)] border-line first:border-l-0 px-3 py-2.5 text-center text-xs font-extrabold font-wide uppercase tracking-[0.06em] text-fg-dim fx-transition-fast hover:bg-hover hover:text-fg data-[state=on]:bg-strong data-[state=on]:text-bg data-[state=on]:hover:bg-strong data-[state=on]:hover:text-bg disabled:opacity-45 disabled:pointer-events-none"
+          className="min-w-0 bg-surface px-2 py-2.5 text-center text-xs font-extrabold font-wide uppercase tracking-[0.06em] text-fg-dim fx-transition-fast hover:bg-hover hover:text-fg data-[state=on]:bg-strong data-[state=on]:text-bg data-[state=on]:hover:bg-strong data-[state=on]:hover:text-bg disabled:opacity-45 disabled:pointer-events-none sm:px-3"
         >
           {option.label}
         </ToggleGroup.Item>

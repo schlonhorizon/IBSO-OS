@@ -64,6 +64,21 @@
   --space-8: 64px;
   --content-width: 1280px;
   --head-height: 72px;
+  --grid-size: var(--space-4);
+  --truss-tile: 320px;
+  --text-base: 16px;
+  --badge-compact-width: 96px;
+  --badge-status-width: 152px;
+  --dialog-width-md: 520px;
+  --dialog-width-lg: 680px;
+  --toast-width: 440px;
+  --pinpad-width: 304px;
+  --mainframe-width: 384px;
+  --mainframe-width-compact: 256px;
+  --mainframe-height: 40px;
+  --mainframe-height-compact: 48px;
+  --pulse-gap: 2px;
+  --pulse-bar-width: 3px;
 
   /* Bewegung */
   --dur-fast: 80ms;
@@ -100,6 +115,7 @@
   --danger: #ff8a8a;
   --on-danger: #0d0e0f;
   --success: #6fdc8c;
+  --on-success: #0d0e0f;
   --overlay: rgb(0 0 0 / 0.75);
 
   --glow:
@@ -140,6 +156,7 @@
   --danger: #b42323;
   --on-danger: #ffffff;
   --success: #1b6b34;
+  --on-success: #ffffff;
   --overlay: rgb(13 14 15 / 0.6);
 
   --glow: 0 0 3px rgb(255 140 50 / 0.8), 0 0 12px rgb(255 102 0 / 0.45);
@@ -206,6 +223,7 @@
   --color-on-orange: var(--on-orange);
   --color-on-blue: var(--on-blue);
   --color-on-danger: var(--on-danger);
+  --color-on-success: var(--on-success);
 
   --color-bg: var(--bg);
   --color-surface: var(--surface);

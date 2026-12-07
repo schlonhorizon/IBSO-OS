@@ -156,8 +156,8 @@ export function Shell({
         <ErrorBoundary>{children}</ErrorBoundary>
       </main>
 
-      <footer className="border-t-[length:var(--border)] border-line-soft bg-bg px-6 py-4 pb-16 sm:pb-4">
-        <div className="mx-auto flex max-w-[var(--content-width)] flex-wrap items-center justify-between gap-4 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-fg-faint sm:pr-[324px]">
+      <footer className="border-t-[length:var(--border)] border-line-soft bg-bg px-6 py-4 pb-20 md:pb-4">
+        <div className="mx-auto flex max-w-[var(--content-width)] flex-wrap items-center justify-between gap-4 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-fg-faint md:pr-[calc(var(--mainframe-width)+var(--space-2))]">
           <span>
             IBSO · Normen für Bauvorhaben jenseits von Massage-2(A-B)b
           </span>

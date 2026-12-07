@@ -51,11 +51,17 @@ function Home() {
           <PanelHeader>
             <PanelTitle>Systemstatus</PanelTitle>
             {ping.data?.status === "ok" ? (
-              <Badge variant="valid">Bereit</Badge>
+              <Badge variant="valid" fixedWidth="compact">
+                Bereit
+              </Badge>
             ) : ping.isError ? (
-              <Badge variant="withdrawn">Störung</Badge>
+              <Badge variant="withdrawn" fixedWidth="compact">
+                Störung
+              </Badge>
             ) : (
-              <Badge variant="draft">Prüfung</Badge>
+              <Badge variant="draft" fixedWidth="compact">
+                Prüfung
+              </Badge>
             )}
           </PanelHeader>
 

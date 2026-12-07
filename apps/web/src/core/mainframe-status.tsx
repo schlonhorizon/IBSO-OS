@@ -1,6 +1,7 @@
 import { cn } from "../ui";
 import {
-  formatMainframeStatus,
+  formatMainframeDetail,
+  MAINFRAME_NODE,
   type MainframeState,
   useMainframeStatus,
 } from "./mainframe";
@@ -22,7 +23,7 @@ export function MainframeStatus({
 }: MainframeStatusProps) {
   const live = useMainframeStatus();
   const state = overrideState ?? live.state;
-  const label = formatMainframeStatus(state);
+  const detail = formatMainframeDetail(state);
 
   const isConnected = state.status === "connected";
   const isDisconnected = state.status === "disconnected";
@@ -32,7 +33,7 @@ export function MainframeStatus({
       aria-label="Mainframe-Verbindung"
       data-theme="dark"
       className={cn(
-        "fixed right-4 bottom-4 z-30 flex h-9 w-[308px] max-w-[calc(100vw-32px)] items-center gap-2.5 border-[length:var(--border-mid)] bg-black px-3 text-white",
+        "fixed right-4 bottom-4 z-30 flex h-[var(--mainframe-height-compact)] w-[var(--mainframe-width-compact)] max-w-[calc(100vw-var(--space-4))] items-center gap-2.5 border-[length:var(--border-mid)] bg-black px-3 text-white sm:h-[var(--mainframe-height)] sm:w-[var(--mainframe-width)]",
         isDisconnected
           ? "border-danger fx-glow-danger"
           : isConnected
@@ -55,13 +56,13 @@ export function MainframeStatus({
 
       <span
         aria-hidden="true"
-        className="flex h-3.5 items-end gap-[2px] shrink-0"
+        className="flex h-3.5 shrink-0 items-end gap-[var(--pulse-gap)]"
       >
         {PULSE_BARS.map((bar) => (
           <span
             key={bar.id}
             className={cn(
-              "w-[3px] h-full",
+              "h-full w-[var(--pulse-bar-width)]",
               isConnected
                 ? cn("bg-success fx-pulse-bar", bar.delay)
                 : isDisconnected
@@ -75,11 +76,13 @@ export function MainframeStatus({
       <output
         aria-live="polite"
         className={cn(
-          "truncate font-mono text-[11px] font-bold uppercase tracking-[0.06em] tabular-nums",
+          "flex min-w-0 flex-col font-mono text-[11px] font-bold uppercase leading-tight tracking-[0.06em] tabular-nums sm:flex-row sm:items-center",
           isDisconnected ? "text-danger" : "text-white",
         )}
       >
-        {label}
+        <span className="whitespace-nowrap">MAINFRAME {MAINFRAME_NODE}</span>
+        <span className="sr-only sm:not-sr-only sm:px-1.5"> · </span>
+        <span className="whitespace-nowrap">{detail}</span>
       </output>
     </aside>
   );
