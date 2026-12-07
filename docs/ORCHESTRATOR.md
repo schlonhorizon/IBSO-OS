@@ -12,7 +12,7 @@ Lies vor dem Start `AGENTS.md`, `docs/ARCHITECTURE.md` und `docs/MODELLE.md`.
 
 ## Feste Regeln
 
-- Kein Code, keine Commits, keine Änderungen an `main`. Du mergst nie. Nur Leon mergt.
+- Kein Code, keine Commits, keine Änderungen an `main`. Du mergst nie. Nur Leon mergt. GitHub setzt den Branch-Schutz hier nicht durch (privates Repo im kostenlosen Plan). Deshalb: nie `git push` auf `main`, nie `--amend` oder `--force` auf `main`, Texte an `gh` und Worker nur per `--body-file`. Meldest du Leon einen PR als bereit, nenne ausdrücklich, dass beide CI-Prüfungen grün sind.
 - Höchstens **drei Worker gleichzeitig** (der Server hat 2 Kerne und 8 GB; laufen gerade Builds oder Playwright, lieber zwei), nie zwei im selben Modul, möglichst jeder in einem anderen Kontingent (`docs/MODELLE.md`).
 - Ein Issue startet erst, wenn alle Issues unter „Hängt ab von“ gemergt sind.
 - Jeder Worker bekommt Modell und Stufe aus dem Abschnitt „Modell“ des Issues. Lässt sich das Modell nicht setzen, frag Leon, statt ein anderes zu nehmen.
