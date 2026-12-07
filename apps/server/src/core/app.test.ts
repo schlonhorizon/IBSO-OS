@@ -13,10 +13,12 @@ import {
   expect,
   expectTypeOf,
   it,
+  vi,
 } from "vitest";
 import { createTestDatabase } from "../../test/database.ts";
 import { seedProfiles } from "../db/seed.ts";
 import { type AppType, createApp } from "./app.ts";
+import { readBrowserCredentials } from "./auth/basic.ts";
 import { setStartPin } from "./auth/pins.ts";
 
 let database: ReturnType<typeof createTestDatabase>;
@@ -30,7 +32,7 @@ afterEach(() => {
 });
 
 function createTestApp(
-  options: Pick<Parameters<typeof createApp>[0], "webRoot"> = {},
+  options: Omit<Parameters<typeof createApp>[0], "db" | "sessionSecret"> = {},
 ) {
   return createApp({
     ...options,
@@ -61,16 +63,56 @@ async function authenticate(app: ReturnType<typeof createTestApp>) {
   return { client, headers: { cookie } };
 }
 
-describe("API", () => {
-  it("meldet den Status auf /healthz ohne Sitzung", async () => {
-    const app = createTestApp();
+describe("Browser-Passwort", () => {
+  const password = randomUUID();
+
+  it.each([
+    {},
+    { BASIC_AUTH_USER: "ci" },
+    { BASIC_AUTH_PASSWORD: password },
+    { BASIC_AUTH_USER: "ci", BASIC_AUTH_PASSWORD: "" },
+  ])("verlangt in Produktion beide Zugangsdaten", (env) => {
+    expect(() =>
+      readBrowserCredentials({ NODE_ENV: "production", ...env }),
+    ).toThrow("BASIC_AUTH_USER und BASIC_AUTH_PASSWORD");
+  });
+
+  it.each(["development", "test"])(
+    "erlaubt in %s einen Start ohne Browser-Passwort und warnt bei Teilkonfiguration",
+    (nodeEnv) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        expect(readBrowserCredentials({ NODE_ENV: nodeEnv })).toBeUndefined();
+        expect(warn).not.toHaveBeenCalled();
+        expect(
+          readBrowserCredentials({ NODE_ENV: nodeEnv, BASIC_AUTH_USER: "ci" }),
+        ).toBeUndefined();
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining("BASIC_AUTH_USER und BASIC_AUTH_PASSWORD"),
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
+
+  it("meldet den Status auf /healthz auch bei aktivem Passwortschutz", async () => {
+    const browserCredentials = readBrowserCredentials({
+      NODE_ENV: "production",
+      BASIC_AUTH_USER: "ci",
+      BASIC_AUTH_PASSWORD: password,
+    });
+    expect(browserCredentials).toEqual({ username: "ci", password });
+    const app = createTestApp({ browserCredentials });
     const response = await app.request("/healthz");
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: "ok" });
     expect(response.headers.has("WWW-Authenticate")).toBe(false);
   });
+});
 
+describe("API", () => {
   it.each(["/api", "/api/ping", "/api/unbekannt"])(
     "schützt %s ohne Sitzung",
     async (path) => {
@@ -106,6 +148,45 @@ describe("Web-Auslieferung", () => {
   });
 
   afterAll(() => rm(webRoot, { recursive: true, force: true }));
+
+  it("verlangt das Browser-Passwort für Seiten, Dateien und die PIN-Anmeldung", async () => {
+    const browserCredentials = { username: "ci", password: randomUUID() };
+    const app = createTestApp({ webRoot, browserCredentials });
+    const headers = {
+      Authorization: `Basic ${btoa(`${browserCredentials.username}:${browserCredentials.password}`)}`,
+    };
+    const publicAfterBasicAuth = [
+      "/",
+      "/verzeichnis",
+      "/assets/app.css",
+      "/api/auth/profiles",
+    ];
+    for (const path of [...publicAfterBasicAuth, "/api/ping"]) {
+      const response = await app.request(path);
+      expect(response.status).toBe(401);
+      expect(response.headers.get("WWW-Authenticate")).toBe(
+        'Basic realm="IBSO-OS"',
+      );
+    }
+
+    const login = await app.request("/api/auth/login", {
+      method: "POST",
+      headers: { Authorization: `Basic ${btoa(`ci:${randomUUID()}`)}` },
+    });
+    expect(login.status).toBe(401);
+    expect(login.headers.has("WWW-Authenticate")).toBe(true);
+
+    for (const path of publicAfterBasicAuth) {
+      expect((await app.request(path, { headers })).status).toBe(200);
+    }
+    const asset = await app.request("/assets/app-abcdefgh.js", { headers });
+    expect(asset.headers.get("Cache-Control")).toBe(
+      "private, max-age=31536000, immutable",
+    );
+    const ping = await app.request("/api/ping", { headers });
+    expect(ping.status).toBe(401);
+    expect(ping.headers.has("WWW-Authenticate")).toBe(false);
+  });
 
   it("liefert den SPA-Fallback mit strenger CSP und die vorhandenen Assets", async () => {
     const app = createTestApp({ webRoot });

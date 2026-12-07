@@ -24,6 +24,19 @@ import {
   unauthorized,
 } from "./session.ts";
 
+const limitJsonBody = bodyLimit({
+  maxSize: 16 * 1024,
+  onError: (c) =>
+    c.json(authError("body_too_large", "Die Anfrage ist zu groß."), 413),
+});
+
+function lockedProfile(lockedUntil: string) {
+  return {
+    ...authError("profile_locked", "Das Profil ist vorübergehend gesperrt."),
+    lockedUntil,
+  };
+}
+
 export function publicAuthRoutes(
   db: AppDatabase,
   auth: ReturnType<typeof createSessionAuth>,
@@ -63,6 +76,7 @@ export function publicAuthRoutes(
     })
     .post(
       "/login",
+      limitJsonBody,
       zValidator("json", pinLoginSchema, (result, c) => {
         if (!result.success) {
           return c.json(
@@ -92,16 +106,7 @@ export function publicAuthRoutes(
             data: { reason: result.status },
           });
           if (result.status === "locked") {
-            return c.json(
-              {
-                ...authError(
-                  "profile_locked",
-                  "Das Profil ist vorübergehend gesperrt.",
-                ),
-                lockedUntil: result.lockedUntil,
-              },
-              423,
-            );
+            return c.json(lockedProfile(result.lockedUntil), 423);
           }
           return c.json(
             authError(
@@ -135,6 +140,7 @@ export function sessionRoutes(
     })
     .post(
       "/pin",
+      limitJsonBody,
       zValidator("json", pinChangeSchema, (result, c) => {
         if (!result.success) {
           return c.json(
@@ -156,13 +162,19 @@ export function sessionRoutes(
         if (result.status === "invalid") {
           return c.json(unauthorized(), 401);
         }
-        if (result.status === "wrong_pin") {
+        if (result.status === "wrong_pin" || result.status === "locked") {
+          if (result.status === "locked") auth.clearCookie(c);
           await c.var.emit("auth.failed", {
             actorId: profile.id,
             subjectType: "profile",
             subjectId: profile.id,
-            data: { reason: "pin_change" },
+            data: {
+              reason: result.status === "locked" ? "locked" : "pin_change",
+            },
           });
+          if (result.status === "locked") {
+            return c.json(lockedProfile(result.lockedUntil), 401);
+          }
           return c.json(
             authError("invalid_pin", "Die aktuelle PIN ist ungültig."),
             400,
@@ -297,6 +309,7 @@ export function adminAuthRoutes(db: AppDatabase) {
     )
     .post(
       "/profiles/:slug/reset-pin",
+      limitJsonBody,
       zValidator("json", pinChangeSchema.pick({ pin: true }), (result, c) => {
         if (!result.success) {
           return c.json(
@@ -321,7 +334,7 @@ export function adminAuthRoutes(db: AppDatabase) {
         return c.json({ signedOut: false });
       },
     )
-    .post("/profiles/:slug/unlock", (c) => {
+    .post("/profiles/:slug/unlock", limitJsonBody, (c) => {
       const result = db
         .update(profiles)
         .set(clearedLock)

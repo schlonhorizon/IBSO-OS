@@ -1,10 +1,12 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { SessionProfile } from "@ibso/shared";
 import { Hono } from "hono";
+import { basicAuth } from "hono/basic-auth";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import type { AppDatabase } from "../db/client.ts";
 import * as ping from "../modules/ping/index.ts";
+import type { BrowserCredentials } from "./auth/basic.ts";
 import {
   adminAuthRoutes,
   publicAuthRoutes,
@@ -29,9 +31,15 @@ interface AppOptions {
   db: AppDatabase;
   webRoot?: string;
   sessionSecret: string;
+  browserCredentials?: BrowserCredentials;
 }
 
-export function createApp({ db, webRoot, sessionSecret }: AppOptions) {
+export function createApp({
+  db,
+  webRoot,
+  sessionSecret,
+  browserCredentials,
+}: AppOptions) {
   const app = new Hono<AppEnv>()
     .use(
       "*",
@@ -48,6 +56,20 @@ export function createApp({ db, webRoot, sessionSecret }: AppOptions) {
       }),
     )
     .get("/healthz", (c) => c.json({ status: "ok" }));
+
+  if (browserCredentials) {
+    app.use(
+      "*",
+      basicAuth({
+        ...browserCredentials,
+        realm: "IBSO-OS",
+        invalidUserMessage: authError(
+          "unauthorized",
+          "Browser-Anmeldedaten erforderlich.",
+        ),
+      }),
+    );
+  }
 
   const auth = createSessionAuth(db, sessionSecret);
   const emit = createEventEmitter(db);
@@ -76,11 +98,17 @@ export function createApp({ db, webRoot, sessionSecret }: AppOptions) {
     .use("/api/*", requirePersonalPin)
     .route("/api/ping", ping.router);
   routes.onError((error, c) => {
-    if (error instanceof HTTPException && error.status === 400) {
-      return c.json(
-        authError("invalid_input", "Die Anfrage konnte nicht gelesen werden."),
-        400,
-      );
+    if (error instanceof HTTPException) {
+      if (error.status === 401) return error.getResponse();
+      if (error.status === 400) {
+        return c.json(
+          authError(
+            "invalid_input",
+            "Die Anfrage konnte nicht gelesen werden.",
+          ),
+          400,
+        );
+      }
     }
     console.error("Interner Serverfehler.", error.name);
     return c.json(authError("internal_error", "Interner Serverfehler."), 500);
@@ -108,7 +136,8 @@ export function createApp({ db, webRoot, sessionSecret }: AppOptions) {
         c.req.path.startsWith("/assets/") &&
         /-[\w-]{8,}\.[^/]+$/.test(c.req.path)
       ) {
-        c.header("Cache-Control", "public, max-age=31536000, immutable");
+        const scope = browserCredentials ? "private" : "public";
+        c.header("Cache-Control", `${scope}, max-age=31536000, immutable`);
       }
     });
     routes.use("*", files, async (c, next) => {

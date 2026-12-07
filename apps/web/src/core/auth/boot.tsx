@@ -23,14 +23,10 @@ export function Boot({ onFinish }: { onFinish: () => void }) {
       }
     }
     function handleKey(event: KeyboardEvent) {
-      if (
-        event.key === "Escape" ||
-        event.key === "Enter" ||
-        event.key === " "
-      ) {
+      if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        finish();
       }
+      finish();
     }
     scheduleFinish();
     motion.addEventListener("change", scheduleFinish);
@@ -43,9 +39,11 @@ export function Boot({ onFinish }: { onFinish: () => void }) {
   }, []);
 
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: The boot screen already listens for keydown on window.
     <main
       data-theme="dark"
       className="boot-screen grid min-h-dvh place-items-center bg-black p-4"
+      onClick={onFinish}
     >
       <section
         className="boot-terminal w-full max-w-[var(--boot-width)] border-[length:var(--border)] border-line bg-surface"
@@ -73,7 +71,7 @@ export function Boot({ onFinish }: { onFinish: () => void }) {
           <div className="boot-progress" aria-hidden="true">
             <span />
           </div>
-          <Button className="boot-skip" onClick={onFinish}>
+          <Button className="boot-skip">
             <span className="boot-skip-label">Boot überspringen</span>
             <span className="boot-continue-label">Zur Anmeldung</span>
           </Button>

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { createApp } from "./core/app.ts";
+import { readBrowserCredentials } from "./core/auth/basic.ts";
 import { scheduleDailyBackups } from "./core/backups.ts";
 import { databaseDirectory, initializeDatabase } from "./db/client.ts";
 
@@ -10,6 +11,7 @@ const port = Number(process.env.PORT ?? (isDevelopment ? 4101 : 3000));
 const hostname = isDevelopment
   ? "127.0.0.1"
   : (process.env.HOST ?? "127.0.0.1");
+const browserCredentials = readBrowserCredentials(process.env);
 const sessionSecret =
   process.env.SESSION_SECRET ??
   (isDevelopment ? randomBytes(32).toString("hex") : "");
@@ -25,6 +27,7 @@ const app = createApp({
     ? undefined
     : fileURLToPath(new URL("../../web/dist/", import.meta.url)),
   sessionSecret,
+  browserCredentials,
 });
 
 const server = serve(

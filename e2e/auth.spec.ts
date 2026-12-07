@@ -30,9 +30,9 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
   if (isMobile) {
     if (process.env.IBSO_E2E_OUTPUT)
       await page.screenshot({ path: testInfo.outputPath("boot.png") });
-    await page.getByRole("button", { name: "Zur Anmeldung" }).tap();
+    await page.touchscreen.tap(8, 8);
   } else {
-    await page.keyboard.press("Escape");
+    await page.keyboard.press("a");
   }
   const login = page.getByRole("heading", { name: "Anmeldung", exact: true });
   await expect(login).toBeVisible();
@@ -72,8 +72,21 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
     isMobile,
   );
 
-  const menu = page.getByRole("button", { name: `Benutzerkonto: ${profile}` });
+  const header = page.getByRole("banner");
+  const mainframe = header.getByRole("complementary", {
+    name: "Mainframe-Verbindung",
+  });
+  await expect(mainframe).toBeVisible();
+  await expect(mainframe).toContainText("MAINFRAME IBSO-01");
+  const menu = header.getByRole("button", {
+    name: `Benutzerkonto: ${profile}`,
+  });
   await expect(menu).toBeVisible();
+  expect(
+    await header.evaluate((element) => element.scrollWidth),
+  ).toBeLessThanOrEqual(
+    await header.evaluate((element) => element.clientWidth),
+  );
   await expect(page.getByText("Server verbunden.")).toBeVisible();
   await menu.click();
   await expect(

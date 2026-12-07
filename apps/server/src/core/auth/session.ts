@@ -84,19 +84,21 @@ export function createSessionAuth(db: AppDatabase, secret: string) {
 
     c.set("sessionId", id);
     c.set("profile", toSessionProfile(session.profile));
+    await next();
 
     // Keep frequent background pings from writing to SQLite and resending cookies.
+    // Let handlers that sign out or replace the session set their own cookie.
     if (
       now - Date.parse(session.seen) >= renewalInterval &&
-      c.req.path !== "/api/auth/logout"
+      !c.res.headers.has("set-cookie")
     ) {
-      db.update(sessions)
+      const renewed = db
+        .update(sessions)
         .set(sessionTimes(now))
-        .where(eq(sessions.id, id))
+        .where(and(eq(sessions.id, id), eq(sessions.lastSeenAt, session.seen)))
         .run();
-      await issueCookie(c, id);
+      if (renewed.changes) await issueCookie(c, id);
     }
-    await next();
   });
 
   return { requireSession, issueCookie, clearCookie, readCookie };

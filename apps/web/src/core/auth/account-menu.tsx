@@ -25,6 +25,7 @@ import {
   useToast,
 } from "../../ui";
 import {
+  AuthError,
   authMessage,
   createProfile,
   fetchLoginProfiles,
@@ -153,6 +154,7 @@ export function AccountMenu({
         {view === "manage" && <ManageProfiles onResetSelf={onSessionRevoked} />}
         {view === "pin" && (
           <PersonalPinForm
+            onSessionRevoked={onSessionRevoked}
             onChanged={(updated) => {
               onPinChanged(updated);
               closeAfter("PIN geändert");
@@ -252,11 +254,14 @@ function HireForm({ onCreated }: { onCreated: () => void }) {
 
 function PersonalPinForm({
   onChanged,
+  onSessionRevoked,
 }: {
   onChanged: (profile: SessionProfile) => void;
+  onSessionRevoked: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const { toast } = useToast();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -272,6 +277,11 @@ function PersonalPinForm({
     try {
       onChanged(await updatePin(pin, String(form.get("current-pin"))));
     } catch (error) {
+      if (error instanceof AuthError && error.status === 401) {
+        toast({ title: error.message, variant: "danger" });
+        await onSessionRevoked();
+        return;
+      }
       setError(authMessage(error));
       setBusy(false);
     }

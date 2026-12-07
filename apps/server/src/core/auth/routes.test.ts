@@ -116,6 +116,92 @@ it("sperrt nach fünf Fehlversuchen und lässt nach exakt fünf Minuten wieder a
   ]);
 });
 
+it("sperrt nach fünf falschen aktuellen PINs und widerruft alle Sitzungen des Profils", async () => {
+  const cookie = await setupSession("tom");
+  const secondCookie = getCookie(await signIn("tom", personalPin));
+  expect(secondCookie).toMatch(/^ibso_session=.+/);
+  expect(secondCookie).not.toBe(cookie);
+  expect(database.db.select().from(sessions).all()).toHaveLength(2);
+  const wrongPin = { pin: startPin, currentPin: startPin };
+  const failures = await Promise.all(
+    Array.from({ length: 4 }, () => post("/pin", wrongPin, cookie)),
+  );
+  expect(failures.map(({ status }) => status)).toEqual([400, 400, 400, 400]);
+
+  // The fifth request also qualifies for session renewal.
+  const now = Date.now() + 3_600_000;
+  vi.spyOn(Date, "now").mockReturnValue(now);
+  const fifth = await post("/pin", wrongPin, cookie);
+  expect(fifth.status).toBe(401);
+  expect(await fifth.json()).toMatchObject({
+    error: { code: "profile_locked" },
+    lockedUntil: new Date(now + 300_000).toISOString(),
+  });
+  expect(fifth.headers.getSetCookie()).toEqual([
+    expect.stringContaining("ibso_session=; Max-Age=0"),
+  ]);
+  expect(database.db.select().from(sessions).all()).toEqual([]);
+  expect(
+    (await post("/pin", { pin: startPin, currentPin: personalPin }, cookie))
+      .status,
+  ).toBe(401);
+  expect(
+    (
+      await app.request(`${authRoot}/me`, {
+        headers: { cookie: secondCookie },
+      })
+    ).status,
+  ).toBe(401);
+  expect((await signIn("tom", personalPin)).status).toBe(423);
+});
+
+it("zählt Login und PIN-Wechsel zusammen und setzt den Zähler beim PIN-Wechsel zurück", async () => {
+  const cookie = await setupSession("tom");
+  for (let attempt = 0; attempt < 3; attempt++) {
+    expect((await signIn("tom")).status).toBe(401);
+  }
+  expect(
+    (await post("/pin", { pin: startPin, currentPin: startPin }, cookie))
+      .status,
+  ).toBe(400);
+
+  const readLock = () =>
+    database.db
+      .select({
+        failedAttempts: profiles.failedAttempts,
+        lockedUntil: profiles.lockedUntil,
+      })
+      .from(profiles)
+      .where(eq(profiles.slug, "tom"))
+      .get();
+  expect(readLock()).toEqual({ failedAttempts: 4, lockedUntil: null });
+  expect(
+    (await post("/pin", { pin: startPin, currentPin: personalPin }, cookie))
+      .status,
+  ).toBe(200);
+  expect(readLock()).toEqual({ failedAttempts: 0, lockedUntil: null });
+  expect(
+    (await app.request(`${authRoot}/me`, { headers: { cookie } })).status,
+  ).toBe(200);
+});
+
+it("weist zu große JSON-Anfragen vor der Auth-Validierung ab", async () => {
+  const admin = await setupSession("schlon");
+  const body = { padding: "x".repeat(16 * 1024) };
+  for (const [path, cookie] of [
+    ["/login", undefined],
+    ["/pin", admin],
+    ["/admin/profiles/tom/reset-pin", admin],
+    ["/admin/profiles/tom/unlock", admin],
+  ] as const) {
+    const response = await post(path, body, cookie);
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({
+      error: { code: "body_too_large" },
+    });
+  }
+});
+
 it("erzwingt den PIN-Wechsel, verlängert aktive Sitzungen und löscht sie beim Abmelden", async () => {
   await setStartPin(database.db, "schlon", startPin);
   const signedIn = await signIn("schlon");
