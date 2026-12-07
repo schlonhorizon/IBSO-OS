@@ -36,6 +36,13 @@
       "when": 1796670822215,
       "tag": "0004_rudolf_spasskonto",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796681837886,
+      "tag": "0005_feed",
+      "breakpoints": true
     }
   ]
 }
