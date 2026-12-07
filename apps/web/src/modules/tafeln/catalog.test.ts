@@ -15,6 +15,14 @@ import {
 
 const SAMPLE_DATE = new Date("2026-12-07T12:00:00.000Z");
 
+const FULL_ROUTES = new Set([
+  "/",
+  "/ui",
+  "/verzeichnis",
+  "/neu",
+  "/profil/:slug",
+]);
+
 const SAMPLE_DATA: TafelDataSnapshot = {
   profiles: [
     {
@@ -113,6 +121,7 @@ describe("Tafeln-Katalog & Daten-Tafeln", () => {
     const catalog = buildTafelnByFormat(SAMPLE_DATA, {
       now: SAMPLE_DATE,
       pickSeriesIndex: () => 0,
+      availableRoutes: FULL_ROUTES,
     });
     const ids = [...catalog.s, ...catalog.m, ...catalog.l].map((t) => t.id);
 
@@ -147,48 +156,201 @@ describe("Tafeln-Katalog & Daten-Tafeln", () => {
 
     expect(emptyGroup(SAMPLE_DATA.series)).toBe(3000);
     expect(emptyGroup([])).toBeNull();
+    expect(emptyGroup(null)).toBeNull();
   });
 
-  it("nutzt für Autoren ohne Profil einen Verzeichnis-Link ohne Foto", () => {
-    const mdm = employeeOfMonth(
-      [
-        {
-          id: 50,
-          number: 1105,
-          part: 0,
-          ibsoId: "IBSO 1105",
-          seriesCode: 1100,
-          title: "Gastbauplan",
-          blueprintName: "",
-          createdById: null,
-          createdByName: "Gast",
-          createdBy: null,
-          createdAt: "2026-12-05T08:00:00.000Z",
-        },
-      ],
-      [],
+  it("blendet „Mitarbeiter des Monats“ aus, wenn Profil oder echtes Foto fehlt (keine erfundenen Fotopfade)", () => {
+    const guestNorm = {
+      id: 50,
+      number: 1105,
+      part: 0,
+      ibsoId: "IBSO 1105",
+      seriesCode: 1100,
+      title: "Gastbauplan",
+      blueprintName: "",
+      createdById: null,
+      createdByName: "Gast",
+      createdBy: null,
+      createdAt: "2026-12-05T08:00:00.000Z",
+    };
+
+    // Autor ohne Profil darf nicht gewinnen.
+    expect(employeeOfMonth([guestNorm], [], SAMPLE_DATE)).toBeNull();
+
+    // Profil ohne echtes Foto darf keinen Pfad /team/<slug>.jpg erfinden.
+    const noPhotoNorm = {
+      ...guestNorm,
+      id: 51,
+      createdById: 9,
+      createdByName: "OhneFoto",
+      createdBy: {
+        id: 9,
+        slug: "ohne-foto",
+        name: "OhneFoto",
+        photo: "",
+        isFun: false,
+      },
+    };
+    expect(
+      employeeOfMonth(
+        [noPhotoNorm],
+        [
+          {
+            id: 9,
+            slug: "ohne-foto",
+            name: "OhneFoto",
+            photo: "   ",
+            isFun: false,
+          },
+        ],
+        SAMPLE_DATE,
+      ),
+    ).toBeNull();
+
+    // Wenn ein anderer Autor Profil + Foto hat, gewinnt nur dieser.
+    const winner = employeeOfMonth(
+      [guestNorm, { ...guestNorm, id: 52 }, ...(SAMPLE_DATA.norms ?? [])],
+      SAMPLE_DATA.profiles,
       SAMPLE_DATE,
     );
-
-    expect(mdm).toEqual({
-      name: "Gast",
-      count: 1,
-      slug: null,
-      photo: null,
-      href: "/verzeichnis?autor=Gast",
-    });
+    expect(winner?.slug).toBe("tom");
+    expect(winner?.photo).toBe("/team/tom.jpg");
   });
 
-  it("verhindert doppelte Tafeln auf gegenüberliegenden Plätzen", () => {
+  it("blendet „Freie Nummern“ bei Teilausfall von /norms oder /series aus", async () => {
+    // /series antwortet, /norms schlägt fehl -> norms ist null, nicht [].
+    const partialFetch = vi.fn(async (input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : String(input);
+      if (url.endsWith("/api/normen/series")) {
+        return new Response(JSON.stringify(SAMPLE_DATA.series), {
+          status: 200,
+        });
+      }
+      if (url.endsWith("/api/normen/norms")) {
+        return new Response("Internal Server Error", { status: 500 });
+      }
+      return new Response("Not Found", { status: 404 });
+    }) as unknown as typeof fetch;
+
+    const partial = await fetchTafelData(partialFetch);
+    expect(partial.series).toHaveLength(2);
+    expect(partial.norms).toBeNull();
+    expect(seriesWithFreeNumbers(partial.series, partial.norms)).toEqual([]);
+
+    const catalog = buildTafelnByFormat(partial, { now: SAMPLE_DATE });
+    expect(catalog.m.map((entry) => entry.id)).not.toContain("frei");
+
+    // Ungültiges JSON bei /norms führt ebenfalls zu null und blendet „Freie Nummern“ aus.
+    const invalidJsonFetch = vi.fn(async (input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : String(input);
+      if (url.endsWith("/api/normen/series")) {
+        return new Response(JSON.stringify(SAMPLE_DATA.series), {
+          status: 200,
+        });
+      }
+      if (url.endsWith("/api/normen/norms")) {
+        return new Response(JSON.stringify({ invalid: true }), { status: 200 });
+      }
+      return new Response("Not Found", { status: 404 });
+    }) as unknown as typeof fetch;
+
+    const invalid = await fetchTafelData(invalidJsonFetch);
+    expect(invalid.norms).toBeNull();
+    expect(seriesWithFreeNumbers(invalid.series, invalid.norms)).toEqual([]);
+
+    // Wenn beide Endpunkte gültig antworten (auch leere Normliste []), gilt das Ergebnis.
+    expect(seriesWithFreeNumbers(SAMPLE_DATA.series, [])).toEqual([
+      { code: 1100, free: 99 },
+      { code: 2200, free: 99 },
+    ]);
+  });
+
+  it("verhindert doppelte Tafeln bei Startplatzierung und wechselt trotzdem bei genau 2 S-Tafeln", () => {
     const catalog = buildTafelnByFormat(EMPTY_TAFEL_DATA);
+    expect(catalog.s.map((t) => t.id)).toEqual(["lkw", "drink"]);
+
+    // Erstplatzierung ohne aktuelle Tafel vermeidet den Partner.
     const chosen = selectTafelForSlot(catalog.s, 0, "lkw");
     expect(chosen?.id).toBe("drink");
+
+    // Rotation mit genau 2 S-Tafeln: Partnerprüfung darf den Wechsel nicht einfrieren.
+    let leftId = selectTafelForSlot(catalog.s, 0, null)?.id ?? null;
+    let rightId = selectTafelForSlot(catalog.s, 1, leftId)?.id ?? null;
+    expect([leftId, rightId]).toEqual(["lkw", "drink"]);
+
+    let leftStep = 0;
+    let rightStep = 1;
+    for (let round = 0; round < 3; round++) {
+      leftStep += 1;
+      const nextLeft = selectTafelForSlot(catalog.s, leftStep, rightId, leftId);
+      expect(nextLeft?.id).not.toBe(leftId);
+      leftId = nextLeft?.id ?? null;
+
+      rightStep += 1;
+      const nextRight = selectTafelForSlot(
+        catalog.s,
+        rightStep,
+        leftId,
+        rightId,
+      );
+      expect(nextRight?.id).not.toBe(rightId);
+      rightId = nextRight?.id ?? null;
+
+      // Nach beiden versetzten Wechseln zeigen die Seiten wieder unterschiedliche Tafeln.
+      expect(leftId).not.toBe(rightId);
+    }
+  });
+
+  it("hält „Förderband-Spaghetti“ und „Heute schon genormt?“ ohne 404-Links vor #5 sichtbar", () => {
+    const withoutNormen = buildTafelnByFormat(EMPTY_TAFEL_DATA, {
+      availableRoutes: new Set(["/", "/ui"]),
+    });
+    const spaghettiNoRoute = withoutNormen.l.find(
+      (entry) => entry.id === "spaghetti",
+    );
+    const stempelNoRoute = withoutNormen.l.find(
+      (entry) => entry.id === "stempel",
+    );
+    expect(spaghettiNoRoute).toBeDefined();
+    expect(stempelNoRoute).toBeDefined();
+    expect(
+      spaghettiNoRoute?.id === "spaghetti" ? spaghettiNoRoute.href : "bad",
+    ).toBeUndefined();
+    expect(
+      stempelNoRoute?.id === "stempel" ? stempelNoRoute.href : "bad",
+    ).toBeUndefined();
+
+    const laufbandNoRoute = buildLaufbandItems(withoutNormen);
+    expect(
+      laufbandNoRoute.find((item) => item.id === "spaghetti")?.href,
+    ).toBeUndefined();
+    expect(
+      laufbandNoRoute.find((item) => item.id === "stempel")?.href,
+    ).toBeUndefined();
+
+    // Sobald /verzeichnis und /neu registriert sind, werden die Links aktiv.
+    const withNormen = buildTafelnByFormat(EMPTY_TAFEL_DATA, {
+      availableRoutes: FULL_ROUTES,
+    });
+    const spaghettiWithRoute = withNormen.l.find(
+      (entry) => entry.id === "spaghetti",
+    );
+    const stempelWithRoute = withNormen.l.find(
+      (entry) => entry.id === "stempel",
+    );
+    expect(
+      spaghettiWithRoute?.id === "spaghetti" ? spaghettiWithRoute.href : null,
+    ).toBe("/verzeichnis");
+    expect(
+      stempelWithRoute?.id === "stempel" ? stempelWithRoute.href : null,
+    ).toBe("/neu");
   });
 
   it("priorisiert aktive Daten-Tafeln im Laufband und bei der Einblendung", () => {
     const catalog = buildTafelnByFormat(SAMPLE_DATA, {
       now: SAMPLE_DATE,
       pickSeriesIndex: () => 0,
+      availableRoutes: FULL_ROUTES,
     });
     const laufband = buildLaufbandItems(catalog);
     expect(laufband.slice(0, 4).map((item) => item.id)).toEqual([
@@ -203,16 +365,16 @@ describe("Tafeln-Katalog & Daten-Tafeln", () => {
 
   it("lädt Daten fehlertolerant über /api/normen und /api/team", async () => {
     const okFetch = vi.fn(async (input: string | URL | Request) => {
-      const url = String(input);
-      if (url === "/api/normen/norms") {
+      const url = typeof input === "string" ? input : String(input);
+      if (url.endsWith("/api/normen/norms")) {
         return new Response(JSON.stringify(SAMPLE_DATA.norms), { status: 200 });
       }
-      if (url === "/api/normen/series") {
+      if (url.endsWith("/api/normen/series")) {
         return new Response(JSON.stringify(SAMPLE_DATA.series), {
           status: 200,
         });
       }
-      if (url === "/api/team/profiles") {
+      if (url.endsWith("/api/team/profiles")) {
         return new Response(JSON.stringify(SAMPLE_DATA.profiles), {
           status: 200,
         });

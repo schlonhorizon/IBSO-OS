@@ -138,12 +138,12 @@ export function Shell({
             ))}
           </nav>
 
-          <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2 xl:ml-0">
+          <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 xl:ml-0">
             <MainframeStatus />
             {accountControl}
             <div
               data-slot="tafel-control"
-              className="flex shrink-0 items-center empty:hidden"
+              className="flex max-w-full shrink-0 items-center empty:hidden"
             >
               {tafelControl ??
                 headerControls.map(({ id, Component }) => (

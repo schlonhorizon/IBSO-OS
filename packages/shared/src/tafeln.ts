@@ -48,7 +48,7 @@ export const tafelSeriesListSchema = z.array(tafelSeriesSchema);
 export const tafelProfileListSchema = z.array(tafelProfileSchema);
 
 export interface TafelDataSnapshot {
-  norms: readonly TafelNorm[];
-  series: readonly TafelSeries[];
-  profiles: readonly TafelProfile[];
+  norms: readonly TafelNorm[] | null;
+  series: readonly TafelSeries[] | null;
+  profiles: readonly TafelProfile[] | null;
 }

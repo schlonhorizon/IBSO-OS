@@ -253,7 +253,9 @@ function renderInnerContent(entry: TafelEntry): {
             <span className="tafel__txt tafel__txt--big tafel__txt--neon">
               Nicht mit uns.
             </span>
-            <span className="tafel__kicker">Normen im Verzeichnis →</span>
+            {entry.href && (
+              <span className="tafel__kicker">Normen im Verzeichnis →</span>
+            )}
           </>
         ),
       };
@@ -283,7 +285,7 @@ function renderInnerContent(entry: TafelEntry): {
             <span className="tafel__txt tafel__txt--big">
               Heute schon genormt?
             </span>
-            <span className="tafel__kicker">+ Neue Norm</span>
+            {entry.href && <span className="tafel__kicker">+ Neue Norm</span>}
           </>
         ),
       };
@@ -360,29 +362,17 @@ export function TafelCard({
     );
   }
 
-  if (
-    entry.id === "emptygroup" ||
-    entry.id === "frei" ||
-    entry.id === "spaghetti" ||
-    entry.id === "stempel"
-  ) {
-    return (
-      <Link
-        to={entry.href}
-        className={className}
-        data-tafel-id={entry.id}
-        onClick={onInteract}
-      >
-        {body}
-        {overlays}
-      </Link>
-    );
-  }
+  const href =
+    entry.id === "mdm"
+      ? entry.employee.href
+      : "href" in entry
+        ? entry.href
+        : undefined;
 
-  if (entry.id === "mdm") {
+  if (href) {
     return (
       <Link
-        to={entry.employee.href}
+        to={href}
         className={className}
         data-tafel-id={entry.id}
         onClick={onInteract}

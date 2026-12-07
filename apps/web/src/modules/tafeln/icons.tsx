@@ -27,12 +27,12 @@ export function StarPictogram() {
 export function JugPictogram() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M9 1.5h6v3H9z" fill="#4d8bd8" />
+      <path d="M9 1.5h6v3H9z" fill="var(--tafel-ico-jug-cap)" />
       <path
         d="M6 6.5c0-1.1.9-2 2-2h8c1.1 0 2 .9 2 2v13c0 1.1-.9 2-2 2H8c-1.1 0-2-.9-2-2z"
-        fill="#d9f2ff"
+        fill="var(--tafel-ico-jug-body)"
       />
-      <path d="M6 11h12v2H6z" fill="#a9dcf5" />
+      <path d="M6 11h12v2H6z" fill="var(--tafel-ico-jug-band)" />
     </svg>
   );
 }
@@ -40,9 +40,9 @@ export function JugPictogram() {
 export function CubePictogram() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 2l9 5-9 5-9-5z" fill="#eef6fc" />
-      <path d="M3 7l9 5v10l-9-5z" fill="#b9d6ee" />
-      <path d="M21 7l-9 5v10l9-5z" fill="#d6e8f6" />
+      <path d="M12 2l9 5-9 5-9-5z" fill="var(--tafel-ico-cube-top)" />
+      <path d="M3 7l9 5v10l-9-5z" fill="var(--tafel-ico-cube-left)" />
+      <path d="M21 7l-9 5v10l9-5z" fill="var(--tafel-ico-cube-right)" />
     </svg>
   );
 }
@@ -56,7 +56,7 @@ export function HollyPictogram() {
         rx="8"
         ry="3.6"
         transform="rotate(-28 9 9)"
-        fill="#1f9a3a"
+        fill="var(--tafel-ico-holly-leaf-dark)"
       />
       <ellipse
         cx="21"
@@ -64,11 +64,11 @@ export function HollyPictogram() {
         rx="8"
         ry="3.6"
         transform="rotate(28 21 9)"
-        fill="#2bb24a"
+        fill="var(--tafel-ico-holly-leaf-light)"
       />
-      <circle cx="12.5" cy="15" r="3" fill="#f08a3c" />
-      <circle cx="17.5" cy="15" r="3" fill="#e8553f" />
-      <circle cx="15" cy="19" r="3" fill="#f0703c" />
+      <circle cx="12.5" cy="15" r="3" fill="var(--tafel-ico-holly-berry-a)" />
+      <circle cx="17.5" cy="15" r="3" fill="var(--tafel-ico-holly-berry-b)" />
+      <circle cx="15" cy="19" r="3" fill="var(--tafel-ico-holly-berry-c)" />
     </svg>
   );
 }
@@ -104,8 +104,8 @@ export function BeltPictogram() {
 export function AlertPictogram() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 2L23 21H1z" fill="#ffffff" />
-      <path d="M11 9h2v6h-2zM11 17h2v2h-2z" fill="#e8432e" />
+      <path d="M12 2L23 21H1z" fill="var(--tafel-ink-light)" />
+      <path d="M11 9h2v6h-2zM11 17h2v2h-2z" fill="var(--tafel-bg-alert)" />
     </svg>
   );
 }
@@ -113,7 +113,11 @@ export function AlertPictogram() {
 export function StampPictogram() {
   return (
     <svg viewBox="0 0 120 120" aria-hidden="true">
-      <g transform="rotate(-14 60 60)" fill="none" stroke="#1f8a4c">
+      <g
+        transform="rotate(-14 60 60)"
+        fill="none"
+        stroke="var(--tafel-ink-stamp-kicker)"
+      >
         <circle cx="60" cy="60" r="54" strokeWidth="5" />
         <circle cx="60" cy="60" r="44" strokeWidth="2" />
         <path d="M14 52h92M14 70h92" strokeWidth="2" />
@@ -121,9 +125,9 @@ export function StampPictogram() {
           x="60"
           y="66"
           textAnchor="middle"
-          fill="#1f8a4c"
+          fill="var(--tafel-ink-stamp-kicker)"
           stroke="none"
-          fontFamily="Arial Black, Arial, sans-serif"
+          fontFamily="var(--tafel-font)"
           fontWeight="900"
           fontSize="16"
           letterSpacing="0.5"
@@ -134,9 +138,9 @@ export function StampPictogram() {
           x="60"
           y="38"
           textAnchor="middle"
-          fill="#1f8a4c"
+          fill="var(--tafel-ink-stamp-kicker)"
           stroke="none"
-          fontFamily="Arial, sans-serif"
+          fontFamily="var(--tafel-font)"
           fontWeight="700"
           fontSize="11"
           letterSpacing="3"
@@ -147,9 +151,9 @@ export function StampPictogram() {
           x="60"
           y="84"
           textAnchor="middle"
-          fill="#1f8a4c"
+          fill="var(--tafel-ink-stamp-kicker)"
           stroke="none"
-          fontFamily="Arial, sans-serif"
+          fontFamily="var(--tafel-font)"
           fontWeight="700"
           fontSize="7.5"
           letterSpacing="1"
@@ -180,13 +184,22 @@ export function ClockPictogram() {
 export function SteelPictogram() {
   return (
     <svg viewBox="0 0 60 48" aria-hidden="true">
-      <path d="M4 30 L30 42 L56 30 L56 34 L30 46 L4 34 Z" fill="#8c8f93" />
-      <path d="M4 18 L30 6 L56 18 L30 30 Z" fill="#b9bcc0" />
-      <path d="M4 18 L30 30 L30 42 L4 30 Z" fill="#6f7377" />
-      <path d="M30 30 L56 18 L56 30 L30 42 Z" fill="#9a9da1" />
+      <path
+        d="M4 30 L30 42 L56 30 L56 34 L30 46 L4 34 Z"
+        fill="var(--tafel-ico-steel-base)"
+      />
+      <path d="M4 18 L30 6 L56 18 L30 30 Z" fill="var(--tafel-ico-steel-top)" />
+      <path
+        d="M4 18 L30 30 L30 42 L4 30 Z"
+        fill="var(--tafel-ico-steel-left)"
+      />
+      <path
+        d="M30 30 L56 18 L56 30 L30 42 Z"
+        fill="var(--tafel-ico-steel-right)"
+      />
       <path
         d="M12 16 L38 28 M20 12 L46 24 M28 8 L54 20"
-        stroke="#e07a52"
+        stroke="var(--tafel-ico-steel-accent)"
         strokeWidth="2.4"
       />
     </svg>

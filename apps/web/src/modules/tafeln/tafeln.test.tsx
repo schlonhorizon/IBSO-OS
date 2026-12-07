@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../../ui";
+import { EMPTY_TAFEL_DATA } from "./api";
 import { buildTafelnByFormat } from "./catalog";
 import { TafelCard } from "./components/tafel-card";
 import {
@@ -53,6 +54,65 @@ const FULL_DATA: TafelDataSnapshot = {
     },
   ],
 };
+
+function parseTafelWorldVars(css: string): Record<string, string> {
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const start = clean.indexOf(".tafel-world {");
+  if (start === -1) {
+    throw new Error("Block .tafel-world nicht in tafeln.css gefunden.");
+  }
+  const openBrace = clean.indexOf("{", start);
+  const closeBrace = clean.indexOf("}", openBrace);
+  const block = clean.slice(openBrace + 1, closeBrace);
+  const vars: Record<string, string> = {};
+  for (const match of block.matchAll(/(--tafel-[a-z0-9-]+)\s*:\s*([^;]+);/gi)) {
+    const [, name, value] = match;
+    if (name && value) {
+      vars[name] = value.trim();
+    }
+  }
+  return vars;
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.trim().replace(/^#/, "");
+  if (clean.length !== 6) {
+    throw new Error(`Erwarte 6-stelligen Hex-Farbwert, erhalten: "${hex}"`);
+  }
+  return [
+    Number.parseInt(clean.slice(0, 2), 16),
+    Number.parseInt(clean.slice(2, 4), 16),
+    Number.parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map((channel) => {
+    const srgb = channel / 255;
+    return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+}
+
+function contrastRatio(fgHex: string, bgHex: string): number {
+  const l1 = relativeLuminance(fgHex);
+  const l2 = relativeLuminance(bgHex);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function blendHex(fgHex: string, alpha: number, bgHex: string): string {
+  const f = hexToRgb(fgHex);
+  const b = hexToRgb(bgHex);
+  return `#${[0, 1, 2]
+    .map((idx) =>
+      Math.round((f[idx] ?? 0) * alpha + (b[idx] ?? 0) * (1 - alpha))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
 
 function mockMatchMedia(options: { wide: boolean; reducedMotion: boolean }) {
   const listeners = new Map<string, Set<(e: MediaQueryListEvent) => void>>();
@@ -219,6 +279,92 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
     }
   });
 
+  it("wechselt S-Plätze auch ohne API-Daten (nur 2 S-Tafeln: lkw und drink) und erhält den 2-s-Versatz nach Wiedereinschalten", () => {
+    mockMatchMedia({ wide: true, reducedMotion: false });
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = renderHarness(container, { initialData: EMPTY_TAFEL_DATA });
+
+    try {
+      const slotId = (slot: string) =>
+        container
+          .querySelector(`[data-tafel-slot="${slot}"] [data-tafel-id]`)
+          ?.getAttribute("data-tafel-id");
+
+      expect(slotId("left-s")).toBe("lkw");
+      expect(slotId("right-s")).toBe("drink");
+
+      // Nach 12 s wechselt left-s auf drink (und flackert), right-s bleibt noch drink.
+      act(() => {
+        vi.advanceTimersByTime(12_000);
+      });
+      expect(slotId("left-s")).toBe("drink");
+      expect(slotId("right-s")).toBe("drink");
+      expect(
+        container.querySelector('[data-tafel-slot="left-s"] .tafel__flash'),
+      ).not.toBeNull();
+
+      // Nach weiteren 2 s wechselt right-s auf lkw.
+      act(() => {
+        vi.advanceTimersByTime(2_000);
+      });
+      expect(slotId("left-s")).toBe("drink");
+      expect(slotId("right-s")).toBe("lkw");
+
+      // Ausschalten, 30 s warten (alle alten Fälligkeiten abgelaufen), wieder einschalten.
+      const toggle = container.querySelector(
+        ".tafel-toggle",
+      ) as HTMLButtonElement;
+      act(() => {
+        toggle.click();
+      });
+      expect(container.querySelector(".tafel-mast--left")).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+
+      act(() => {
+        toggle.click();
+      });
+      expect(container.querySelector(".tafel-mast--left")).not.toBeNull();
+
+      const resumedLeftS = slotId("left-s");
+      const resumedRightS = slotId("right-s");
+      const resumedLeftL = slotId("left-l");
+
+      // Unmittelbar nach Wiedereinschalten dürfen nicht alle überfälligen Plätze am selben Tick wechseln.
+      act(() => {
+        vi.advanceTimersByTime(1_000);
+      });
+      expect(slotId("left-s")).toBe(resumedLeftS);
+      expect(slotId("right-s")).toBe(resumedRightS);
+      expect(slotId("left-l")).toBe(resumedLeftL);
+
+      // Erst nach 12 s ab Wiedereinschalten wechselt left-s; right-s und left-l bleiben versetzt.
+      act(() => {
+        vi.advanceTimersByTime(11_000);
+      });
+      expect(slotId("left-s")).not.toBe(resumedLeftS);
+      expect(slotId("right-s")).toBe(resumedRightS);
+      expect(slotId("left-l")).toBe(resumedLeftL);
+
+      // Nach weiteren 2 s wechselt right-s; left-l erst weitere 2 s später.
+      act(() => {
+        vi.advanceTimersByTime(2_000);
+      });
+      expect(slotId("right-s")).not.toBe(resumedRightS);
+      expect(slotId("left-l")).toBe(resumedLeftL);
+
+      act(() => {
+        vi.advanceTimersByTime(2_000);
+      });
+      expect(slotId("left-l")).not.toBe(resumedLeftL);
+    } finally {
+      act(() => root.unmount());
+    }
+  });
+
   it("stoppt Wechsel, Flackern, Balken und Laufband-Scrollen bei prefers-reduced-motion", () => {
     mockMatchMedia({ wide: true, reducedMotion: true });
     const container = document.createElement("div");
@@ -247,7 +393,7 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
     }
   });
 
-  it("zeigt auf schmalen Fenstern das Pop-up höchstens einmal pro Besuch mit Schließen-Knöpfen", () => {
+  it("zeigt auf schmalen Fenstern das Pop-up über ui/Dialog höchstens einmal pro Besuch mit zwei Schließen-Knöpfen", () => {
     mockMatchMedia({ wide: false, reducedMotion: false });
     const container = document.createElement("div");
     document.body.appendChild(container);
@@ -264,7 +410,17 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
 
       const panel = document.body.querySelector(".tafel-einblendung__panel");
       expect(panel).not.toBeNull();
+      expect(panel?.className).toContain("overflow-y-auto");
+      expect(panel?.className).toContain("max-h-[88vh]");
       expect(sessionStorage.getItem(TAFELN_VISIT_MODAL_KEY)).toBe("1");
+
+      // 44-px-Schließknopf aus ui/Dialog vorhanden.
+      const dialogCloseIcon = document.body.querySelector(
+        'button[aria-label="Dialog schließen"]',
+      );
+      expect(dialogCloseIcon).not.toBeNull();
+      expect(dialogCloseIcon?.className).toContain("h-11");
+      expect(dialogCloseIcon?.className).toContain("w-11");
 
       const closeBtn = document.body.querySelector(
         ".tafel-einblendung__close-btn",
@@ -346,7 +502,238 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
     }
   });
 
-  it("verwendet keine werbetypischen Namen, keine Inline-Styles, nur --tafel-Tokens und lokales Open Sans", () => {
+  it("rendert „Förderband-Spaghetti“ und „Heute schon genormt?“ vor #5 ohne tote 404-Links", () => {
+    const catalog = buildTafelnByFormat(EMPTY_TAFEL_DATA);
+    const spaghetti = catalog.l.find((e) => e.id === "spaghetti");
+    const stempel = catalog.l.find((e) => e.id === "stempel");
+    expect(spaghetti).toBeDefined();
+    expect(stempel).toBeDefined();
+
+    const client = new QueryClient();
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <TafelnProvider initialData={EMPTY_TAFEL_DATA} initialEnabled>
+            {spaghetti && <TafelCard entry={spaghetti} />}
+            {stempel && <TafelCard entry={stempel} />}
+          </TafelnProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    expect(html).toContain("Förderband-Spaghetti?");
+    expect(html).toContain("Heute schon genormt?");
+    expect(html).not.toContain('href="/verzeichnis"');
+    expect(html).not.toContain('href="/neu"');
+  });
+
+  it("erfüllt WCAG AA (>= 4,5:1) Textkontrast auf allen 16 Tafel-Varianten und Laufband-Chips", () => {
+    const css = readFileSync(
+      resolve(import.meta.dirname, "tafeln.css"),
+      "utf8",
+    );
+    const vars = parseTafelWorldVars(css);
+    const getHex = (token: string) => {
+      const value = vars[token];
+      if (!value) {
+        throw new Error(`Token ${token} fehlt in .tafel-world`);
+      }
+      return value;
+    };
+
+    // Alle 16 Tafel-Varianten inkl. sekundärer Text-, Kicker-, ID-, Neon- und Musterfarben.
+    const pairs: ReadonlyArray<readonly [string, string, string]> = [
+      // 1. lkw (green) + truck iconbox
+      [
+        "lkw: Text auf Grün",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-green"),
+      ],
+      [
+        "lkw: LKW-Icon auf Weiß",
+        getHex("--tafel-ink-truck"),
+        getHex("--tafel-ink-light"),
+      ],
+      // 2. drink (yellow)
+      [
+        "drink: Text auf Gelb",
+        getHex("--tafel-ink-yellow"),
+        getHex("--tafel-bg-yellow"),
+      ],
+      // 3. fresh (neon)
+      [
+        "fresh: Text auf Neon-Schwarz",
+        getHex("--tafel-bg-paper"),
+        getHex("--tafel-bg-neon"),
+      ],
+      [
+        "fresh: ID/Kicker auf Neon-Schwarz",
+        getHex("--tafel-orange"),
+        getHex("--tafel-bg-neon"),
+      ],
+      // 4. emptygroup (paper)
+      [
+        "emptygroup: Text auf Papier",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-paper"),
+      ],
+      [
+        "emptygroup: ID auf Papier",
+        getHex("--tafel-ink-paper"),
+        getHex("--tafel-bg-paper"),
+      ],
+      // 5. mdm (orange)
+      [
+        "mdm: Text auf Orange",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-orange"),
+      ],
+      // 6. gin (pink + pink-alt Karo)
+      [
+        "gin: Text auf Pink hell",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-pink"),
+      ],
+      [
+        "gin: Text auf Pink dunkel",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-pink-alt"),
+      ],
+      // 7. beton (blue)
+      [
+        "beton: Text auf Beton-Blau",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-blue"),
+      ],
+      // 8. zukunft (gradient – alle 3 Verlaufspunkte)
+      [
+        "zukunft: Text auf Verlauf-Basis",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-gradient-base"),
+      ],
+      [
+        "zukunft: Text auf Verlauf-Start",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-gradient-start"),
+      ],
+      [
+        "zukunft: Text auf Verlauf-Ende",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-gradient-end"),
+      ],
+      // 9. effizient (sky)
+      [
+        "effizient: Text auf Himmelblau",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-sky"),
+      ],
+      // 10. frei (accent)
+      [
+        "frei: Text auf Akzent-Blau",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-accent"),
+      ],
+      // 11. steel (stripes – beide Streifenfarben)
+      [
+        "steel: Text auf Streifen hell",
+        getHex("--tafel-ink-steel"),
+        getHex("--tafel-bg-stripes"),
+      ],
+      [
+        "steel: Text auf Streifen dunkel",
+        getHex("--tafel-ink-steel"),
+        getHex("--tafel-bg-stripes-alt"),
+      ],
+      // 12. arbeit (dots)
+      [
+        "arbeit: Claim auf Punkte-Gelb",
+        getHex("--tafel-ink-claim"),
+        getHex("--tafel-bg-dots"),
+      ],
+      // 13. spaghetti (blueprint)
+      [
+        "spaghetti: Text auf Blueprint",
+        getHex("--tafel-ink-light"),
+        getHex("--tafel-bg-blueprint"),
+      ],
+      [
+        "spaghetti: Neon-Text auf Blueprint",
+        getHex("--tafel-neon"),
+        getHex("--tafel-bg-blueprint"),
+      ],
+      [
+        "spaghetti: Kicker auf Blueprint",
+        getHex("--tafel-ink-blueprint-kicker"),
+        getHex("--tafel-bg-blueprint"),
+      ],
+      // 14. meldung (alert + 13% heller Warnstreifen)
+      [
+        "meldung: Text auf Alarm-Rot",
+        getHex("--tafel-ink-light"),
+        getHex("--tafel-bg-alert"),
+      ],
+      [
+        "meldung: Text auf Alarm-Warnstreifen",
+        getHex("--tafel-ink-light"),
+        blendHex(getHex("--tafel-ink-light"), 0.13, getHex("--tafel-bg-alert")),
+      ],
+      [
+        "meldung: Laufband-Chip",
+        getHex("--tafel-ink-light"),
+        getHex("--tafel-bg-alert-chip"),
+      ],
+      // 15. stempel (stamp)
+      [
+        "stempel: Text auf Stempel-Papier",
+        getHex("--tafel-ink-stamp"),
+        getHex("--tafel-bg-stamp"),
+      ],
+      [
+        "stempel: Kicker auf Stempel-Papier",
+        getHex("--tafel-ink-stamp-kicker"),
+        getHex("--tafel-bg-stamp"),
+      ],
+      // 16. ueberstunden (dusk – beide Verlaufspunkte)
+      [
+        "ueberstunden: Text auf Dusk dunkel",
+        getHex("--tafel-ink-light"),
+        getHex("--tafel-bg-dusk"),
+      ],
+      [
+        "ueberstunden: Text auf Dusk hell",
+        getHex("--tafel-ink-light"),
+        getHex("--tafel-bg-dusk-top"),
+      ],
+      [
+        "ueberstunden: Neon-Text auf Dusk dunkel",
+        getHex("--tafel-neon"),
+        getHex("--tafel-bg-dusk"),
+      ],
+      [
+        "ueberstunden: Neon-Text auf Dusk hell",
+        getHex("--tafel-neon"),
+        getHex("--tafel-bg-dusk-top"),
+      ],
+      // Laufband-Kicker & Einblendung-Titel
+      [
+        "laufband: Kicker auf Dunkel",
+        getHex("--tafel-neon"),
+        getHex("--tafel-ink-dark"),
+      ],
+      [
+        "einblendung: Titel auf Maststahl",
+        getHex("--tafel-neon"),
+        getHex("--tafel-mast-steel"),
+      ],
+    ];
+
+    for (const [label, fg, bg] of pairs) {
+      const ratio = contrastRatio(fg, bg);
+      expect(ratio, `${label} (${fg} auf ${bg})`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("verwendet keine werbetypischen Namen, keine Inline-Styles, nur --tafel-Tokens, ui/Dialog und blendet statisches Laufband am Desktop aus", () => {
     const moduleDir = import.meta.dirname;
     const files = [
       ...readdirSync(moduleDir),
@@ -392,6 +779,19 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
       }
     }
 
+    // Keine festen Hex-Farbwerte in icons.tsx.
+    const iconsSource = readFileSync(resolve(moduleDir, "icons.tsx"), "utf8");
+    expect(iconsSource).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+
+    // Einblendung nutzt gemeinsamen Dialog und Button aus ui/ statt direktem Radix-Import.
+    const einblendungSource = readFileSync(
+      resolve(moduleDir, "components/tafel-einblendung.tsx"),
+      "utf8",
+    );
+    expect(einblendungSource).not.toContain('from "radix-ui"');
+    expect(einblendungSource).not.toContain("@radix-ui/");
+    expect(einblendungSource).toContain('from "../../../ui"');
+
     // CSS-Prüfung: lokales Open Sans, nur --tafel- Tokens, keine externen URLs, reduced-motion.
     const css = readFileSync(resolve(moduleDir, "tafeln.css"), "utf8");
     expect(css).toContain('font-family: "Open Sans"');
@@ -417,5 +817,28 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
     expect(rootBlock).not.toContain("--tafel-glow");
     expect(rootBlock).not.toContain("--tafel-bg");
     expect(rootBlock).not.toContain("--tafel-font");
+
+    // Keine festen padding: 14px oder brightness(...) außerhalb der Token-Definitionen.
+    const afterWorld = cssClean.slice(
+      cssClean.indexOf("}", cssClean.indexOf(".tafel-world {")) + 1,
+    );
+    expect(afterWorld).not.toMatch(/brightness\(/i);
+    expect(afterWorld).not.toMatch(/padding\s*:\s*14px/i);
+
+    // Desktop-Media-Query für Laufband kommt nach .tafel-laufband--static und blendet es aus.
+    const staticRuleIdx = cssClean.indexOf(".tafel-laufband--static {");
+    const desktopHideIdx = cssClean.indexOf(
+      ".tafel-laufband.tafel-laufband--static",
+      staticRuleIdx,
+    );
+    expect(staticRuleIdx).toBeGreaterThan(-1);
+    expect(desktopHideIdx).toBeGreaterThan(staticRuleIdx);
+    const desktopMediaIdx = cssClean.lastIndexOf(
+      "@media (min-width: 1600px) and (min-height: 800px)",
+    );
+    expect(desktopMediaIdx).toBeGreaterThan(staticRuleIdx);
+    expect(cssClean.slice(desktopMediaIdx, desktopMediaIdx + 140)).toContain(
+      "display: none",
+    );
   });
 });

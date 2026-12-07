@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   buildTafelnByFormat,
   ROTATION_PERIOD_MS,
@@ -53,6 +53,19 @@ function createInitialSlots(
   return state;
 }
 
+function rescheduleSlots(prev: SlotsState, now: number): SlotsState {
+  const next = {} as SlotsState;
+  for (const key of SLOT_KEYS) {
+    next[key] = {
+      ...prev[key],
+      cycle: 0,
+      due: now + ROTATION_PERIOD_MS + SLOT_OFFSETS_MS[key],
+      flickerKey: 0,
+    };
+  }
+  return next;
+}
+
 function findEntryForSlot(
   catalog: ReturnType<typeof buildTafelnByFormat>,
   key: TafelSlotKey,
@@ -91,22 +104,39 @@ export function TafelMasten() {
 
   const catalogRef = useRef(catalog);
   catalogRef.current = catalog;
+  const wasEnabledRef = useRef(enabled);
+  const wasActiveRef = useRef(enabled && isWide && !reducedMotion);
 
-  useEffect(() => {
-    return () => {
-      for (const timer of Object.values(flickerTimersRef.current)) {
-        if (timer !== undefined) {
-          clearTimeout(timer);
-        }
+  const clearFlickerTimers = useCallback(() => {
+    for (const timer of Object.values(flickerTimersRef.current)) {
+      if (timer !== undefined) {
+        clearTimeout(timer);
       }
-      flickerTimersRef.current = {};
-    };
+    }
+    flickerTimersRef.current = {};
   }, []);
 
   useEffect(() => {
+    return () => {
+      clearFlickerTimers();
+    };
+  }, [clearFlickerTimers]);
+
+  useEffect(() => {
     if (!enabled) {
+      clearFlickerTimers();
+      wasEnabledRef.current = false;
+      wasActiveRef.current = false;
       return;
     }
+
+    const isActive = enabled && isWide && !reducedMotion;
+    if (!wasEnabledRef.current || (isActive && !wasActiveRef.current)) {
+      clearFlickerTimers();
+      setSlots((prev) => rescheduleSlots(prev, Date.now()));
+    }
+    wasEnabledRef.current = true;
+    wasActiveRef.current = isActive;
 
     const timer = setInterval(() => {
       const now = Date.now();
@@ -115,6 +145,11 @@ export function TafelMasten() {
       const canRotate = enabled && isWide && !reducedMotion && !hidden;
 
       setSlots((prev) => {
+        if (!canRotate) {
+          const anyDue = SLOT_KEYS.some((key) => now >= prev[key].due);
+          return anyDue ? rescheduleSlots(prev, now) : prev;
+        }
+
         let changed = false;
         const next: SlotsState = { ...prev };
         let advancedSeries = false;
@@ -125,10 +160,6 @@ export function TafelMasten() {
             continue;
           }
           changed = true;
-          if (!canRotate) {
-            next[key] = { ...slot, due: now + ROTATION_PERIOD_MS };
-            continue;
-          }
 
           const format = SLOT_FORMAT[key];
           const partnerKey = SLOT_PARTNER[key];
@@ -138,6 +169,7 @@ export function TafelMasten() {
             catalogRef.current[format],
             nextStep,
             partnerId,
+            slot.currentId,
           );
           const nextId = nextEntry?.id ?? null;
           const didChangeEntry = nextId !== null && nextId !== slot.currentId;
@@ -183,7 +215,7 @@ export function TafelMasten() {
     }, TICK_INTERVAL_MS);
 
     return () => clearInterval(timer);
-  }, [enabled, isWide, reducedMotion]);
+  }, [enabled, isWide, reducedMotion, clearFlickerTimers]);
 
   if (!enabled) {
     return null;

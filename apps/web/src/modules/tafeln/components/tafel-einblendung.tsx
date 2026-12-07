@@ -1,6 +1,14 @@
-import { X } from "lucide-react";
-import { Dialog as RadixDialog } from "radix-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../../ui";
 import {
   buildTafelnByFormat,
   pickEinblendungEntry,
@@ -53,47 +61,40 @@ export function TafelEinblendung() {
   }
 
   return (
-    <RadixDialog.Root open={open} onOpenChange={setOpen}>
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="tafel-einblendung__backdrop tafel-world" />
-        <div className="tafel-einblendung__wrap tafel-world">
-          <RadixDialog.Content className="tafel-einblendung__panel">
-            <div className="tafel-einblendung__head">
-              <RadixDialog.Title className="tafel-einblendung__title">
-                IBSO-Tafel
-              </RadixDialog.Title>
-              <RadixDialog.Description className="sr-only">
-                Aktuelle Durchsage aus dem IBSO-Tafelnetz.
-              </RadixDialog.Description>
-              <RadixDialog.Close
-                type="button"
-                aria-label="Tafel schließen"
-                className="tafel-einblendung__close-icon"
-              >
-                <X className="h-5 w-5" strokeWidth={2.5} aria-hidden="true" />
-              </RadixDialog.Close>
-            </div>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent
+        data-theme="dark"
+        className="tafel-einblendung__panel tafel-world"
+      >
+        <DialogHeader className="tafel-einblendung__head">
+          <DialogTitle className="tafel-einblendung__title">
+            IBSO-Tafel
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Aktuelle Durchsage aus dem IBSO-Tafelnetz.
+          </DialogDescription>
+        </DialogHeader>
 
-            <div className="tafel-einblendung__stage">
-              <TafelCard
-                entry={selectedEntry}
-                showGlare={!reducedMotion}
-                showBar={false}
-                onInteract={() => setOpen(false)}
-              />
-            </div>
-
-            <div className="tafel-einblendung__foot">
-              <RadixDialog.Close
-                type="button"
-                className="tafel-einblendung__close-btn"
-              >
-                Schließen
-              </RadixDialog.Close>
-            </div>
-          </RadixDialog.Content>
+        <div className="tafel-einblendung__stage">
+          <TafelCard
+            entry={selectedEntry}
+            showGlare={!reducedMotion}
+            showBar={false}
+            onInteract={() => setOpen(false)}
+          />
         </div>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
+
+        <DialogFooter className="tafel-einblendung__foot">
+          <DialogClose asChild>
+            <Button
+              variant="primary"
+              className="tafel-einblendung__close-btn w-full"
+            >
+              Schließen
+            </Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

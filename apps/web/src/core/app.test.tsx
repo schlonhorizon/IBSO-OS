@@ -47,6 +47,10 @@ describe("App & Shell", () => {
     const headerEnd = html.indexOf("</header>");
     const headerHtml = html.slice(headerStart, headerEnd);
     expect(headerHtml).toContain('aria-label="Mainframe-Verbindung"');
+    // Bedienelemente-Container darf auf 320 px umbrechen statt überzulaufen.
+    expect(headerHtml).toContain(
+      "ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 xl:ml-0",
+    );
   });
 
   it("rendert die Bausteine-Übersicht /ui mit allen Varianten", () => {

@@ -4,6 +4,8 @@ import type {
   TafelProfile,
   TafelSeries,
 } from "@ibso/shared";
+import type { RouteObject } from "react-router";
+import { modules as registeredModules, type WebModule } from "../../modules";
 
 export type TafelFormat = "s" | "m" | "l";
 
@@ -129,9 +131,9 @@ export const SLOT_PARTNER: Record<TafelSlotKey, TafelSlotKey> = {
 export interface EmployeeOfMonth {
   name: string;
   count: number;
-  slug: string | null;
-  photo: string | null;
-  href: string;
+  slug: string;
+  photo: string;
+  href?: string;
 }
 
 export interface SeriesFreeInfo {
@@ -178,7 +180,7 @@ export type TafelEntry =
       isData: true;
       seriesCode: number;
       freeCount: number;
-      href: string;
+      href?: string;
     }
   | { id: "steel"; format: "l"; tone: "stripes"; isData: false }
   | { id: "arbeit"; format: "l"; tone: "dots"; isData: false }
@@ -187,10 +189,10 @@ export type TafelEntry =
       format: "l";
       tone: "blueprint";
       isData: false;
-      href: string;
+      href?: string;
     }
   | { id: "meldung"; format: "l"; tone: "alert"; isData: false }
-  | { id: "stempel"; format: "l"; tone: "stamp"; isData: false; href: string }
+  | { id: "stempel"; format: "l"; tone: "stamp"; isData: false; href?: string }
   | { id: "ueberstunden"; format: "l"; tone: "dusk"; isData: false };
 
 export interface LaufbandItem {
@@ -208,7 +210,88 @@ export function groupOf(code: number): number {
   return Math.floor(code / 1000) * 1000;
 }
 
-export function latestNorm(norms: readonly TafelNorm[]): TafelNorm | null {
+function normalizeRoutePath(path: string): string {
+  const clean = path.split("?")[0]?.trim() ?? "";
+  if (!clean || clean === "/") {
+    return "/";
+  }
+  return clean.startsWith("/") ? clean : `/${clean}`;
+}
+
+function joinRoutePath(parent: string, child: string): string {
+  if (child.startsWith("/")) {
+    return normalizeRoutePath(child);
+  }
+  const base = parent === "/" ? "" : parent.replace(/\/+$/, "");
+  const suffix = child.replace(/^\/+/, "");
+  return normalizeRoutePath(`${base}/${suffix}`);
+}
+
+function collectRoutes(
+  routes: readonly RouteObject[],
+  parentPath: string,
+  out: Set<string>,
+): void {
+  for (const route of routes) {
+    const currentPath =
+      typeof route.path === "string" && route.path.length > 0
+        ? joinRoutePath(parentPath, route.path)
+        : parentPath;
+    if (typeof route.path === "string" && route.path.length > 0) {
+      out.add(currentPath);
+    }
+    if (route.children && route.children.length > 0) {
+      collectRoutes(route.children, currentPath, out);
+    }
+  }
+}
+
+export function collectRegisteredRoutePaths(
+  moduleList: readonly WebModule[] = registeredModules,
+): ReadonlySet<string> {
+  const paths = new Set<string>(["/", "/ui"]);
+  for (const mod of moduleList) {
+    collectRoutes(mod.routes, "", paths);
+  }
+  return paths;
+}
+
+export function isRouteAvailable(
+  targetPath: string,
+  availableRoutes: ReadonlySet<string>,
+): boolean {
+  const pathname = normalizeRoutePath(targetPath);
+  if (availableRoutes.has(pathname)) {
+    return true;
+  }
+  const targetSegments = pathname.split("/").filter(Boolean);
+  for (const pattern of availableRoutes) {
+    if (!pattern.includes(":")) {
+      continue;
+    }
+    const patternSegments = normalizeRoutePath(pattern)
+      .split("/")
+      .filter(Boolean);
+    if (patternSegments.length !== targetSegments.length) {
+      continue;
+    }
+    const matches = patternSegments.every(
+      (segment, idx) =>
+        segment.startsWith(":") || segment === targetSegments[idx],
+    );
+    if (matches) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function latestNorm(
+  norms: readonly TafelNorm[] | null,
+): TafelNorm | null {
+  if (!norms) {
+    return null;
+  }
   let latest: TafelNorm | null = null;
   for (const norm of norms) {
     if (!latest || norm.id > latest.id) {
@@ -218,10 +301,10 @@ export function latestNorm(norms: readonly TafelNorm[]): TafelNorm | null {
   return latest;
 }
 
-function resolveProfile(
+function resolveProfileWithPhoto(
   profiles: readonly TafelProfile[],
   norm: TafelNorm,
-): { name: string; slug: string | null; photo: string | null } | null {
+): { name: string; slug: string; photo: string } | null {
   const byId =
     norm.createdById !== null
       ? profiles.find((p) => p.id === norm.createdById)
@@ -240,43 +323,43 @@ function resolveProfile(
         )
       : undefined);
 
-  if (matched) {
-    const photo = matched.photo.trim() || `/team/${matched.slug}.jpg`;
-    return { name: matched.name, slug: matched.slug, photo };
+  if (!matched) {
+    return null;
   }
 
-  if (embedded) {
-    const photo = embedded.photo.trim() || `/team/${embedded.slug}.jpg`;
-    return { name: embedded.name, slug: embedded.slug, photo };
+  const slug = matched.slug.trim();
+  const photo = matched.photo.trim();
+  if (!slug || !photo) {
+    return null;
   }
 
-  if (rawName) {
-    return { name: rawName, slug: null, photo: null };
-  }
-
-  return null;
+  return { name: matched.name, slug, photo };
 }
 
 export function employeeOfMonth(
-  norms: readonly TafelNorm[],
-  profiles: readonly TafelProfile[],
+  norms: readonly TafelNorm[] | null,
+  profiles: readonly TafelProfile[] | null,
   now: Date = new Date(),
 ): EmployeeOfMonth | null {
+  if (!norms || !profiles || norms.length === 0 || profiles.length === 0) {
+    return null;
+  }
+
   const monthPrefix = now.toISOString().slice(0, 7);
   const tally = new Map<
     string,
-    { name: string; slug: string | null; photo: string | null; count: number }
+    { name: string; slug: string; photo: string; count: number }
   >();
 
   for (const norm of norms) {
     if (!norm.createdAt.startsWith(monthPrefix)) {
       continue;
     }
-    const resolved = resolveProfile(profiles, norm);
+    const resolved = resolveProfileWithPhoto(profiles, norm);
     if (!resolved) {
       continue;
     }
-    const key = (resolved.slug ?? resolved.name).toLowerCase();
+    const key = resolved.slug.toLowerCase();
     const existing = tally.get(key);
     if (existing) {
       existing.count += 1;
@@ -287,8 +370,8 @@ export function employeeOfMonth(
 
   let best: {
     name: string;
-    slug: string | null;
-    photo: string | null;
+    slug: string;
+    photo: string;
     count: number;
   } | null = null;
   for (const entry of tally.values()) {
@@ -306,16 +389,17 @@ export function employeeOfMonth(
     count: best.count,
     slug: best.slug,
     photo: best.photo,
-    href: best.slug
-      ? `/profil/${best.slug}`
-      : `/verzeichnis?autor=${encodeURIComponent(best.name)}`,
+    href: `/profil/${best.slug}`,
   };
 }
 
 export function seriesWithFreeNumbers(
-  series: readonly TafelSeries[],
-  norms: readonly TafelNorm[],
+  series: readonly TafelSeries[] | null,
+  norms: readonly TafelNorm[] | null,
 ): SeriesFreeInfo[] {
+  if (!series || !norms) {
+    return [];
+  }
   const result: SeriesFreeInfo[] = [];
   for (const item of series) {
     const used = new Set<number>();
@@ -332,8 +416,10 @@ export function seriesWithFreeNumbers(
   return result;
 }
 
-export function emptyGroup(series: readonly TafelSeries[]): number | null {
-  if (series.length === 0) {
+export function emptyGroup(
+  series: readonly TafelSeries[] | null,
+): number | null {
+  if (!series || series.length === 0) {
     return null;
   }
   const used = new Set(series.map((s) => groupOf(s.code)));
@@ -348,12 +434,16 @@ export function emptyGroup(series: readonly TafelSeries[]): number | null {
 export interface BuildCatalogOptions {
   now?: Date;
   pickSeriesIndex?: (length: number) => number;
+  availableRoutes?: ReadonlySet<string>;
 }
 
 export function buildTafelnByFormat(
   data: TafelDataSnapshot,
   options: BuildCatalogOptions = {},
 ): Record<TafelFormat, TafelEntry[]> {
+  const availableRoutes =
+    options.availableRoutes ?? collectRegisteredRoutePaths();
+
   const s: TafelEntry[] = [
     { id: "lkw", format: "s", tone: "green", isData: false },
     { id: "drink", format: "s", tone: "yellow", isData: false },
@@ -388,12 +478,16 @@ export function buildTafelnByFormat(
   const m: TafelEntry[] = [];
   const topEmployee = employeeOfMonth(data.norms, data.profiles, options.now);
   if (topEmployee) {
+    const profileHref =
+      topEmployee.href && isRouteAvailable(topEmployee.href, availableRoutes)
+        ? topEmployee.href
+        : undefined;
     m.push({
       id: "mdm",
       format: "m",
       tone: "orange",
       isData: true,
-      employee: topEmployee,
+      employee: { ...topEmployee, href: profileHref },
     });
   }
 
@@ -411,6 +505,9 @@ export function buildTafelnByFormat(
       : Math.floor(Math.random() * freeList.length);
     const chosen = freeList[Math.abs(rawIdx) % freeList.length];
     if (chosen) {
+      const neuHref = isRouteAvailable("/neu", availableRoutes)
+        ? `/neu?reihe=${chosen.code}`
+        : undefined;
       m.push({
         id: "frei",
         format: "m",
@@ -418,10 +515,17 @@ export function buildTafelnByFormat(
         isData: true,
         seriesCode: chosen.code,
         freeCount: chosen.free,
-        href: `/neu?reihe=${chosen.code}`,
+        href: neuHref,
       });
     }
   }
+
+  const verzeichnisHref = isRouteAvailable("/verzeichnis", availableRoutes)
+    ? "/verzeichnis"
+    : undefined;
+  const neuHref = isRouteAvailable("/neu", availableRoutes)
+    ? "/neu"
+    : undefined;
 
   const l: TafelEntry[] = [
     { id: "steel", format: "l", tone: "stripes", isData: false },
@@ -431,10 +535,16 @@ export function buildTafelnByFormat(
       format: "l",
       tone: "blueprint",
       isData: false,
-      href: "/verzeichnis",
+      href: verzeichnisHref,
     },
     { id: "meldung", format: "l", tone: "alert", isData: false },
-    { id: "stempel", format: "l", tone: "stamp", isData: false, href: "/neu" },
+    {
+      id: "stempel",
+      format: "l",
+      tone: "stamp",
+      isData: false,
+      href: neuHref,
+    },
     { id: "ueberstunden", format: "l", tone: "dusk", isData: false },
   ];
 
@@ -445,15 +555,34 @@ export function selectTafelForSlot(
   list: readonly TafelEntry[],
   step: number,
   partnerId: TafelId | null,
+  currentId: TafelId | null = null,
 ): TafelEntry | null {
   if (list.length === 0) {
     return null;
   }
-  let index = ((step % list.length) + list.length) % list.length;
-  if (list.length > 1 && partnerId !== null && list[index]?.id === partnerId) {
-    index = (index + 1) % list.length;
+  const startIndex = ((step % list.length) + list.length) % list.length;
+  if (list.length === 1) {
+    return list[0] ?? null;
   }
-  return list[index] ?? null;
+
+  // Bevorzuge eine Tafel, die sich sowohl vom Partner als auch von der aktuellen unterscheidet.
+  for (let offset = 0; offset < list.length; offset++) {
+    const candidate = list[(startIndex + offset) % list.length];
+    if (candidate && candidate.id !== partnerId && candidate.id !== currentId) {
+      return candidate;
+    }
+  }
+
+  // Bei genau zwei Tafeln (z. B. lkw + drink ohne API-Daten) belegt der Partner
+  // die einzige Alternative: trotzdem wechseln statt einzufrieren.
+  for (let offset = 0; offset < list.length; offset++) {
+    const candidate = list[(startIndex + offset) % list.length];
+    if (candidate && candidate.id !== currentId) {
+      return candidate;
+    }
+  }
+
+  return list[startIndex] ?? null;
 }
 
 export function toLaufbandItem(entry: TafelEntry): LaufbandItem {
@@ -547,7 +676,9 @@ export function toLaufbandItem(entry: TafelEntry): LaufbandItem {
       return {
         id: entry.id,
         tone: entry.tone,
-        text: "Förderband-Spaghetti? Nicht mit uns. → Verzeichnis",
+        text: entry.href
+          ? "Förderband-Spaghetti? Nicht mit uns. → Verzeichnis"
+          : "Förderband-Spaghetti? Nicht mit uns.",
         href: entry.href,
       };
     case "meldung":
@@ -560,7 +691,9 @@ export function toLaufbandItem(entry: TafelEntry): LaufbandItem {
       return {
         id: entry.id,
         tone: entry.tone,
-        text: "Heute schon genormt? + Neue Norm",
+        text: entry.href
+          ? "Heute schon genormt? + Neue Norm"
+          : "Heute schon genormt?",
         href: entry.href,
       };
     case "ueberstunden":

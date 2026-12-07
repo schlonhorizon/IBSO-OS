@@ -35,9 +35,9 @@ export function DialogContent({
           {children}
           <RadixDialog.Close
             aria-label="Dialog schließen"
-            className="absolute top-4 right-4 inline-flex h-9 w-9 items-center justify-center border-[length:var(--border-mid)] border-line bg-transparent text-fg-dim fx-transition-fast hover:border-neon hover:text-fg"
+            className="absolute top-3 right-3 inline-flex h-11 w-11 items-center justify-center border-[length:var(--border-mid)] border-line bg-transparent text-fg-dim fx-transition-fast hover:border-neon hover:text-fg"
           >
-            <X className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+            <X className="h-5 w-5" strokeWidth={2.5} aria-hidden="true" />
           </RadixDialog.Close>
         </RadixDialog.Content>
       </div>
@@ -51,7 +51,7 @@ export function DialogHeader({
 }: ComponentPropsWithoutRef<"div">) {
   return (
     <div
-      className={cn("mb-5 pr-10 flex flex-col gap-1.5", className)}
+      className={cn("mb-5 pr-12 flex flex-col gap-1.5", className)}
       {...props}
     />
   );
