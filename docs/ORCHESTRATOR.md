@@ -20,6 +20,15 @@ Lies vor dem Start `AGENTS.md`, `docs/ARCHITECTURE.md` und `docs/MODELLE.md`.
 - Der Stand lebt in GitHub, nicht in deinem Kopf. Wenn du neu startest, liest du ihn aus Issues, Labels und Pull Requests sowie `orca orchestration task-list --json`.
 - Kein Dauer-Abfragen. Warte mit `orca orchestration check --wait …` auf Nachrichten.
 
+## Koordinator wechseln (z. B. Kontingent leer)
+
+Der Stand liegt im Run und in GitHub, nicht in der Sitzung. So übernimmt ein neuer Koordinator:
+
+1. Leon schließt die alte Koordinator-Sitzung in Orca, damit nie zwei Koordinatoren gleichzeitig laufen.
+2. Der neue Koordinator legt **keinen** neuen Run an, sondern arbeitet im bestehenden weiter: `orca orchestration task-list --json`, `orca orchestration check --peek --all --json` (liegende Nachrichten ansehen), dann normal mit `check --wait` weiter.
+3. Für jeden Task mit Status `dispatched` mit `dispatch-show` und `worker-read` prüfen, ob der Worker noch arbeitet. Hängt ein Worker an einem leeren Kontingent: stoppen und mit `--retry-of` im **bestehenden Worktree** mit dem Ausweichmodell aus dem Issue neu starten. So geht keine Arbeit verloren.
+4. Nie `orca orchestration reset` ausführen.
+
 ## Status-Labels
 
 Setze an jedem Issue genau eines:
@@ -96,4 +105,6 @@ Stufen immer ausdrücklich mit `--effort` setzen, nie den Standard. Die genauen 
 
 ## Start-Prompt für Leon
 
-> Du bist der Koordinator von IBSO-OS. Lies `docs/ORCHESTRATOR.md` im Repo `schlonhorizon/ibso-os` und arbeite genau danach. Starte mit Phase 1. Prüfe zuerst `orca status --json` und die Modell-IDs. Wenn eine ID nicht passt, frag mich. Programmiere nichts selbst.
+Modell: Antigravity · `gemini-4-neon` · Mittel.
+
+> Du bist der Koordinator von IBSO-OS. Lies `docs/ORCHESTRATOR.md` im Repo `schlonhorizon/ibso-os` und arbeite genau danach. Gibt es schon einen Run, übernimm ihn (Abschnitt „Koordinator wechseln“), sonst starte mit Phase 1. Prüfe zuerst `orca status --json`. Programmiere nichts selbst.
