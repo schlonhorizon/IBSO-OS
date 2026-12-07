@@ -83,6 +83,7 @@ describe("Web-Auslieferung", () => {
     await mkdir(join(webRoot, "assets"));
     await writeFile(join(webRoot, "index.html"), index);
     await writeFile(join(webRoot, "assets", "app.css"), "body {}");
+    await writeFile(join(webRoot, "assets", "app-abcdefgh.js"), "export {};");
   });
 
   afterAll(() => rm(webRoot, { recursive: true, force: true }));
@@ -121,6 +122,33 @@ describe("Web-Auslieferung", () => {
     expect(csp).not.toContain("unsafe-inline");
     expect(css.headers.get("Content-Type")).toContain("text/css");
     expect(await css.text()).toBe("body {}");
+  });
+
+  it("liefert den SPA-Fallback auch für Pfade mit Punkten", async () => {
+    const response = await createTestApp({ webRoot }).request("/norm/1101.1");
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(index);
+  });
+
+  it("cached gehashte Assets dauerhaft und die SPA-Seite nicht", async () => {
+    const app = createTestApp({ webRoot });
+    const asset = await app.request("/assets/app-abcdefgh.js");
+    expect(asset.headers.get("Cache-Control")).toBe(
+      "public, max-age=31536000, immutable",
+    );
+    for (const path of ["/", "/index.html", "/norm/1101.1"]) {
+      expect((await app.request(path)).headers.get("Cache-Control")).toBe(
+        "no-store",
+      );
+    }
+    expect(
+      (await app.request("/assets/app.css")).headers.get("Cache-Control"),
+    ).toBeNull();
+    expect(
+      (await app.request("/assets/missing-abcdefgh.js")).headers.get(
+        "Cache-Control",
+      ),
+    ).toBeNull();
   });
 
   it.each(["/api", "/api/unbekannt", "/assets/fehlt.css"])(

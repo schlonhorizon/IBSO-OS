@@ -16,6 +16,15 @@ const dataDir =
     : "/data");
 const { sqlite, db } = initializeDatabase(dataDir);
 
+if (
+  Boolean(process.env.TEMP_BASIC_AUTH_USER) !==
+  Boolean(process.env.TEMP_BASIC_AUTH_PASSWORD)
+) {
+  console.warn(
+    "Warnung: TEMP_BASIC_AUTH_USER und TEMP_BASIC_AUTH_PASSWORD müssen beide gesetzt sein; der Passwortschutz ist deaktiviert.",
+  );
+}
+
 const app = createApp({
   db,
   webRoot: isDevelopment
