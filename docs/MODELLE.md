@@ -11,7 +11,7 @@ Stand: Dezember 2026. Modelle ändern sich schnell; wenn ein Modell nicht mehr v
 | **Claude (Hauptabo)** | Opus 5.5, Sonnet 5.5 (Reviews: Opus 5.5 · Hoch) | Leon braucht es täglich für anderes. **Schonen.** Nur Planung, Issues schreiben, Abnahme der kritischen Pull Requests, Hilfe wenn ein Agent festhängt. |
 | **Codex (ChatGPT)** | GPT-6.2 Sol, GPT-6.2 Astra, Terra, Luna | Arbeitstier für Server, Datenbank, Sicherheit, Logik. |
 | **Antigravity – Gemini** | Gemini 4 Neon, Hydrogen, Carbon | Arbeitstier für große Umbauten mit vielen Routine-Änderungen (Orchestrator: Neon plant, Hydrogen setzt um) und für kreative Oberflächen. Denkstufen: niedrig, mittel, hoch. |
-| **Antigravity – Claude** | Claude Opus 5.5, Sonnet 5.5 (Aufwand: Standard, Niedrig, Mittel, Hoch) | Eigenes Kontingent, unabhängig vom Hauptabo. Für Gestaltung mit Geschmack und saubere Oberflächen. |
+| **Antigravity – Claude** | Claude Opus 5.5, Sonnet 5.5 (Aufwand: Standard, Niedrig, Mittel, Hoch) | Eigenes, **kleines** Kontingent (reicht für etwa eine größere Aufgabe pro 5 Stunden). Nur für Gestaltung mit Geschmack: #3 und als Ausweichmodell bei Optik-Aufgaben. Kein Koordinator, keine Reviews. |
 
 ## Stufen in den Tools
 
@@ -43,7 +43,7 @@ Stand: Dezember 2026. Modelle ändern sich schnell; wenn ein Modell nicht mehr v
   - Tests schreiben, Routine-Änderungen: dasselbe Modell wie der Hauptagent, eine Stufe niedriger.
   - Nie eine höhere Stufe als der Hauptagent selbst.
 - Im Hauptabo Claude (Claude Code) keine Subagenten-Fächer starten.
-- Der **Koordinator in Orca** (Anleitung: `docs/ORCHESTRATOR.md`) läuft auf **Antigravity · Claude Sonnet 5.5 · Aufwand Mittel** (Hoch, wenn er Rückfragen oder Reviews schlecht beurteilt). Opus 5.5 geht auch, verbraucht aber dasselbe Antigravity-Claude-Kontingent, das #3 und #6 brauchen. Nie im Hauptabo. Er verteilt nach der Tabelle unten: höchstens drei Agents gleichzeitig, nie zwei im selben Modul.
+- Der **Koordinator in Orca** (Anleitung: `docs/ORCHESTRATOR.md`) läuft auf **Antigravity · Gemini Neon · Mittel**. Nie im Hauptabo und nie auf Claude in Antigravity: Dieses Kontingent ist klein (am 7.12. nach etwa 45 Minuten Koordinator plus Opus-Worker leer) und bleibt den Gestaltungsaufgaben vorbehalten. Er verteilt nach der Tabelle unten: höchstens drei Agents gleichzeitig, nie zwei im selben Modul.
 
 ## Zuordnung der Issues
 
@@ -54,7 +54,7 @@ Stand: Dezember 2026. Modelle ändern sich schnell; wenn ein Modell nicht mehr v
 | #3 Design-System und Shell | Antigravity · Claude Opus 5.5 · Hoch | Antigravity · Neon hoch | Codex · Sol medium, Leon schaut drauf |
 | #4 Anmeldung | Codex · Sol · xhigh | Codex · Astra · low | Claude Hauptabo · Opus 5.5 · Hoch |
 | #5 Modul Normen | Antigravity · Orchestrator (Neon hoch + Hydrogen) | Codex · Sol · high | Codex · Sol medium |
-| #6 Modul Team | Antigravity · Claude Sonnet 5.5 · Mittel | Antigravity · Hydrogen hoch | Codex · Sol medium |
+| #6 Modul Team | Antigravity · Gemini Hydrogen · Hoch | Codex · Sol · medium | Codex · Sol medium |
 | #7 Modul Tafeln | Antigravity · Neon hoch | Antigravity · Claude Opus 5.5 · Hoch | Codex · Sol medium, Leon schaut drauf |
 | #8 Import und Umschalten | Codex · Sol · high | Antigravity · Claude Opus 5.5 · Hoch | Claude Hauptabo · Opus 5.5 · Hoch |
 | #9 Coins und Shop | Codex · Sol · medium | Antigravity · Orchestrator | Antigravity · Neon mittel |
@@ -70,8 +70,8 @@ Phase 3 (#9 bis #12) ist vorläufig und wird beim Verfeinern der Issues bestäti
 ### Spuren in Phase 1 und 2
 
 - **Codex:** #1 → #2 (+ #17 klein nebenbei) → #4 → #8
-- **Antigravity Gemini:** #13 → #14 (jederzeit, sobald Spielstand da) · #5 → #7
-- **Antigravity Claude:** #3 → #6
+- **Antigravity Gemini:** Koordinator · #13 → #14 · #5 → #6 → #7
+- **Antigravity Claude:** #3 (sonst nichts, Kontingent ist klein)
 - **Claude Hauptabo:** Reviews von #1, #4, #8
 
 So laufen bis zu drei Agents gleichzeitig, jeder in einem eigenen Kontingent.
