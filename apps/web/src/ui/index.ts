@@ -79,6 +79,7 @@ export {
   type ToastInput,
   ToastProvider,
   type ToastVariant,
+  useOptionalToast,
   useToast,
 } from "./toast";
 export { Toggle, type ToggleProps } from "./toggle";

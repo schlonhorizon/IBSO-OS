@@ -65,7 +65,29 @@ export function Shell({
       ? "Zum hellen Modus wechseln"
       : "Zum dunklen Modus wechseln";
 
-  return (
+  const shellModules = modules.filter((module) => module.shell !== undefined);
+  const headerControls = shellModules.flatMap((module) =>
+    module.shell?.headerControl
+      ? [{ id: module.id, Component: module.shell.headerControl }]
+      : [],
+  );
+  const belowHeaderSlots = shellModules.flatMap((module) =>
+    module.shell?.belowHeader
+      ? [{ id: module.id, Component: module.shell.belowHeader }]
+      : [],
+  );
+  const overlaySlots = shellModules.flatMap((module) =>
+    module.shell?.overlay
+      ? [{ id: module.id, Component: module.shell.overlay }]
+      : [],
+  );
+  const providers = shellModules.flatMap((module) =>
+    module.shell?.Provider
+      ? [{ id: module.id, Provider: module.shell.Provider }]
+      : [],
+  );
+
+  const shellTree = (
     <div className="flex min-h-screen flex-col">
       <a
         href="#main-content"
@@ -123,7 +145,10 @@ export function Shell({
               data-slot="tafel-control"
               className="flex shrink-0 items-center empty:hidden"
             >
-              {tafelControl}
+              {tafelControl ??
+                headerControls.map(({ id, Component }) => (
+                  <Component key={id} />
+                ))}
             </div>
 
             <button
@@ -152,6 +177,14 @@ export function Shell({
         <div className="fx-neonline" aria-hidden="true" />
       </header>
 
+      {belowHeaderSlots.map(({ id, Component }) => (
+        <Component key={id} />
+      ))}
+
+      {overlaySlots.map(({ id, Component }) => (
+        <Component key={id} />
+      ))}
+
       <main
         id="main-content"
         tabIndex={-1}
@@ -171,5 +204,10 @@ export function Shell({
         </div>
       </footer>
     </div>
+  );
+
+  return providers.reduceRight<ReactNode>(
+    (acc, { id, Provider }) => <Provider key={id}>{acc}</Provider>,
+    shellTree,
   );
 }

@@ -2,6 +2,20 @@ import { z } from "zod";
 
 export * from "./auth.ts";
 export type { EventType } from "./events.ts";
+export {
+  type TafelAuthor,
+  type TafelDataSnapshot,
+  type TafelNorm,
+  type TafelProfile,
+  type TafelSeries,
+  tafelAuthorSchema,
+  tafelNormListSchema,
+  tafelNormSchema,
+  tafelProfileListSchema,
+  tafelProfileSchema,
+  tafelSeriesListSchema,
+  tafelSeriesSchema,
+} from "./tafeln.ts";
 
 export const pingSchema = z.object({
   status: z.literal("ok"),
