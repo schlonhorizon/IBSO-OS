@@ -1,19 +1,25 @@
 import { extname } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
-import type { Ping } from "@ibso/shared";
 import { Hono } from "hono";
 import { basicAuth } from "hono/basic-auth";
 import { secureHeaders } from "hono/secure-headers";
-import { modules } from "../modules.ts";
+import type { AppDatabase } from "../db/client.ts";
+import * as ping from "../modules/ping/index.ts";
+import { createEventEmitter } from "./events.ts";
+
+export type AppEnv = {
+  Variables: { emit: ReturnType<typeof createEventEmitter> };
+};
 
 interface AppOptions {
+  db: AppDatabase;
   webRoot?: string;
   username?: string;
   password?: string;
 }
 
-export function createApp({ webRoot, username, password }: AppOptions = {}) {
-  const app = new Hono()
+export function createApp({ db, webRoot, username, password }: AppOptions) {
+  const app = new Hono<AppEnv>()
     .use(
       "*",
       secureHeaders({
@@ -47,14 +53,13 @@ export function createApp({ webRoot, username, password }: AppOptions = {}) {
     );
   }
 
-  const api = new Hono().get("/ping", (c) =>
-    c.json({ status: "ok" } satisfies Ping),
-  );
-  for (const { id, router } of modules) {
-    api.route(`/${id}`, router);
-  }
-
-  const routes = app.route("/api", api);
+  const emit = createEventEmitter(db);
+  const routes = app
+    .use("/api/*", async (c, next) => {
+      c.set("emit", emit);
+      await next();
+    })
+    .route("/api/ping", ping.router);
   routes.notFound((c) =>
     c.json(
       { error: { code: "not_found", message: "Seite nicht gefunden." } },

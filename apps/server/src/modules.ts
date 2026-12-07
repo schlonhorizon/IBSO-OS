@@ -1,11 +1,12 @@
-import type { Hono } from "hono";
+import type { EventType } from "@ibso/shared";
+import type { StoredEvent } from "./db/schema.ts";
+import { manifest as ping } from "./modules/ping/index.ts";
 
 export interface ServerModule {
   id: string;
-  router: Hono;
   subscriptions: Readonly<
-    Record<string, (event: unknown) => void | Promise<void>>
+    Partial<Record<EventType, (event: StoredEvent) => void | Promise<void>>>
   >;
 }
 
-export const modules: readonly ServerModule[] = [];
+export const modules: readonly ServerModule[] = [ping];
