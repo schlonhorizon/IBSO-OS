@@ -1,0 +1,237 @@
+/* IBSO – Design-Tokens
+   Quelle: legacy/public/app.css (Corporate Design der alten Seite).
+   Hauptfarbe #FF6600 · Akzent #00A0FF · Schwarz · Weiß · Anthrazit · Neon-Fachwerk.
+
+   Regeln (docs/ARCHITECTURE.md §10):
+   - Farben, Abstände und Effekte nur über diese Tokens.
+   - Jeder Effekt hängt an einem Token. `--glow: none` nimmt das Leuchten überall raus,
+     `--shadow-hard: none` die harten Schatten.
+   - Modus über `data-theme` ("dark" | "light") auf <html>. Das Attribut wirkt auch
+     verschachtelt, z. B. ist die Kopfleiste in beiden Modi dunkel.
+   - Die Modus-Blöcke stehen in :where() (Spezifität 0), damit Überschreibungen wie
+     `:root { --glow: none }` immer greifen. */
+
+@font-face {
+  font-family: "Archivo";
+  src: url("/fonts/archivo-var.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Plex Mono";
+  src: url("/fonts/plexmono-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Plex Mono";
+  src: url("/fonts/plexmono-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* ---------- Grundwerte (in beiden Modi gleich) ---------- */
+:root {
+  --orange: #ff6600;
+  --neon: #ffc27a; /* heller Kern der Leuchtlinien */
+  --blue: #00a0ff;
+  --black: #0d0e0f;
+  --white: #f5f5f2;
+  --anthracite: #383e42; /* RAL 7016 */
+  --on-orange: #0d0e0f;
+  --on-blue: #0d0e0f;
+
+  /* Ränder und Form */
+  --border: 3px;
+  --border-thin: 1px;
+  --border-mid: 2px;
+  --stripe: 6px; /* Markierungsstreifen links an Kacheln */
+
+  /* Schriften (lokal, keine CDNs) */
+  --font: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --mono: "Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --stretch-wide: 112%;
+  --stretch-wider: 125%;
+
+  /* Abstände in 8-px-Schritten */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+  --space-8: 64px;
+  --content-width: 1280px;
+  --head-height: 72px;
+
+  /* Bewegung */
+  --dur-fast: 80ms;
+  --dur: 150ms;
+  --dur-slow: 300ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --lift: -3px; /* Anheben beim Hover, nur über transform */
+  --nudge: -2px; /* schräges Anheben zum harten Schatten */
+}
+
+/* ---------- Dunkel (Standard) ---------- */
+:where(:root),
+:where([data-theme="dark"]) {
+  color-scheme: dark;
+  --bg: #0d0e0f;
+  --surface: #16191b;
+  --surface-2: #293033;
+  --hover: #1f2427;
+  --text: #f5f5f2;
+  --text-dim: #a9b0b4;
+  --text-faint: #959da1; /* alt #6b7378, angehoben für 4.5:1 */
+  --line: #383e42;
+  --line-soft: #293033;
+  --strong: #f5f5f2;
+  --input-bg: #0d0e0f;
+  --tile-bg: #16191b; /* Kacheln sind im Dunkelmodus dunkel */
+  --tile-ink: #f5f5f2;
+  --tile-dim: #a9b0b4;
+  --tile-frame: #0d0e0f;
+  --grid: rgb(255 255 255 / 0.035);
+  --truss-line: rgb(255 102 0 / 0.07);
+  --accent-text: #ff6600;
+  --link: #00a0ff;
+  --danger: #ff8a8a;
+  --on-danger: #0d0e0f;
+  --success: #6fdc8c;
+  --overlay: rgb(0 0 0 / 0.75);
+
+  --glow:
+    0 0 4px rgb(255 194 122 / 0.9), 0 0 14px rgb(255 102 0 / 0.75),
+    0 0 34px rgb(255 102 0 / 0.4);
+  --glow-soft: 0 0 10px rgb(255 102 0 / 0.45), 0 0 28px rgb(255 102 0 / 0.2);
+  --glow-active:
+    0 0 10px rgb(255 102 0 / 0.45), inset 0 0 10px rgb(255 102 0 / 0.25);
+  --glow-focus: 0 0 14px rgb(0 160 255 / 0.35);
+  --glow-danger: 0 0 6px rgb(255 90 90 / 0.8), 0 0 18px rgb(255 90 90 / 0.5);
+  --glow-success:
+    0 0 6px rgb(111 220 140 / 0.8), 0 0 18px rgb(111 220 140 / 0.45);
+  --text-glow: 0 0 8px rgb(255 102 0 / 0.6), 0 0 22px rgb(255 102 0 / 0.35);
+}
+
+/* ---------- Hell ---------- */
+:where([data-theme="light"]) {
+  color-scheme: light;
+  --bg: #efeee9;
+  --surface: #ffffff;
+  --surface-2: #e2e1db;
+  --hover: #f7f6f2;
+  --text: #0d0e0f;
+  --text-dim: #3f464a;
+  --text-faint: #575e63; /* alt #646b70, angehoben für 4.5:1 */
+  --line: #0d0e0f;
+  --line-soft: #d3d2cc;
+  --strong: #0d0e0f;
+  --input-bg: #ffffff;
+  --tile-bg: #ffffff;
+  --tile-ink: #0d0e0f;
+  --tile-dim: #555c60;
+  --tile-frame: #0d0e0f;
+  --grid: rgb(13 14 15 / 0.05);
+  --truss-line: rgb(255 102 0 / 0.1);
+  --accent-text: #a84300; /* Orange abgedunkelt, damit Text auf Hell lesbar bleibt */
+  --link: #00669f;
+  --danger: #b42323;
+  --on-danger: #ffffff;
+  --success: #1b6b34;
+  --overlay: rgb(13 14 15 / 0.6);
+
+  --glow: 0 0 3px rgb(255 140 50 / 0.8), 0 0 12px rgb(255 102 0 / 0.45);
+  --glow-soft: 0 0 10px rgb(255 102 0 / 0.25);
+  --glow-active:
+    0 0 10px rgb(255 102 0 / 0.3), inset 0 0 8px rgb(255 102 0 / 0.18);
+  --glow-focus: 0 0 12px rgb(0 160 255 / 0.3);
+  --glow-danger: 0 0 10px rgb(198 40 40 / 0.35);
+  --glow-success: 0 0 10px rgb(27 107 52 / 0.3);
+  --text-glow: none;
+}
+
+/* Abgeleitete Tokens: an jeder Modus-Wurzel neu berechnet, damit sie auch
+   verschachtelt (z. B. dunkle Kopfleiste im Hellmodus) stimmen. */
+:where(:root, [data-theme]) {
+  --shadow-hard: 4px 4px 0 var(--strong);
+  --shadow-hard-accent: 4px 4px 0 var(--orange);
+  --shadow-hard-danger: 4px 4px 0 var(--danger);
+  color: var(--text);
+}
+
+/* Hauptschalter: `--glow: none` schaltet auch alle abgeleiteten Leuchteffekte ab,
+   auch in verschachtelten Modus-Wurzeln. (Style-Query: jedes Element sieht den
+   Wert seines Elternelements. Die Modus-Blöcke oben haben per :where() keine
+   Spezifität, deshalb gewinnt dieser Block.) */
+@container style(--glow: none) {
+  * {
+    --glow: none;
+    --glow-soft: none;
+    --glow-active: none;
+    --glow-focus: none;
+    --glow-danger: none;
+    --glow-success: none;
+    --text-glow: none;
+  }
+}
+
+/* „Bewegung reduzieren“: ruhiger Standzustand. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur: 0ms;
+    --dur-slow: 0ms;
+    --lift: 0px;
+    --nudge: 0px;
+  }
+}
+
+/* ---------- Tailwind-Theme auf Basis der Tokens ---------- */
+@theme inline {
+  --color-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --radius-*: initial;
+
+  --color-orange: var(--orange);
+  --color-neon: var(--neon);
+  --color-blue: var(--blue);
+  --color-black: var(--black);
+  --color-white: var(--white);
+  --color-anthracite: var(--anthracite);
+  --color-on-orange: var(--on-orange);
+  --color-on-blue: var(--on-blue);
+  --color-on-danger: var(--on-danger);
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-hover: var(--hover);
+  --color-fg: var(--text);
+  --color-fg-dim: var(--text-dim);
+  --color-fg-faint: var(--text-faint);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-strong: var(--strong);
+  --color-input: var(--input-bg);
+  --color-tile: var(--tile-bg);
+  --color-tile-ink: var(--tile-ink);
+  --color-tile-dim: var(--tile-dim);
+  --color-tile-frame: var(--tile-frame);
+  --color-accent: var(--accent-text);
+  --color-link: var(--link);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-overlay: var(--overlay);
+
+  --font-sans: var(--font);
+  --font-mono: var(--mono);
+
+  --ease-ibso: var(--ease);
+  --default-transition-duration: var(--dur);
+  --default-transition-timing-function: var(--ease);
+}

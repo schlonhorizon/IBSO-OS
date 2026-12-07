@@ -1,0 +1,173 @@
+import { Moon, Sun } from "lucide-react";
+import type { ReactNode } from "react";
+import { Link, NavLink } from "react-router";
+import { modules as registeredModules, type WebModule } from "../modules";
+import { cn } from "../ui";
+import { ErrorBoundary } from "./error-boundary";
+import { MainframeStatus } from "./mainframe-status";
+import { useTheme } from "./theme";
+
+export interface ShellProps {
+  children: ReactNode;
+  modules?: readonly WebModule[];
+  tafelControl?: ReactNode;
+}
+
+interface NavEntry {
+  key: string;
+  to: string;
+  label: string;
+  end?: boolean;
+}
+
+export function buildNavEntries(modules: readonly WebModule[]): NavEntry[] {
+  const fromModules = modules
+    .filter(
+      (
+        module,
+      ): module is WebModule & { menu: NonNullable<WebModule["menu"]> } =>
+        module.menu !== undefined,
+    )
+    .sort((a, b) => a.menu.order - b.menu.order)
+    .map((module) => {
+      const firstPath = module.routes.find((route) => route.path)?.path;
+      const to = firstPath?.startsWith("/") ? firstPath : `/${module.id}`;
+      return {
+        key: module.id,
+        to,
+        label: module.menu.label,
+        end: to === "/",
+      };
+    });
+
+  const hasRootModule = fromModules.some((entry) => entry.to === "/");
+
+  return [
+    ...(hasRootModule
+      ? []
+      : [{ key: "home", to: "/", label: "Übersicht", end: true }]),
+    ...fromModules,
+    { key: "ui", to: "/ui", label: "Bausteine", end: true },
+  ];
+}
+
+export function Shell({
+  children,
+  modules = registeredModules,
+  tafelControl,
+}: ShellProps) {
+  const { theme, toggleTheme } = useTheme();
+  const navEntries = buildNavEntries(modules);
+  const nextThemeLabel =
+    theme === "dark"
+      ? "Zum hellen Modus wechseln"
+      : "Zum dunklen Modus wechseln";
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-60 focus:border-[length:var(--border)] focus:border-blue focus:bg-black focus:px-4 focus:py-2 focus:font-mono focus:text-xs focus:font-bold focus:uppercase focus:text-white"
+      >
+        Zum Inhalt springen
+      </a>
+
+      <header
+        data-theme="dark"
+        className="sticky top-0 z-20 bg-black text-white fx-truss"
+      >
+        <div className="mx-auto flex min-h-[var(--head-height)] max-w-[var(--content-width)] flex-wrap items-center gap-x-6 gap-y-3 px-6 py-3">
+          <Link
+            to="/"
+            className="flex shrink-0 items-center gap-3.5 text-white no-underline hover:no-underline"
+          >
+            <span className="border-[length:var(--border-mid)] border-neon bg-orange px-3 py-1.5 text-[28px] font-black font-wider leading-none tracking-[-0.02em] text-on-orange fx-glow">
+              IBSO
+            </span>
+            <span className="hidden text-[11px] font-bold font-wide uppercase leading-tight tracking-[0.12em] text-fg-dim sm:block">
+              Intergalaktische
+              <br />
+              Baustandard Organisation
+            </span>
+          </Link>
+
+          <nav
+            aria-label="Hauptnavigation"
+            className="ml-auto flex flex-wrap items-center gap-1"
+          >
+            {navEntries.map((entry) => (
+              <NavLink
+                key={entry.key}
+                to={entry.to}
+                end={entry.end}
+                className={({ isActive }) =>
+                  cn(
+                    "inline-flex h-11 shrink-0 items-center border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none text-white no-underline hover:no-underline fx-transition-fast",
+                    isActive
+                      ? "border-neon fx-glow-active"
+                      : "border-transparent hover:border-anthracite",
+                  )
+                }
+              >
+                {entry.label}
+              </NavLink>
+            ))}
+          </nav>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <div
+              data-slot="tafel-control"
+              className="flex shrink-0 items-center empty:hidden"
+            >
+              {tafelControl}
+            </div>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={nextThemeLabel}
+              title={nextThemeLabel}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center border-[length:var(--border)] border-anthracite bg-transparent text-white fx-transition-fast hover:border-neon hover:fx-glow-soft"
+            >
+              {theme === "dark" ? (
+                <Sun
+                  className="h-5 w-5"
+                  strokeWidth={2.25}
+                  aria-hidden="true"
+                />
+              ) : (
+                <Moon
+                  className="h-5 w-5"
+                  strokeWidth={2.25}
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+          </div>
+        </div>
+        <div className="fx-neonline" aria-hidden="true" />
+      </header>
+
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-[var(--content-width)] flex-1 px-6 pt-10 pb-20 outline-none"
+      >
+        <ErrorBoundary>{children}</ErrorBoundary>
+      </main>
+
+      <footer className="border-t-[length:var(--border)] border-line-soft bg-bg px-6 py-4 pb-16 sm:pb-4">
+        <div className="mx-auto flex max-w-[var(--content-width)] flex-wrap items-center justify-between gap-4 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-fg-faint sm:pr-[324px]">
+          <span>
+            IBSO · Normen für Bauvorhaben jenseits von Massage-2(A-B)b
+          </span>
+          <Link to="/ui" className="text-fg-dim hover:text-accent">
+            Design-System (/ui)
+          </Link>
+        </div>
+      </footer>
+
+      <MainframeStatus />
+    </div>
+  );
+}

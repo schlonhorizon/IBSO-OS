@@ -77,7 +77,12 @@ describe("Web-Auslieferung", () => {
     const csp = page.headers.get("Content-Security-Policy");
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("script-src 'self'");
-    expect(csp).not.toContain("unsafe-inline");
+    expect(csp).toContain("style-src 'self' 'unsafe-inline'");
+    const scriptDirective = csp
+      ?.split(";")
+      .map((part) => part.trim())
+      .find((part) => part.startsWith("script-src"));
+    expect(scriptDirective).toBe("script-src 'self'");
     expect(css.headers.get("Content-Type")).toContain("text/css");
     expect(await css.text()).toBe("body {}");
   });
