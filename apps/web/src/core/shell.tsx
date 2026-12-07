@@ -1,6 +1,6 @@
 import { Moon, Sun } from "lucide-react";
-import type { ReactNode } from "react";
-import { Link, NavLink } from "react-router";
+import { type ReactNode, useMemo } from "react";
+import { Link, NavLink, type RouteObject } from "react-router";
 import { modules as registeredModules, type WebModule } from "../modules";
 import { cn } from "../ui";
 import { ErrorBoundary } from "./error-boundary";
@@ -10,8 +10,70 @@ import { useTheme } from "./theme";
 export interface ShellProps {
   children: ReactNode;
   modules?: readonly WebModule[];
+  availableRoutes?: ReadonlySet<string>;
   tafelControl?: ReactNode;
   accountControl?: ReactNode;
+}
+
+function normalizeRoutePath(path: string): string {
+  const clean = path.split("?")[0]?.trim() ?? "";
+  if (!clean || clean === "/") {
+    return "/";
+  }
+  return clean.startsWith("/") ? clean : `/${clean}`;
+}
+
+function joinRoutePath(parent: string, child: string): string {
+  if (child.startsWith("/")) {
+    return normalizeRoutePath(child);
+  }
+  const base = parent === "/" ? "" : parent.replace(/\/+$/, "");
+  const suffix = child.replace(/^\/+/, "");
+  return normalizeRoutePath(`${base}/${suffix}`);
+}
+
+function walkRoutes(
+  routes: readonly RouteObject[],
+  parentPath: string,
+  out: Set<string>,
+): void {
+  for (const route of routes) {
+    if (route.path === "*") {
+      continue;
+    }
+    const currentPath =
+      typeof route.path === "string" && route.path.length > 0
+        ? joinRoutePath(parentPath, route.path)
+        : parentPath;
+    if (
+      typeof route.path === "string" &&
+      route.path.length > 0 &&
+      !currentPath.includes("*")
+    ) {
+      out.add(currentPath);
+    }
+    if (route.children && route.children.length > 0) {
+      walkRoutes(route.children, currentPath, out);
+    }
+  }
+}
+
+export function collectRoutePaths(
+  routes: readonly RouteObject[],
+): ReadonlySet<string> {
+  const paths = new Set<string>();
+  walkRoutes(routes, "", paths);
+  return paths;
+}
+
+export function collectModuleRoutePaths(
+  moduleList: readonly WebModule[],
+): ReadonlySet<string> {
+  const paths = new Set<string>(["/", "/ui"]);
+  for (const mod of moduleList) {
+    walkRoutes(mod.routes, "", paths);
+  }
+  return paths;
 }
 
 interface NavEntry {
@@ -55,11 +117,16 @@ export function buildNavEntries(modules: readonly WebModule[]): NavEntry[] {
 export function Shell({
   children,
   modules = registeredModules,
+  availableRoutes,
   tafelControl,
   accountControl,
 }: ShellProps) {
   const { theme, toggleTheme } = useTheme();
   const navEntries = buildNavEntries(modules);
+  const resolvedRoutes = useMemo(
+    () => availableRoutes ?? collectModuleRoutePaths(modules),
+    [availableRoutes, modules],
+  );
   const nextThemeLabel =
     theme === "dark"
       ? "Zum hellen Modus wechseln"
@@ -207,7 +274,11 @@ export function Shell({
   );
 
   return providers.reduceRight<ReactNode>(
-    (acc, { id, Provider }) => <Provider key={id}>{acc}</Provider>,
+    (acc, { id, Provider }) => (
+      <Provider key={id} availableRoutes={resolvedRoutes}>
+        {acc}
+      </Provider>
+    ),
     shellTree,
   );
 }

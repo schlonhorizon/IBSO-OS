@@ -2,8 +2,13 @@ import type { ComponentType, ReactNode, SVGProps } from "react";
 import type { RouteObject } from "react-router";
 import { manifest as tafeln } from "./modules/tafeln";
 
+export interface ShellProviderProps {
+  children: ReactNode;
+  availableRoutes: ReadonlySet<string>;
+}
+
 export interface ShellSlots {
-  Provider?: ComponentType<{ children: ReactNode }>;
+  Provider?: ComponentType<ShellProviderProps>;
   headerControl?: ComponentType;
   belowHeader?: ComponentType;
   overlay?: ComponentType;

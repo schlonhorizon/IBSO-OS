@@ -20,12 +20,15 @@ import { TafelCard } from "./tafel-card";
 export const EINBLENDUNG_DELAY_MS = 2_500;
 
 export function TafelEinblendung() {
-  const { enabled, isWide, reducedMotion, data } = useTafeln();
+  const { enabled, isWide, reducedMotion, data, availableRoutes } = useTafeln();
   const [open, setOpen] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<TafelEntry | null>(null);
   const triggeredRef = useRef(false);
 
-  const catalog = useMemo(() => buildTafelnByFormat(data), [data]);
+  const catalog = useMemo(
+    () => buildTafelnByFormat(data, { availableRoutes }),
+    [data, availableRoutes],
+  );
   const catalogRef = useRef(catalog);
   catalogRef.current = catalog;
 

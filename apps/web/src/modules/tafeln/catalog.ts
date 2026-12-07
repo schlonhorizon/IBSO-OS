@@ -4,8 +4,6 @@ import type {
   TafelProfile,
   TafelSeries,
 } from "@ibso/shared";
-import type { RouteObject } from "react-router";
-import { modules as registeredModules, type WebModule } from "../../modules";
 
 export type TafelFormat = "s" | "m" | "l";
 
@@ -210,50 +208,17 @@ export function groupOf(code: number): number {
   return Math.floor(code / 1000) * 1000;
 }
 
+export const DEFAULT_AVAILABLE_ROUTES: ReadonlySet<string> = new Set([
+  "/",
+  "/ui",
+]);
+
 function normalizeRoutePath(path: string): string {
   const clean = path.split("?")[0]?.trim() ?? "";
   if (!clean || clean === "/") {
     return "/";
   }
   return clean.startsWith("/") ? clean : `/${clean}`;
-}
-
-function joinRoutePath(parent: string, child: string): string {
-  if (child.startsWith("/")) {
-    return normalizeRoutePath(child);
-  }
-  const base = parent === "/" ? "" : parent.replace(/\/+$/, "");
-  const suffix = child.replace(/^\/+/, "");
-  return normalizeRoutePath(`${base}/${suffix}`);
-}
-
-function collectRoutes(
-  routes: readonly RouteObject[],
-  parentPath: string,
-  out: Set<string>,
-): void {
-  for (const route of routes) {
-    const currentPath =
-      typeof route.path === "string" && route.path.length > 0
-        ? joinRoutePath(parentPath, route.path)
-        : parentPath;
-    if (typeof route.path === "string" && route.path.length > 0) {
-      out.add(currentPath);
-    }
-    if (route.children && route.children.length > 0) {
-      collectRoutes(route.children, currentPath, out);
-    }
-  }
-}
-
-export function collectRegisteredRoutePaths(
-  moduleList: readonly WebModule[] = registeredModules,
-): ReadonlySet<string> {
-  const paths = new Set<string>(["/", "/ui"]);
-  for (const mod of moduleList) {
-    collectRoutes(mod.routes, "", paths);
-  }
-  return paths;
 }
 
 export function isRouteAvailable(
@@ -441,8 +406,7 @@ export function buildTafelnByFormat(
   data: TafelDataSnapshot,
   options: BuildCatalogOptions = {},
 ): Record<TafelFormat, TafelEntry[]> {
-  const availableRoutes =
-    options.availableRoutes ?? collectRegisteredRoutePaths();
+  const availableRoutes = options.availableRoutes ?? DEFAULT_AVAILABLE_ROUTES;
 
   const s: TafelEntry[] = [
     { id: "lkw", format: "s", tone: "green", isData: false },

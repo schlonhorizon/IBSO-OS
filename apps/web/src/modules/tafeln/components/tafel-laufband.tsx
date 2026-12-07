@@ -59,11 +59,12 @@ function LaufbandChip({
 }
 
 export function TafelLaufband() {
-  const { enabled, reducedMotion, data, copyBlueprint } = useTafeln();
+  const { enabled, reducedMotion, data, availableRoutes, copyBlueprint } =
+    useTafeln();
 
   const items = useMemo(
-    () => buildLaufbandItems(buildTafelnByFormat(data)),
-    [data],
+    () => buildLaufbandItems(buildTafelnByFormat(data, { availableRoutes })),
+    [data, availableRoutes],
   );
 
   if (!enabled || items.length === 0) {

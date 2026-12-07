@@ -11,6 +11,7 @@ import {
 } from "react";
 import { useOptionalToast } from "../../ui";
 import { EMPTY_TAFEL_DATA, fetchTafelData } from "./api";
+import { DEFAULT_AVAILABLE_ROUTES } from "./catalog";
 
 export const TAFELN_STORAGE_KEY = "ibso.tafeln";
 export const TAFELN_VISIT_MODAL_KEY = "ibso.tafel.einblendung";
@@ -130,6 +131,7 @@ export interface TafelnContextValue {
   isWide: boolean;
   reducedMotion: boolean;
   data: TafelDataSnapshot;
+  availableRoutes: ReadonlySet<string>;
   copyBlueprint: (text: string) => Promise<void>;
 }
 
@@ -137,12 +139,14 @@ const TafelnContext = createContext<TafelnContextValue | null>(null);
 
 export interface TafelnProviderProps {
   children: ReactNode;
+  availableRoutes?: ReadonlySet<string>;
   initialEnabled?: boolean;
   initialData?: TafelDataSnapshot;
 }
 
 export function TafelnProvider({
   children,
+  availableRoutes,
   initialEnabled,
   initialData,
 }: TafelnProviderProps) {
@@ -209,6 +213,8 @@ export function TafelnProvider({
     [toastCtx],
   );
 
+  const resolvedAvailableRoutes = availableRoutes ?? DEFAULT_AVAILABLE_ROUTES;
+
   const value = useMemo<TafelnContextValue>(
     () => ({
       enabled,
@@ -217,6 +223,7 @@ export function TafelnProvider({
       isWide,
       reducedMotion,
       data,
+      availableRoutes: resolvedAvailableRoutes,
       copyBlueprint,
     }),
     [
@@ -226,6 +233,7 @@ export function TafelnProvider({
       isWide,
       reducedMotion,
       data,
+      resolvedAvailableRoutes,
       copyBlueprint,
     ],
   );

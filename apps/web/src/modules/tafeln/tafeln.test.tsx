@@ -114,6 +114,28 @@ function blendHex(fgHex: string, alpha: number, bgHex: string): string {
     .join("")}`;
 }
 
+function parseRgbAlpha(value: string): { hex: string; alpha: number } {
+  const match = value
+    .trim()
+    .match(/^rgb\(\s*(\d+)\s+(\d+)\s+(\d+)\s*\/\s*([0-9.]+)\s*\)$/i);
+  if (!match) {
+    throw new Error(`Erwarte rgb(r g b / a) Token, erhalten: "${value}"`);
+  }
+  const r = Number.parseInt(match[1] ?? "0", 10);
+  const g = Number.parseInt(match[2] ?? "0", 10);
+  const b = Number.parseInt(match[3] ?? "0", 10);
+  const alpha = Number.parseFloat(match[4] ?? "1");
+  const hex = `#${[r, g, b]
+    .map((channel) => channel.toString(16).padStart(2, "0"))
+    .join("")}`;
+  return { hex, alpha };
+}
+
+function blendToken(tokenValue: string, bgHex: string): string {
+  const { hex, alpha } = parseRgbAlpha(tokenValue);
+  return blendHex(hex, alpha, bgHex);
+}
+
 function mockMatchMedia(options: { wide: boolean; reducedMotion: boolean }) {
   const listeners = new Map<string, Set<(e: MediaQueryListEvent) => void>>();
 
@@ -502,7 +524,7 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
     }
   });
 
-  it("rendert „Förderband-Spaghetti“ und „Heute schon genormt?“ vor #5 ohne tote 404-Links", () => {
+  it("rendert „Förderband-Spaghetti“ und „Heute schon genormt?“ vor #5 ohne tote 404-Links und aktiviert sie bei verfügbaren Routen", () => {
     const catalog = buildTafelnByFormat(EMPTY_TAFEL_DATA);
     const spaghetti = catalog.l.find((e) => e.id === "spaghetti");
     const stempel = catalog.l.find((e) => e.id === "stempel");
@@ -510,21 +532,39 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
     expect(stempel).toBeDefined();
 
     const client = new QueryClient();
-    const html = renderToStaticMarkup(
+    const htmlWithoutRoutes = renderToStaticMarkup(
       <MemoryRouter>
         <QueryClientProvider client={client}>
           <TafelnProvider initialData={EMPTY_TAFEL_DATA} initialEnabled>
             {spaghetti && <TafelCard entry={spaghetti} />}
             {stempel && <TafelCard entry={stempel} />}
+            <TafelLaufband />
           </TafelnProvider>
         </QueryClientProvider>
       </MemoryRouter>,
     );
 
-    expect(html).toContain("Förderband-Spaghetti?");
-    expect(html).toContain("Heute schon genormt?");
-    expect(html).not.toContain('href="/verzeichnis"');
-    expect(html).not.toContain('href="/neu"');
+    expect(htmlWithoutRoutes).toContain("Förderband-Spaghetti?");
+    expect(htmlWithoutRoutes).toContain("Heute schon genormt?");
+    expect(htmlWithoutRoutes).not.toContain('href="/verzeichnis"');
+    expect(htmlWithoutRoutes).not.toContain('href="/neu"');
+
+    const htmlWithRoutes = renderToStaticMarkup(
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <TafelnProvider
+            initialData={EMPTY_TAFEL_DATA}
+            initialEnabled
+            availableRoutes={new Set(["/", "/ui", "/verzeichnis", "/neu"])}
+          >
+            <TafelLaufband />
+          </TafelnProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    expect(htmlWithRoutes).toContain('href="/verzeichnis"');
+    expect(htmlWithRoutes).toContain('href="/neu"');
   });
 
   it("erfüllt WCAG AA (>= 4,5:1) Textkontrast auf allen 16 Tafel-Varianten und Laufband-Chips", () => {
@@ -540,6 +580,35 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
       }
       return value;
     };
+
+    const neonScanlineBg = blendToken(
+      getHex("--tafel-scanline"),
+      getHex("--tafel-bg-neon"),
+    );
+    const paperStripeBg = blendToken(
+      getHex("--tafel-stripe-dark"),
+      getHex("--tafel-bg-paper"),
+    );
+    const dotsSpeckBg = blendToken(
+      getHex("--tafel-bg-dots-speck"),
+      getHex("--tafel-bg-dots"),
+    );
+    const blueprintGridLineBg = blendToken(
+      getHex("--tafel-bg-blueprint-grid"),
+      getHex("--tafel-bg-blueprint"),
+    );
+    const blueprintGridCrossBg = blendToken(
+      getHex("--tafel-bg-blueprint-grid"),
+      blueprintGridLineBg,
+    );
+    const alertStripeBg = blendToken(
+      getHex("--tafel-bg-alert-stripe"),
+      getHex("--tafel-bg-alert"),
+    );
+    const stampStripeBg = blendToken(
+      getHex("--tafel-stripe-dark"),
+      getHex("--tafel-bg-stamp"),
+    );
 
     // Alle 16 Tafel-Varianten inkl. sekundärer Text-, Kicker-, ID-, Neon- und Musterfarben.
     const pairs: ReadonlyArray<readonly [string, string, string]> = [
@@ -560,27 +629,47 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
         getHex("--tafel-ink-yellow"),
         getHex("--tafel-bg-yellow"),
       ],
-      // 3. fresh (neon)
+      // 3. fresh (neon + Scanline-Overlay)
       [
         "fresh: Text auf Neon-Schwarz",
         getHex("--tafel-bg-paper"),
         getHex("--tafel-bg-neon"),
       ],
       [
+        "fresh: Text auf Neon-Scanline",
+        getHex("--tafel-bg-paper"),
+        neonScanlineBg,
+      ],
+      [
         "fresh: ID/Kicker auf Neon-Schwarz",
         getHex("--tafel-orange"),
         getHex("--tafel-bg-neon"),
       ],
-      // 4. emptygroup (paper)
+      [
+        "fresh: ID/Kicker auf Neon-Scanline",
+        getHex("--tafel-orange"),
+        neonScanlineBg,
+      ],
+      // 4. emptygroup (paper + dunkler Streifen)
       [
         "emptygroup: Text auf Papier",
         getHex("--tafel-ink-dark"),
         getHex("--tafel-bg-paper"),
       ],
       [
+        "emptygroup: Text auf Papier-Streifen",
+        getHex("--tafel-ink-dark"),
+        paperStripeBg,
+      ],
+      [
         "emptygroup: ID auf Papier",
         getHex("--tafel-ink-paper"),
         getHex("--tafel-bg-paper"),
+      ],
+      [
+        "emptygroup: ID auf Papier-Streifen",
+        getHex("--tafel-ink-paper"),
+        paperStripeBg,
       ],
       // 5. mdm (orange)
       [
@@ -644,17 +733,32 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
         getHex("--tafel-ink-steel"),
         getHex("--tafel-bg-stripes-alt"),
       ],
-      // 12. arbeit (dots)
+      // 12. arbeit (dots + Rasterpunkt)
       [
         "arbeit: Claim auf Punkte-Gelb",
         getHex("--tafel-ink-claim"),
         getHex("--tafel-bg-dots"),
       ],
-      // 13. spaghetti (blueprint)
+      [
+        "arbeit: Claim auf Punkte-Sprenkel",
+        getHex("--tafel-ink-claim"),
+        dotsSpeckBg,
+      ],
+      // 13. spaghetti (blueprint + Rasterlinie + Raster-Kreuzung)
       [
         "spaghetti: Text auf Blueprint",
         getHex("--tafel-ink-light"),
         getHex("--tafel-bg-blueprint"),
+      ],
+      [
+        "spaghetti: Text auf Blueprint-Rasterlinie",
+        getHex("--tafel-ink-light"),
+        blueprintGridLineBg,
+      ],
+      [
+        "spaghetti: Text auf Blueprint-Kreuzung",
+        getHex("--tafel-ink-light"),
+        blueprintGridCrossBg,
       ],
       [
         "spaghetti: Neon-Text auf Blueprint",
@@ -662,11 +766,31 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
         getHex("--tafel-bg-blueprint"),
       ],
       [
+        "spaghetti: Neon-Text auf Blueprint-Rasterlinie",
+        getHex("--tafel-neon"),
+        blueprintGridLineBg,
+      ],
+      [
+        "spaghetti: Neon-Text auf Blueprint-Kreuzung",
+        getHex("--tafel-neon"),
+        blueprintGridCrossBg,
+      ],
+      [
         "spaghetti: Kicker auf Blueprint",
         getHex("--tafel-ink-blueprint-kicker"),
         getHex("--tafel-bg-blueprint"),
       ],
-      // 14. meldung (alert + 13% heller Warnstreifen)
+      [
+        "spaghetti: Kicker auf Blueprint-Rasterlinie",
+        getHex("--tafel-ink-blueprint-kicker"),
+        blueprintGridLineBg,
+      ],
+      [
+        "spaghetti: Kicker auf Blueprint-Kreuzung",
+        getHex("--tafel-ink-blueprint-kicker"),
+        blueprintGridCrossBg,
+      ],
+      // 14. meldung (alert + Warnstreifen-Overlay)
       [
         "meldung: Text auf Alarm-Rot",
         getHex("--tafel-ink-light"),
@@ -675,23 +799,33 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
       [
         "meldung: Text auf Alarm-Warnstreifen",
         getHex("--tafel-ink-light"),
-        blendHex(getHex("--tafel-ink-light"), 0.13, getHex("--tafel-bg-alert")),
+        alertStripeBg,
       ],
       [
         "meldung: Laufband-Chip",
         getHex("--tafel-ink-light"),
         getHex("--tafel-bg-alert-chip"),
       ],
-      // 15. stempel (stamp)
+      // 15. stempel (stamp + dunkler Streifen)
       [
         "stempel: Text auf Stempel-Papier",
         getHex("--tafel-ink-stamp"),
         getHex("--tafel-bg-stamp"),
       ],
       [
+        "stempel: Text auf Stempel-Streifen",
+        getHex("--tafel-ink-stamp"),
+        stampStripeBg,
+      ],
+      [
         "stempel: Kicker auf Stempel-Papier",
         getHex("--tafel-ink-stamp-kicker"),
         getHex("--tafel-bg-stamp"),
+      ],
+      [
+        "stempel: Kicker auf Stempel-Streifen",
+        getHex("--tafel-ink-stamp-kicker"),
+        stampStripeBg,
       ],
       // 16. ueberstunden (dusk – beide Verlaufspunkte)
       [
@@ -779,9 +913,15 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
       }
     }
 
-    // Keine festen Hex-Farbwerte in icons.tsx.
+    // Keine festen Hex-Farbwerte in icons.tsx und kein Importzyklus zu modules.ts in catalog.ts.
     const iconsSource = readFileSync(resolve(moduleDir, "icons.tsx"), "utf8");
     expect(iconsSource).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+
+    const catalogSource = readFileSync(
+      resolve(moduleDir, "catalog.ts"),
+      "utf8",
+    );
+    expect(catalogSource).not.toMatch(/from\s+["']\.\.\/\.\.\/modules["']/);
 
     // Einblendung nutzt gemeinsamen Dialog und Button aus ui/ statt direktem Radix-Import.
     const einblendungSource = readFileSync(
@@ -818,12 +958,15 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
     expect(rootBlock).not.toContain("--tafel-bg");
     expect(rootBlock).not.toContain("--tafel-font");
 
-    // Keine festen padding: 14px oder brightness(...) außerhalb der Token-Definitionen.
+    // Keine festen padding: 14px, brightness(...) oder direkte Zeitangaben außerhalb der Token-Definitionen.
     const afterWorld = cssClean.slice(
       cssClean.indexOf("}", cssClean.indexOf(".tafel-world {")) + 1,
     );
     expect(afterWorld).not.toMatch(/brightness\(/i);
     expect(afterWorld).not.toMatch(/padding\s*:\s*14px/i);
+    expect(afterWorld).not.toMatch(
+      /(?:animation|transition)[^:]*:[^;]*\b-?\d+(?:\.\d+)?m?s\b/i,
+    );
 
     // Desktop-Media-Query für Laufband kommt nach .tafel-laufband--static und blendet es aus.
     const staticRuleIdx = cssClean.indexOf(".tafel-laufband--static {");

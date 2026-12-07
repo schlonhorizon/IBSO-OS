@@ -83,15 +83,16 @@ function findEntryForSlot(
 }
 
 export function TafelMasten() {
-  const { enabled, isWide, reducedMotion, data } = useTafeln();
+  const { enabled, isWide, reducedMotion, data, availableRoutes } = useTafeln();
   const [seriesSeed, setSeriesSeed] = useState(0);
 
   const catalog = useMemo(
     () =>
       buildTafelnByFormat(data, {
+        availableRoutes,
         pickSeriesIndex: (length) => (length > 0 ? seriesSeed % length : 0),
       }),
-    [data, seriesSeed],
+    [data, availableRoutes, seriesSeed],
   );
 
   const [slots, setSlots] = useState<SlotsState>(() =>

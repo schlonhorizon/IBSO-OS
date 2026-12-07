@@ -56,8 +56,8 @@
   --tafel-bg-stripes-alt: #fcd9c6;
   --tafel-bg-dots: #f2b90f;
   --tafel-bg-dots-speck: rgb(140 80 0 / 0.32);
-  --tafel-bg-blueprint: #184285;
-  --tafel-bg-blueprint-grid: rgb(255 255 255 / 0.16);
+  --tafel-bg-blueprint: #143873;
+  --tafel-bg-blueprint-grid: rgb(255 255 255 / 0.06);
   --tafel-bg-alert: #b92616;
   --tafel-bg-alert-chip: #b92616;
   --tafel-bg-alert-stripe: rgb(255 255 255 / 0.13);
@@ -109,7 +109,7 @@
   --tafel-glow-accent: 0 0 22px rgb(0 160 255 / 0.5);
   --tafel-glow-stripes: 0 0 22px rgb(255 190 150 / 0.5);
   --tafel-glow-dots: 0 0 24px rgb(242 185 15 / 0.5);
-  --tafel-glow-blueprint: 0 0 22px rgb(24 66 133 / 0.6);
+  --tafel-glow-blueprint: 0 0 22px rgb(20 56 115 / 0.6);
   --tafel-glow-alert: 0 0 22px rgb(185 38 22 / 0.55);
   --tafel-glow-stamp: 0 0 20px rgb(245 240 225 / 0.45);
   --tafel-glow-dusk:
@@ -164,10 +164,31 @@
   --tafel-icon-belt-h: 94px;
   --tafel-icon-compact: 96px;
 
-  /* Dauern */
-  --tafel-flicker-dur: 0.45s;
-  --tafel-sheen-dur: 7s;
-  --tafel-laufband-dur: 56s;
+  /* Dauern & Verzögerungen */
+  --tafel-dur-flicker: 0.45s;
+  --tafel-dur-sheen: 7s;
+  --tafel-dur-laufband: 56s;
+  --tafel-dur-bar-12: 12s;
+  --tafel-dur-bar-14: 14s;
+  --tafel-dur-bar-16: 16s;
+  --tafel-dur-bar-18: 18s;
+  --tafel-dur-bar-20: 20s;
+  --tafel-dur-bar-22: 22s;
+  --tafel-dur-drift: 5s;
+  --tafel-dur-scan: 0.6s;
+  --tafel-dur-stripes: 3.5s;
+  --tafel-dur-alert: 1.2s;
+  --tafel-dur-pink: 2.6s;
+  --tafel-dur-dots: 2.4s;
+  --tafel-dur-blueprint: 4.5s;
+  --tafel-dur-gradient: 9s;
+  --tafel-dur-dusk: 8s;
+  --tafel-delay-glare-0: 0s;
+  --tafel-delay-glare-1: -1.15s;
+  --tafel-delay-glare-2: -2.35s;
+  --tafel-delay-glare-3: -3.55s;
+  --tafel-delay-glare-4: -4.75s;
+  --tafel-delay-glare-5: -5.95s;
 
   /* Einblendung */
   --tafel-einblendung-width: 360px;
@@ -337,7 +358,7 @@ button.tafel:hover {
   pointer-events: none;
   background: var(--tafel-flash-dark);
   opacity: 0;
-  animation: tafel-flicker var(--tafel-flicker-dur) steps(1, end);
+  animation: tafel-flicker var(--tafel-dur-flicker) steps(1, end);
 }
 
 @keyframes tafel-flicker {
@@ -381,26 +402,26 @@ button.tafel:hover {
     var(--tafel-glare-sheen) 48%,
     transparent 54%
   );
-  animation: tafel-sheen var(--tafel-sheen-dur) ease-in-out infinite;
+  animation: tafel-sheen var(--tafel-dur-sheen) ease-in-out infinite;
 }
 
 .tafel__glare--0 {
-  animation-delay: 0s;
+  animation-delay: var(--tafel-delay-glare-0);
 }
 .tafel__glare--1 {
-  animation-delay: -1.15s;
+  animation-delay: var(--tafel-delay-glare-1);
 }
 .tafel__glare--2 {
-  animation-delay: -2.35s;
+  animation-delay: var(--tafel-delay-glare-2);
 }
 .tafel__glare--3 {
-  animation-delay: -3.55s;
+  animation-delay: var(--tafel-delay-glare-3);
 }
 .tafel__glare--4 {
-  animation-delay: -4.75s;
+  animation-delay: var(--tafel-delay-glare-4);
 }
 .tafel__glare--5 {
-  animation-delay: -5.95s;
+  animation-delay: var(--tafel-delay-glare-5);
 }
 
 /* Fortschrittsbalken */
@@ -414,27 +435,27 @@ button.tafel:hover {
   transform-origin: left;
   transform: scaleX(0);
   background: var(--tafel-bar-bg);
-  animation: tafel-bar 12s linear forwards;
+  animation: tafel-bar var(--tafel-dur-bar-12) linear forwards;
   pointer-events: none;
 }
 
 .tafel__bar--12s {
-  animation-duration: 12s;
+  animation-duration: var(--tafel-dur-bar-12);
 }
 .tafel__bar--14s {
-  animation-duration: 14s;
+  animation-duration: var(--tafel-dur-bar-14);
 }
 .tafel__bar--16s {
-  animation-duration: 16s;
+  animation-duration: var(--tafel-dur-bar-16);
 }
 .tafel__bar--18s {
-  animation-duration: 18s;
+  animation-duration: var(--tafel-dur-bar-18);
 }
 .tafel__bar--20s {
-  animation-duration: 20s;
+  animation-duration: var(--tafel-dur-bar-20);
 }
 .tafel__bar--22s {
-  animation-duration: 22s;
+  animation-duration: var(--tafel-dur-bar-22);
 }
 
 @keyframes tafel-bar {
@@ -805,7 +826,7 @@ button.tafel:hover {
     var(--tafel-stripe-light) 0 22px,
     transparent 22px 44px
   );
-  animation: tafel-drift-44 5s linear infinite;
+  animation: tafel-drift-44 var(--tafel-dur-drift) linear infinite;
 }
 
 @keyframes tafel-sheen {
@@ -878,7 +899,7 @@ button.tafel:hover {
     var(--tafel-scanline) 0 2px,
     transparent 2px 4px
   );
-  animation: tafel-scan 0.6s linear infinite;
+  animation: tafel-scan var(--tafel-dur-scan) linear infinite;
 }
 
 .tafel--stripes::before {
@@ -887,7 +908,7 @@ button.tafel:hover {
     transparent 0 26px,
     var(--tafel-bg-stripes-alt) 26px 52px
   );
-  animation: tafel-drift-52 3.5s linear infinite;
+  animation: tafel-drift-52 var(--tafel-dur-stripes) linear infinite;
 }
 
 .tafel--alert::before {
@@ -896,21 +917,21 @@ button.tafel:hover {
     var(--tafel-bg-alert-stripe) 0 14px,
     transparent 14px 28px
   );
-  animation: tafel-drift-28 1.2s linear infinite;
+  animation: tafel-drift-28 var(--tafel-dur-alert) linear infinite;
 }
 
 .tafel--pink::before {
   background:
     repeating-conic-gradient(var(--tafel-bg-pink-alt) 0 25%, transparent 0 50%)
     0 0 / 26px 26px;
-  animation: tafel-drift-diag-26 2.6s linear infinite;
+  animation: tafel-drift-diag-26 var(--tafel-dur-pink) linear infinite;
 }
 
 .tafel--dots::before {
   background:
     radial-gradient(var(--tafel-bg-dots-speck) 1.6px, transparent 2.2px) 0 0 /
     18px 18px;
-  animation: tafel-rise-18 2.4s linear infinite;
+  animation: tafel-rise-18 var(--tafel-dur-dots) linear infinite;
 }
 
 .tafel--blueprint::before {
@@ -919,7 +940,7 @@ button.tafel:hover {
     20px 20px,
     linear-gradient(90deg, var(--tafel-bg-blueprint-grid) 1px, transparent 1px)
     0 0 / 20px 20px;
-  animation: tafel-drift-diag-20 4.5s linear infinite;
+  animation: tafel-drift-diag-20 var(--tafel-dur-blueprint) linear infinite;
 }
 
 .tafel--gradient::before {
@@ -933,7 +954,8 @@ button.tafel:hover {
     var(--tafel-bg-gradient-base) 75%,
     var(--tafel-bg-gradient-start) 100%
   );
-  animation: tafel-pan-x 9s ease-in-out infinite alternate;
+  animation: tafel-pan-x var(--tafel-dur-gradient) ease-in-out infinite
+    alternate;
 }
 
 .tafel--dusk::before {
@@ -945,7 +967,7 @@ button.tafel:hover {
     var(--tafel-bg-dusk) 50%,
     var(--tafel-bg-dusk-top) 100%
   );
-  animation: tafel-pan-y 8s ease-in-out infinite alternate;
+  animation: tafel-pan-y var(--tafel-dur-dusk) ease-in-out infinite alternate;
 }
 
 /* ---------- Handy & schmale Fenster: Laufband unter dem Kopf ---------- */
@@ -968,7 +990,7 @@ button.tafel:hover {
   display: flex;
   align-items: stretch;
   width: max-content;
-  animation: tafel-laufband-scroll var(--tafel-laufband-dur) linear infinite;
+  animation: tafel-laufband-scroll var(--tafel-dur-laufband) linear infinite;
 }
 
 .tafel-laufband:hover .tafel-laufband__track,
