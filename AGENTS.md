@@ -14,6 +14,7 @@ Regeln für alle Coding-Agents (Claude Code, Codex, Antigravity und andere). Vor
 
 - **Module bleiben getrennt.** Ändere nur dein Modul sowie `core`/`ui`/`shared`, wenn das Issue es verlangt. Nie Dateien eines anderen Moduls.
 - **Ein Look.** Oberfläche nur aus den Bausteinen in `apps/web/src/ui`, Farben und Abstände nur über Tokens. Keine festen Farbwerte in Modulen, keine Inline-Styles.
+- **Gestaltung nach `docs/ARCHITECTURE.md` §10:** Swiss Design, eckig, kräftige Ränder. Kein Glow, keine Verläufe, keine weichen Schatten, keine Rundungen, keine Emojis als Icons, keine Werbe- oder KI-Floskeln. Laut sein dürfen nur die dort genannten Ausnahmen (Boot, PIN-Pad, Mainframe-Anzeige, Werbetafeln).
 - **Datenbank:** höchstens eine Migration pro Pull Request. Vor dem Merge auf `main` rebasen und die Migration mit `drizzle-kit generate` neu erzeugen. Nie eine gemergte Migration ändern.
 - **Tests:** Jede neue API-Route bekommt mindestens einen Test. Bestehende Tests nicht abschwächen, um grün zu werden.
 - **Sprache:** Oberflächentexte und Fehlermeldungen auf Deutsch, Code und Bezeichner auf Englisch, Commit-Nachrichten auf Deutsch.
