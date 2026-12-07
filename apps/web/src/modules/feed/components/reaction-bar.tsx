@@ -3,7 +3,7 @@ import {
   type FeedReactionSummary,
   type FeedReactionType,
 } from "@ibso/shared";
-import { AlertTriangle, Cable, CheckCircle2, Snowflake } from "lucide-react";
+import { ThumbsDown, ThumbsUp } from "lucide-react";
 import type { ComponentType, SVGProps } from "react";
 import { cn } from "../../../ui";
 
@@ -11,10 +11,8 @@ const REACTION_ICONS: Record<
   FeedReactionType,
   ComponentType<SVGProps<SVGSVGElement>>
 > = {
-  normgerecht: CheckCircle2,
-  abweichung: AlertTriangle,
-  spaghetti: Cable,
-  rudolf_schmilzt: Snowflake,
+  normgerecht: ThumbsUp,
+  abweichung: ThumbsDown,
 };
 
 export interface ReactionBarProps {
@@ -52,7 +50,7 @@ export function ReactionBar({
             disabled={isPending}
             onClick={() => onToggle(reaction.type)}
             className={cn(
-              "inline-flex min-h-8 max-w-full items-center gap-1.5 border-[length:var(--border-mid)] px-2.5 py-1 text-xs font-bold leading-none select-none fx-transition-fast disabled:opacity-45 disabled:pointer-events-none",
+              "inline-flex min-h-9 max-w-full items-center gap-1.5 border-[length:var(--border-mid)] px-2.5 py-1.5 text-xs font-bold leading-none select-none fx-transition-fast disabled:opacity-45 disabled:pointer-events-none",
               reaction.reactedByMe
                 ? "border-orange bg-orange text-on-orange hover:border-neon"
                 : "border-line bg-surface-2 text-fg hover:border-strong hover:fx-nudge",
@@ -63,7 +61,6 @@ export function ReactionBar({
               strokeWidth={2.25}
               aria-hidden="true"
             />
-            <span className="wrap-anywhere">{label}</span>
             {reaction.count > 0 && (
               <span className="font-mono text-xs font-extrabold tabular-nums">
                 {reaction.count}

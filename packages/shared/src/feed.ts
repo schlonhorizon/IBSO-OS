@@ -2,20 +2,13 @@ import { z } from "zod";
 
 export const FEED_POST_MAX_LENGTH = 140;
 
-export const FEED_REACTION_TYPES = [
-  "normgerecht",
-  "abweichung",
-  "spaghetti",
-  "rudolf_schmilzt",
-] as const;
+export const FEED_REACTION_TYPES = ["normgerecht", "abweichung"] as const;
 
 export type FeedReactionType = (typeof FEED_REACTION_TYPES)[number];
 
 export const FEED_REACTION_LABELS: Record<FeedReactionType, string> = {
   normgerecht: "Normgerecht",
-  abweichung: "Abweichung gemeldet",
-  spaghetti: "Spaghetti",
-  rudolf_schmilzt: "Rudolf schmilzt",
+  abweichung: "Nicht konform",
 };
 
 export const feedReactionTypeSchema = z.enum(FEED_REACTION_TYPES, {
