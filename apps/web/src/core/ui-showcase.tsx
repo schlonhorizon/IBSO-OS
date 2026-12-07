@@ -772,7 +772,7 @@ export function UiShowcase() {
           title="PIN-Pad"
           subtitle="Mechanische Tasten und Siebensegment-Anzeige"
         />
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[auto_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,var(--pinpad-width))_minmax(0,1fr)]">
           <PinPad
             value={pinValue}
             onChange={(next) => {
@@ -808,9 +808,10 @@ export function UiShowcase() {
             </Field>
             <p className="text-sm text-fg-dim">
               Das PIN-Pad unterstützt Maus-, Touch- und Tastatureingaben
-              (Ziffern, Rücktaste, Escape). Bei Freigabe läuft eine Neonlinie um
-              das Gehäuse. Ein Fehler lässt die Anzeige wackeln und rot
-              aufflackern.
+              (Ziffern, Rücktaste, Escape). Leere Stellen zeigen eine schwache
+              Geister-8, eine getippte Ziffer leuchtet kurz auf und wird dann
+              zum Mittelstrich. Bei Freigabe läuft eine Neonlinie um das
+              Gehäuse. Ein Fehler lässt die Anzeige wackeln und rot aufflackern.
             </p>
             <p className="font-mono text-xs uppercase text-fg-faint">
               Aktuelle Eingabelänge: {pinValue.length} / 4 Stellen

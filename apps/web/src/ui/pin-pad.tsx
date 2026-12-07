@@ -39,15 +39,107 @@ const keys = [
   "0",
   "delete",
 ];
+/* Siebensegment-Geometrie: Mittellinien auf einem Rechteck von 5/5 bis 55/95,
+   Segmentstärke 10, sechseckige Segmente mit 45°-Spitzen. Dadurch sind alle
+   Fugen gleich breit (2 × 1,6 / √2). Die Gruppe wird leicht kursiv gestellt. */
+const segmentGap = 1.6;
+const half = 5;
+function horizontal(y: number) {
+  const [start, end] = [5 + segmentGap, 55 - segmentGap];
+  return `M${start} ${y}L${start + half} ${y - half}H${end - half}L${end} ${y}L${end - half} ${y + half}H${start + half}Z`;
+}
+function vertical(x: number, top: number, bottom: number) {
+  const [start, end] = [top + segmentGap, bottom - segmentGap];
+  return `M${x} ${start}L${x + half} ${start + half}V${end - half}L${x} ${end}L${x - half} ${end - half}V${start + half}Z`;
+}
 const segments = [
-  "top",
-  "upper-right",
-  "lower-right",
-  "bottom",
-  "lower-left",
-  "upper-left",
-  "middle",
-];
+  { id: "a", path: horizontal(5) },
+  { id: "b", path: vertical(55, 5, 50) },
+  { id: "c", path: vertical(55, 50, 95) },
+  { id: "d", path: horizontal(95) },
+  { id: "e", path: vertical(5, 50, 95) },
+  { id: "f", path: vertical(5, 5, 50) },
+  { id: "g", path: horizontal(50) },
+] as const;
+const glyphs: Record<string, string> = {
+  "0": "abcdef",
+  "1": "bc",
+  "2": "abdeg",
+  "3": "abcdg",
+  "4": "bcfg",
+  "5": "acdfg",
+  "6": "acdefg",
+  "7": "abc",
+  "8": "abcdefg",
+  "9": "abcdfg",
+  masked: "g",
+};
+const slant = "translate(10.5 0) skewX(-6)";
+
+type SegmentDigitState = "empty" | "digit" | "masked";
+
+function SegmentDigit({
+  digit,
+  state,
+  next,
+}: {
+  digit?: string;
+  state: SegmentDigitState;
+  next: boolean;
+}) {
+  const lit =
+    state === "digit" && digit
+      ? (glyphs[digit] ?? "")
+      : state === "masked"
+        ? glyphs.masked
+        : "";
+  return (
+    <span
+      aria-hidden="true"
+      className="pinpad-digit"
+      data-state={state}
+      data-next={next}
+    >
+      <svg
+        className="pinpad-ghost"
+        viewBox="0 0 71 100"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <g transform={slant}>
+          {segments.map((segment) => (
+            <path key={segment.id} d={segment.path} />
+          ))}
+        </g>
+      </svg>
+      <svg
+        className="pinpad-lit"
+        viewBox="0 0 71 100"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <g transform={slant}>
+          {segments.map((segment) => (
+            <path
+              key={segment.id}
+              d={segment.path}
+              data-segment={segment.id}
+              data-on={lit.includes(segment.id)}
+            />
+          ))}
+        </g>
+      </svg>
+      <span className="pinpad-caret" />
+    </span>
+  );
+}
+
+function readRevealDuration() {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(
+    "--pinpad-reveal-duration-ms",
+  );
+  return Number.parseFloat(value) || 600;
+}
 const statusText = {
   idle: "PIN eingeben",
   error: "PIN ungültig",
@@ -74,8 +166,31 @@ export function PinPad({
   const internalPanel = useRef<HTMLElement>(null);
   const panel = ref ?? internalPanel;
   const pin = (value ?? internalPin).replace(/\D/g, "").slice(0, length);
+  const [reveal, setReveal] = useState<{ pin: string; index?: number }>({
+    pin,
+  });
+  if (reveal.pin !== pin) {
+    const added =
+      pin.length === reveal.pin.length + 1 && pin.startsWith(reveal.pin);
+    setReveal({ pin, index: added ? pin.length - 1 : undefined });
+  }
+  const revealed = reveal.pin === pin ? reveal.index : undefined;
   const isDisabled = disabled || status === "locked";
   const slots = Array.from({ length }, (_, index) => `digit-${index + 1}`);
+
+  /* Eine frisch getippte Ziffer leuchtet kurz als echte Ziffer auf und wird
+     danach zum Mittelstrich. Löschen oder eine neue Ziffer beenden das sofort. */
+  useEffect(() => {
+    if (revealed === undefined) return;
+    const timer = setTimeout(
+      () =>
+        setReveal((current) =>
+          current.pin === pin ? { ...current, index: undefined } : current,
+        ),
+      readRevealDuration(),
+    );
+    return () => clearTimeout(timer);
+  }, [pin, revealed]);
 
   useEffect(() => {
     if (autoFocus) {
@@ -141,22 +256,20 @@ export function PinPad({
           className="pinpad-readout"
           aria-label={`${pin.length} von ${length} Stellen eingegeben`}
         >
-          {slots.map((slot, index) => {
-            const filled = index < pin.length;
-            return (
-              <span
-                key={slot}
-                aria-hidden="true"
-                className="pinpad-digit"
-                data-filled={filled}
-                data-next={!isDisabled && index === pin.length}
-              >
-                {segments.map((segment) => (
-                  <i key={segment} data-segment={segment} />
-                ))}
-              </span>
-            );
-          })}
+          {slots.map((slot, index) => (
+            <SegmentDigit
+              key={slot}
+              digit={pin[index]}
+              state={
+                index >= pin.length
+                  ? "empty"
+                  : index === revealed && status !== "success"
+                    ? "digit"
+                    : "masked"
+              }
+              next={!isDisabled && index === pin.length}
+            />
+          ))}
         </fieldset>
         <div className="pinpad-signal" role="status">
           {statusMessage ?? statusText[status]}
@@ -185,9 +298,9 @@ export function PinPad({
             >
               <span className="pinpad-keycap">
                 {key === "clear" ? (
-                  <RotateCcw className="size-5" aria-hidden="true" />
+                  <RotateCcw className="size-6" aria-hidden="true" />
                 ) : key === "delete" ? (
-                  <Delete className="size-5" aria-hidden="true" />
+                  <Delete className="size-6" aria-hidden="true" />
                 ) : (
                   key
                 )}

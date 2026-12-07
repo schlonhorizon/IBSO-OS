@@ -123,7 +123,7 @@ export function LoginScreen({
             description="Die Verwaltung kann Anmeldeprofile einrichten."
           />
         ) : (
-          <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_var(--pinpad-width)]">
+          <div className="grid items-start gap-6 md:grid-cols-[var(--auth-side-width)_minmax(0,1fr)] md:gap-8">
             <section
               aria-labelledby="profile-heading"
               className="min-w-0 space-y-3"
@@ -264,7 +264,7 @@ function LoginPin({
     <PinPad
       autoFocus
       ref={panel}
-      className="justify-self-center md:justify-self-start"
+      className="justify-self-center md:justify-self-end"
       label={`PIN für ${profile.name}`}
       value={pin}
       onChange={(next) => {
@@ -316,7 +316,7 @@ export function InitialPin({
 
   return (
     <AccessFrame title="Eigene PIN festlegen">
-      <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_var(--pinpad-width)]">
+      <div className="grid items-start gap-6 md:grid-cols-[var(--auth-side-width)_minmax(0,1fr)] md:gap-8">
         <div className="space-y-4">
           <div className="flex items-center gap-3">
             <Avatar
@@ -363,7 +363,7 @@ export function InitialPin({
         <PinPad
           key={first ? "confirm" : "new"}
           autoFocus
-          className="justify-self-center md:justify-self-start"
+          className="justify-self-center md:justify-self-end"
           label={first ? "Eigene PIN bestätigen" : "Neue PIN eingeben"}
           value={pin}
           onChange={(next) => {

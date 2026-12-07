@@ -27,6 +27,10 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
     "animation-name",
     isMobile ? "none" : "boot-assemble",
   );
+  await expect(page.locator(".boot-screen")).toHaveAttribute(
+    "data-boot",
+    "ready",
+  );
   if (isMobile) {
     if (process.env.IBSO_E2E_OUTPUT)
       await page.screenshot({ path: testInfo.outputPath("boot.png") });
@@ -43,6 +47,17 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
   await page.getByRole("button", { name: profile }).click();
   const keypad = page.getByRole("region", { name: `PIN für ${profile}` });
   await expect(keypad).toBeFocused();
+  const keyBox = await keypad
+    .getByRole("button", { name: "Ziffer 5", exact: true })
+    .boundingBox();
+  expect(keyBox?.height ?? 0).toBeGreaterThanOrEqual(isMobile ? 56 : 64);
+  if (isMobile) {
+    const padBox = await keypad.boundingBox();
+    const viewport = page.viewportSize();
+    expect(padBox?.width ?? 0).toBeGreaterThanOrEqual(
+      (viewport?.width ?? 0) - 48,
+    );
+  }
   await enterPin(keypad, personalPin, isMobile);
   await expect(keypad).toHaveAttribute("data-pin-status", "error");
   if (!isMobile) {

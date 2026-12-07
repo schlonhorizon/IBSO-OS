@@ -72,15 +72,22 @@
   --dialog-width-md: 520px;
   --dialog-width-lg: 680px;
   --toast-width: 440px;
-  --pinpad-width: 336px;
-  --pinpad-display-height: 120px;
-  --pinpad-digit-height: 48px;
-  --pinpad-digit-width: 28px;
-  --pinpad-key-height: 56px;
+  --pinpad-width: 560px;
+  /* Desktop: Tasten mindestens 64 px, auf hohen Bildschirmen bis 80 px. */
+  --pinpad-key-height: clamp(64px, 8.5vh, 80px);
+  --pinpad-digit-height: clamp(64px, 10vh, 96px);
+  --pinpad-digit-ratio: 0.71; /* Seitenverhältnis der Siebensegment-Ziffer (71 × 100) */
   --pinpad-key-travel: 4px;
+  --pinpad-reveal-duration-ms: 600; /* so lange leuchtet eine getippte Ziffer */
+  --pinpad-segment: var(--neon);
+  --pinpad-segment-hot: var(--white);
+  --pinpad-ghost-opacity: 0.13; /* Geister-8 hinter leeren Stellen */
   --boot-width: 720px;
   --boot-duration-ms: 3600;
   --boot-duration: calc(var(--boot-duration-ms) * 1ms);
+  --boot-line-height: var(--space-3); /* feste Zeilenhöhe der Systemmeldungen */
+  --boot-scan-period: 4px;
+  --boot-scan-speed: 480ms;
   --boot-truss-ink: color-mix(in srgb, var(--black) 70%, var(--orange));
   --boot-truss:
     repeating-linear-gradient(
@@ -93,7 +100,8 @@
       var(--boot-truss-ink) 0 var(--border-mid),
       transparent var(--border-mid) var(--space-3)
     );
-  --auth-width: 864px;
+  --auth-width: 928px;
+  --auth-side-width: clamp(208px, 26vw, 288px);
   --auth-signal-duration-ms: 600;
   --auth-signal-duration: calc(var(--auth-signal-duration-ms) * 1ms);
   --mainframe-width: 384px;
@@ -150,6 +158,11 @@
   --glow-success:
     0 0 6px rgb(111 220 140 / 0.8), 0 0 18px rgb(111 220 140 / 0.45);
   --text-glow: 0 0 8px rgb(255 102 0 / 0.6), 0 0 22px rgb(255 102 0 / 0.35);
+  /* Leuchten der Siebensegment-Anzeige, statisch vorgerendert (nie animiert). */
+  --pinpad-segment-glow: drop-shadow(0 0 1px currentColor)
+    drop-shadow(0 0 8px color-mix(in srgb, currentColor 60%, transparent));
+  --pinpad-segment-glow-hot: drop-shadow(0 0 1px var(--neon))
+    drop-shadow(0 0 10px rgb(255 102 0 / 0.85));
 }
 
 /* ---------- Hell ---------- */
@@ -188,6 +201,10 @@
   --glow-danger: 0 0 10px rgb(198 40 40 / 0.35);
   --glow-success: 0 0 10px rgb(27 107 52 / 0.3);
   --text-glow: none;
+  --pinpad-segment-glow: drop-shadow(
+    0 0 6px color-mix(in srgb, currentColor 35%, transparent)
+  );
+  --pinpad-segment-glow-hot: drop-shadow(0 0 6px rgb(255 102 0 / 0.45));
 }
 
 /* Abgeleitete Tokens: an jeder Modus-Wurzel neu berechnet, damit sie auch
@@ -201,6 +218,22 @@
     var(--grid) var(--border) var(--pinpad-key-travel)
   );
   --boot-scan: linear-gradient(transparent, var(--truss-line), transparent);
+  --boot-scanlines: repeating-linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--black) 34%, transparent) 0 var(--border-thin),
+    transparent var(--border-thin) var(--boot-scan-period)
+  );
+  --boot-frame-lines:
+    repeating-linear-gradient(
+      45deg,
+      var(--orange) 0 var(--border-mid),
+      transparent var(--border-mid) var(--space-3)
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      var(--orange) 0 var(--border-mid),
+      transparent var(--border-mid) var(--space-3)
+    );
   --shadow-hard: 4px 4px 0 var(--strong);
   --shadow-hard-accent: 4px 4px 0 var(--orange);
   --shadow-hard-danger: 4px 4px 0 var(--danger);
@@ -220,6 +253,17 @@
     --glow-danger: none;
     --glow-success: none;
     --text-glow: none;
+    --pinpad-segment-glow: none;
+    --pinpad-segment-glow-hot: none;
+  }
+}
+
+/* Handy: PIN-Pad über die volle Breite, Tasten mindestens 56 px. */
+@media (max-width: 767px) {
+  :root {
+    --pinpad-width: 100%;
+    --pinpad-key-height: clamp(56px, 7.5vh, 72px);
+    --pinpad-digit-height: clamp(56px, min(9vh, 18vw), 80px);
   }
 }
 

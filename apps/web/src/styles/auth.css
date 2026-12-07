@@ -1,5 +1,12 @@
 @layer components {
+  /* ---------- Boot ----------
+     60 fps: animiert werden ausschließlich `transform` und `opacity`.
+     Leuchten, Scanlinien und Fachwerk sind statisch gemalte Ebenen, die nur
+     verschoben oder ein- und ausgeblendet werden. Bis Schriften, Logo und
+     Profilfotos geladen sind (`data-boot="loading"`), stehen alle Animationen
+     auf ihrem ersten Bild. */
   .boot-screen {
+    overflow: hidden;
     background: var(--black) url("/truss.svg") center / var(--truss-tile);
   }
 
@@ -7,6 +14,8 @@
     position: relative;
     isolation: isolate;
     box-shadow: var(--shadow-hard-accent);
+    will-change: transform, opacity;
+    animation: boot-power calc(var(--boot-duration) * 0.12) var(--ease) both;
   }
 
   .boot-rail {
@@ -20,10 +29,12 @@
 
   .boot-content {
     position: relative;
+    isolation: isolate;
     overflow: hidden;
     background: var(--pinpad-glass), var(--bg);
   }
 
+  /* Lichtbalken: eine statische Verlaufsebene, die einmal durchläuft. */
   .boot-content::before {
     position: absolute;
     inset: 0;
@@ -31,7 +42,21 @@
     background: var(--boot-scan);
     pointer-events: none;
     content: "";
-    animation: boot-scan var(--boot-duration) linear both;
+    will-change: transform;
+    animation: boot-sweep var(--boot-duration) linear both;
+  }
+
+  /* Scanlinien: eine Ebene, eine Periode höher als die Fläche, läuft per
+     `transform` endlos um genau eine Periode nach unten. */
+  .boot-content::after {
+    position: absolute;
+    inset: calc(var(--boot-scan-period) * -1) 0 0;
+    z-index: 1;
+    background: var(--boot-scanlines);
+    pointer-events: none;
+    content: "";
+    will-change: transform;
+    animation: boot-scanlines var(--boot-scan-speed) linear infinite;
   }
 
   .boot-brand {
@@ -44,13 +69,50 @@
     line-height: 0.9;
   }
 
-  .boot-wordmark {
+  /* Logo aus drei deckungsgleichen Ebenen: vorgerendertes Leuchten,
+     Fachwerk-Gerippe und massive Füllung. */
+  .boot-logo {
+    display: grid;
     font-size: clamp(var(--text-5xl), 16vw, var(--text-9xl));
+  }
+
+  .boot-logo > * {
+    grid-area: 1 / 1;
+  }
+
+  .boot-glow {
+    color: transparent;
+    text-shadow: var(--text-glow);
+    will-change: opacity;
+    animation: boot-glow var(--boot-duration) linear both;
+  }
+
+  /* Das Gerippe wird von links nach rechts freigelegt: Rahmen und Inhalt
+     laufen gegeneinander, die Schrift selbst steht still. */
+  .boot-frame {
+    overflow: hidden;
+    will-change: transform;
+    animation: boot-wipe calc(var(--boot-duration) * 0.3) var(--ease)
+      calc(var(--boot-duration) * 0.08) both;
+  }
+
+  .boot-frame > span {
+    display: block;
+    color: transparent;
+    background: var(--boot-frame-lines);
+    background-clip: text;
+    -webkit-text-stroke: var(--border-thin) var(--orange);
+    will-change: transform;
+    animation: boot-wipe-counter calc(var(--boot-duration) * 0.3) var(--ease)
+      calc(var(--boot-duration) * 0.08) both;
+  }
+
+  .boot-wordmark {
     color: transparent;
     background: var(--boot-truss), var(--orange);
     background-clip: text;
-    animation: boot-assemble calc(var(--boot-duration) * 0.45) steps(6, end)
-      both;
+    will-change: opacity;
+    animation: boot-assemble calc(var(--boot-duration) * 0.6) linear both;
   }
 
   .boot-system {
@@ -58,16 +120,27 @@
     font-family: var(--mono);
     font-size: var(--text-2xl);
     text-shadow: var(--text-glow);
-    animation: boot-signal calc(var(--boot-duration) * 0.38) steps(1, end) both;
+    animation: boot-signal calc(var(--boot-duration) * 0.38) steps(1, end)
+      calc(var(--boot-duration) * 0.12) both;
   }
 
+  /* Systemmeldungen: Zeilen mit fester Höhe stehen von Anfang an im Layout
+     und werden nur eingeblendet, nichts rutscht nach. */
   .boot-transcript {
     display: grid;
-    gap: var(--space-1);
-    padding-block: var(--space-2);
+    grid-auto-rows: var(--boot-line-height);
+    align-items: center;
+    padding-block: var(--space-1);
     border-block: var(--border-thin) solid var(--line);
     color: var(--text-dim);
-    font: 700 var(--text-xs) / 1.5 var(--mono);
+    font: 700 var(--text-xs) / var(--boot-line-height) var(--mono);
+  }
+
+  .boot-transcript li {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    animation: boot-line calc(var(--dur-slow) * 1.5) linear both;
   }
 
   .boot-transcript li::before {
@@ -76,8 +149,15 @@
     content: "›";
   }
 
-  .boot-transcript li {
-    animation: fx-fade var(--dur-slow) var(--ease) backwards;
+  .boot-transcript li:last-child::after {
+    display: inline-block;
+    width: var(--space-1);
+    height: var(--text-xs);
+    margin-inline-start: var(--space-1);
+    background: var(--neon);
+    vertical-align: middle;
+    content: "";
+    animation: fx-blink calc(var(--dur-slow) * 2) steps(1, end) infinite;
   }
 
   .boot-transcript li:nth-child(1) {
@@ -102,11 +182,18 @@
     background: var(--neon);
     box-shadow: var(--glow);
     transform-origin: left;
-    animation: boot-progress var(--boot-duration) steps(18, end) both;
+    will-change: transform;
+    animation: boot-progress var(--boot-duration) linear both;
   }
 
   .boot-continue-label {
     display: none;
+  }
+
+  .boot-screen[data-boot="loading"] *,
+  .boot-screen[data-boot="loading"] *::before,
+  .boot-screen[data-boot="loading"] *::after {
+    animation-play-state: paused;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -116,17 +203,87 @@
     .boot-continue-label {
       display: inline;
     }
-    .boot-content::before {
+    .boot-content::before,
+    .boot-content::after {
       display: none;
+    }
+    .boot-glow {
+      opacity: 0.6;
+    }
+  }
+
+  @keyframes boot-power {
+    0% {
+      opacity: 0;
+      transform: scale(0.6, 0.01);
+    }
+    40% {
+      opacity: 1;
+      transform: scale(1, 0.01);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes boot-wipe {
+    from {
+      transform: translateX(-101%);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes boot-wipe-counter {
+    from {
+      transform: translateX(101%);
+    }
+    to {
+      transform: none;
     }
   }
 
   @keyframes boot-assemble {
-    0% {
-      clip-path: polygon(0 100%, 0 94%, 0 100%);
+    0%,
+    55% {
+      opacity: 0;
+    }
+    60% {
+      opacity: 0.85;
+    }
+    64% {
+      opacity: 0.15;
+    }
+    72% {
+      opacity: 1;
+    }
+    78% {
+      opacity: 0.55;
+    }
+    86%,
+    100% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes boot-glow {
+    0%,
+    32% {
+      opacity: 0;
+    }
+    40% {
+      opacity: 1;
+    }
+    48% {
+      opacity: 0.35;
+    }
+    56% {
+      opacity: 0.9;
     }
     100% {
-      clip-path: polygon(0 100%, 0 -130%, 180% 100%);
+      opacity: 0.6;
     }
   }
 
@@ -143,26 +300,52 @@
     }
   }
 
-  @keyframes boot-scan {
+  @keyframes boot-line {
     0% {
-      translate: 0 -100%;
-      z-index: 0;
+      opacity: 0;
+      transform: translateX(calc(var(--space-1) * -1));
     }
+    35% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.3;
+    }
+    70%,
     100% {
-      translate: 0 100%;
-      z-index: 0;
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes boot-sweep {
+    from {
+      transform: translateY(-100%);
+    }
+    to {
+      transform: translateY(100%);
+    }
+  }
+
+  @keyframes boot-scanlines {
+    from {
+      transform: none;
+    }
+    to {
+      transform: translateY(var(--boot-scan-period));
     }
   }
 
   @keyframes boot-progress {
     from {
-      scale: 0 1;
+      transform: scaleX(0);
     }
     to {
-      scale: 1 1;
+      transform: none;
     }
   }
 
+  /* ---------- PIN-Pad ---------- */
   .pinpad {
     position: relative;
     isolation: isolate;
@@ -193,80 +376,70 @@
     display: grid;
     align-content: center;
     gap: var(--space-1);
-    min-height: var(--pinpad-display-height);
     margin-bottom: var(--space-2);
-    padding: var(--space-1);
+    padding: var(--space-2) var(--space-1) var(--space-1);
     border: var(--border-mid) solid var(--line);
     background: var(--pinpad-glass), var(--black);
-    color: var(--neon);
+    color: var(--pinpad-segment);
   }
 
   .pinpad-readout {
     display: flex;
     justify-content: center;
-    gap: clamp(var(--space-1), 4vw, var(--space-2));
+    gap: clamp(var(--space-1), 3vw, var(--space-3));
     min-width: 0;
   }
 
+  /* Siebensegment-Ziffer: Geister-8 und Leuchtebene liegen übereinander,
+     darunter der Unterstrich für die nächste Stelle. */
   .pinpad-digit {
-    position: relative;
-    width: var(--pinpad-digit-width);
-    height: var(--pinpad-digit-height);
+    display: grid;
+    grid-template-rows: var(--pinpad-digit-height) var(--border);
+    row-gap: var(--space-1);
+    width: calc(var(--pinpad-digit-height) * var(--pinpad-digit-ratio));
   }
 
-  .pinpad-digit i {
-    position: absolute;
-    background: currentColor;
-    opacity: 0.18;
+  .pinpad-digit svg {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: currentColor;
   }
 
-  .pinpad-digit
-    :is(
-      [data-segment="top"],
-      [data-segment="middle"],
-      [data-segment="bottom"]
-    ) {
-    inset-inline: 12%;
-    height: 10%;
-    clip-path: polygon(0 50%, 12% 0, 88% 0, 100% 50%, 88% 100%, 12% 100%);
+  .pinpad-ghost {
+    opacity: var(--pinpad-ghost-opacity);
   }
 
-  .pinpad-digit :is([data-segment$="left"], [data-segment$="right"]) {
-    width: 16%;
-    height: 41%;
-    clip-path: polygon(50% 0, 100% 12%, 100% 88%, 50% 100%, 0 88%, 0 12%);
+  .pinpad-lit {
+    filter: var(--pinpad-segment-glow);
   }
 
-  .pinpad-digit [data-segment="top"] {
-    top: 0;
-  }
-  .pinpad-digit [data-segment="middle"] {
-    top: 45%;
-  }
-  .pinpad-digit [data-segment="bottom"] {
-    bottom: 0;
-  }
-  .pinpad-digit [data-segment$="left"] {
-    left: 0;
-  }
-  .pinpad-digit [data-segment$="right"] {
-    right: 0;
-  }
-  .pinpad-digit [data-segment^="upper"] {
-    top: 6%;
-  }
-  .pinpad-digit [data-segment^="lower"] {
-    bottom: 6%;
+  .pinpad-lit path {
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease);
   }
 
-  .pinpad-digit[data-next="true"] [data-segment="bottom"],
-  .pinpad-digit[data-filled="true"]
-    :is(
-      [data-segment^="lower"],
-      [data-segment="bottom"],
-      [data-segment="middle"]
-    ) {
+  .pinpad-lit path[data-on="true"] {
     opacity: 1;
+  }
+
+  /* Frisch getippte Ziffer: weißglühender Kern mit orangem Hof. */
+  .pinpad-digit[data-state="digit"] .pinpad-lit {
+    color: var(--pinpad-segment-hot);
+    filter: var(--pinpad-segment-glow-hot);
+  }
+
+  .pinpad-caret {
+    grid-row: 2;
+    margin-inline: 12%;
+    background: currentColor;
+    opacity: 0;
+  }
+
+  .pinpad-digit[data-next="true"] .pinpad-caret {
+    opacity: 1;
+    animation: fx-blink calc(var(--dur-slow) * 3) steps(1, end) infinite;
   }
 
   .pinpad-signal {
@@ -294,13 +467,14 @@
 
   .pinpad-keycap {
     display: grid;
+    height: 100%;
     min-height: calc(var(--pinpad-key-height) - var(--space-1));
     place-items: center;
     border: var(--border-thin) solid var(--line);
     border-top-color: var(--text-faint);
     border-bottom: var(--pinpad-key-travel) solid var(--bg);
     background: var(--pinpad-key-face);
-    font-size: var(--text-2xl);
+    font-size: var(--text-3xl);
     font-weight: 700;
     transition:
       translate var(--dur-fast) var(--ease),
