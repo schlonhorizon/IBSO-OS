@@ -52,6 +52,59 @@ describe("MainframeStatus Popover", () => {
     document.body.innerHTML = "";
   });
 
+  it.each([
+    [9_999, "9999 ms"],
+    [10_000, "≥10 s"],
+    [123_456_789, "≥10 s"],
+  ])(
+    "begrenzt die Statusanzeige für %i ms auf die Breite des Sizers",
+    (latencyMs, visibleLatency) => {
+      const container = document.createElement("div");
+      document.body.appendChild(container);
+      const root = createRoot(container);
+
+      try {
+        act(() => {
+          root.render(
+            <MainframeStatus
+              overrideState={{ status: "connected", latencyMs }}
+            />,
+          );
+        });
+
+        const fullStatus = `MAINFRAME IBSO-01 · VERBUNDEN · ${latencyMs} ms`;
+        const output = container.querySelector("output");
+        const visibleStatus =
+          output?.querySelector('[aria-hidden="true"]')?.textContent ??
+          output?.textContent;
+        expect(visibleStatus).toBe(
+          `MAINFRAME IBSO-01 · VERBUNDEN · ${visibleLatency}`,
+        );
+        expect(visibleStatus?.length).toBeLessThanOrEqual(
+          output?.parentElement?.dataset.sizer?.length ?? 0,
+        );
+        expect(
+          output?.querySelector(".sr-only")?.textContent ?? output?.textContent,
+        ).toBe(fullStatus);
+
+        const trigger = container.querySelector("button");
+        expect(trigger?.getAttribute("aria-label")).toBe(fullStatus);
+        act(() => {
+          trigger?.click();
+        });
+        expect(
+          document.body.querySelector('[aria-label="Mainframe-Status"]')
+            ?.textContent,
+        ).toBe(fullStatus);
+      } finally {
+        act(() => {
+          root.unmount();
+        });
+        container.remove();
+      }
+    },
+  );
+
   it("hält das Popover beim Hover-Übergang in den Inhalt offen und benennt den Dialog", () => {
     const container = document.createElement("div");
     document.body.appendChild(container);

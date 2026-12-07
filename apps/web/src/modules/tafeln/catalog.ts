@@ -259,6 +259,9 @@ export function latestNorm(
   }
   let latest: TafelNorm | null = null;
   for (const norm of norms) {
+    if (!norm.ibsoId.trim() || !norm.title.trim()) {
+      continue;
+    }
     if (!latest || norm.id > latest.id) {
       latest = norm;
     }
@@ -292,13 +295,14 @@ function resolveProfileWithPhoto(
     return null;
   }
 
+  const name = matched.name.trim();
   const slug = matched.slug.trim();
   const photo = matched.photo.trim();
-  if (!slug || !photo) {
+  if (!name || !slug || !photo) {
     return null;
   }
 
-  return { name: matched.name, slug, photo };
+  return { name, slug, photo };
 }
 
 export function employeeOfMonth(
@@ -513,6 +517,50 @@ export function buildTafelnByFormat(
   ];
 
   return { s, m, l };
+}
+
+export const STATIC_FALLBACK_BY_FORMAT: Record<TafelFormat, TafelEntry> = {
+  s: { id: "lkw", format: "s", tone: "green", isData: false },
+  m: { id: "beton", format: "m", tone: "blue", isData: false },
+  l: { id: "arbeit", format: "l", tone: "dots", isData: false },
+};
+
+export function hasTafelEntryData(entry: TafelEntry): boolean {
+  if (!entry.isData) {
+    return true;
+  }
+  switch (entry.id) {
+    case "fresh":
+      return entry.ibsoId.trim().length > 0 && entry.title.trim().length > 0;
+    case "emptygroup":
+      return entry.groupCode > 0 && entry.groupLabel.trim().length > 0;
+    case "mdm":
+      return (
+        entry.employee.name.trim().length > 0 &&
+        entry.employee.slug.trim().length > 0 &&
+        entry.employee.photo.trim().length > 0 &&
+        entry.employee.count > 0
+      );
+    case "frei":
+      return entry.seriesCode > 0 && entry.freeCount > 0;
+  }
+}
+
+export function resolveTafelEntryOrFallback(
+  entry: TafelEntry,
+  formatPool?: readonly TafelEntry[],
+  partnerId: TafelId | null = null,
+): TafelEntry {
+  if (hasTafelEntryData(entry)) {
+    return entry;
+  }
+  const staticCandidates = (formatPool ?? []).filter(
+    (candidate) => !candidate.isData && candidate.format === entry.format,
+  );
+  const preferred =
+    staticCandidates.find((candidate) => candidate.id !== partnerId) ??
+    staticCandidates[0];
+  return preferred ?? STATIC_FALLBACK_BY_FORMAT[entry.format];
 }
 
 export function selectTafelForSlot(

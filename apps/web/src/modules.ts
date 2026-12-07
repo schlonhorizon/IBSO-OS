@@ -10,6 +10,15 @@ export interface ModuleMenuItem {
   order: number;
   end?: boolean;
   accent?: boolean;
+  icon?: ComponentType<SVGProps<SVGSVGElement>>;
+}
+
+export interface ModuleNavEntry {
+  label: string;
+  order: number;
+  to?: string;
+  end?: boolean;
+  accent?: boolean;
 }
 
 export interface ShellProviderProps {
@@ -29,6 +38,7 @@ export interface WebModule {
   title: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   routes: RouteObject[];
+  nav?: ModuleNavEntry;
   menu?: { label: string; order: number };
   menuItems?: readonly ModuleMenuItem[];
   menuComponent?: ComponentType<{ label: string }>;

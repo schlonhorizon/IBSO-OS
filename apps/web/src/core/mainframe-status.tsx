@@ -9,8 +9,8 @@ import {
 } from "react";
 import { cn } from "../ui";
 import {
-  formatMainframeDetail,
   formatMainframeStatus,
+  MAINFRAME_LONGEST_STATUS,
   MAINFRAME_NODE,
   type MainframeState,
   useMainframeStatus,
@@ -104,8 +104,9 @@ export function MainframeStatus({
     overrideState === undefined,
   );
   const state = overrideState ?? live.state;
-  const detail = formatMainframeDetail(state);
   const fullStatus = formatMainframeStatus(state);
+  const hasLongLatency =
+    state.status === "connected" && state.latencyMs >= 10_000;
 
   const [open, setOpen] = useState(false);
   const [popoverSpacing, setPopoverSpacing] = useState({
@@ -195,7 +196,7 @@ export function MainframeStatus({
           aria-label="Mainframe-Verbindung"
           data-theme="dark"
           className={cn(
-            "relative flex h-[var(--mainframe-height-compact)] w-[var(--mainframe-width-compact)] shrink-0 items-center justify-center gap-1.5 border-[length:var(--border-mid)] bg-black px-2 text-white lg:h-[var(--mainframe-height)] lg:w-[var(--mainframe-width)] lg:justify-start lg:gap-2.5 lg:px-3",
+            "relative flex h-[var(--mainframe-height-compact)] w-[var(--mainframe-width-compact)] shrink-0 items-center justify-center border-[length:var(--border-mid)] bg-black text-white lg:h-[var(--mainframe-height)] lg:w-auto lg:justify-start lg:gap-2.5 lg:px-3",
             frameClass,
             className,
           )}
@@ -203,28 +204,29 @@ export function MainframeStatus({
           <MainframeCircle status={state.status} />
 
           <span
-            aria-hidden="true"
-            className={cn(
-              "whitespace-nowrap font-mono text-[11px] font-bold uppercase leading-tight tracking-[0.06em] tabular-nums lg:hidden",
-              isDisconnected ? "text-danger" : "text-white",
-            )}
+            data-sizer={MAINFRAME_LONGEST_STATUS}
+            className="sr-only font-mono text-[11px] font-bold uppercase leading-tight tracking-[0.06em] tabular-nums lg:not-sr-only lg:inline-grid lg:items-center lg:after:col-start-1 lg:after:row-start-1 lg:after:h-0 lg:after:overflow-hidden lg:after:whitespace-nowrap lg:after:invisible lg:after:pointer-events-none lg:after:select-none lg:after:content-[attr(data-sizer)]"
           >
-            {MAINFRAME_NODE}
+            <output
+              aria-live="polite"
+              title={hasLongLatency ? fullStatus : undefined}
+              className={cn(
+                "col-start-1 row-start-1 whitespace-nowrap",
+                isDisconnected ? "text-danger" : "text-white",
+              )}
+            >
+              {hasLongLatency ? (
+                <>
+                  <span className="sr-only">{fullStatus}</span>
+                  <span aria-hidden="true">
+                    MAINFRAME {MAINFRAME_NODE} · VERBUNDEN · ≥10 s
+                  </span>
+                </>
+              ) : (
+                fullStatus
+              )}
+            </output>
           </span>
-
-          <output
-            aria-live="polite"
-            className={cn(
-              "sr-only font-mono text-[11px] font-bold uppercase leading-tight tracking-[0.06em] tabular-nums lg:not-sr-only lg:flex lg:min-w-0 lg:items-center",
-              isDisconnected ? "text-danger" : "text-white",
-            )}
-          >
-            <span className="whitespace-nowrap">
-              MAINFRAME {MAINFRAME_NODE}
-            </span>
-            <span className="px-1.5">·</span>
-            <span className="whitespace-nowrap">{detail}</span>
-          </output>
 
           <button
             ref={triggerRef}

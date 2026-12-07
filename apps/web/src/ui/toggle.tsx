@@ -45,7 +45,7 @@ export function Toggle({
             {icon}
           </span>
         )}
-        <span className="wrap-anywhere text-left">{label}</span>
+        <span className="whitespace-nowrap text-left">{label}</span>
       </span>
       <span
         aria-hidden="true"

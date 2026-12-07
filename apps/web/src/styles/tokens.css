@@ -63,7 +63,14 @@
   --space-6: 48px;
   --space-8: 64px;
   --content-width: 1280px;
-  --head-height: 72px;
+  --head-sys-height: 68px;
+  --head-nav-height: 56px;
+  --head-height: calc(
+    var(--head-sys-height) +
+    var(--head-nav-height) +
+    var(--border-thin) +
+    var(--border)
+  );
   --grid-size: var(--space-4);
   --truss-tile: 320px;
   --text-base: 16px;
@@ -71,6 +78,7 @@
   --badge-status-width: 152px;
   --dialog-width-md: 520px;
   --dialog-width-lg: 680px;
+  --launcher-width: 760px;
   --toast-width: 440px;
   --pinpad-width: 560px;
   /* Desktop: Tasten mindestens 64 px, auf hohen Bildschirmen bis 80 px. */
@@ -104,8 +112,7 @@
   --auth-side-width: clamp(208px, 26vw, 288px);
   --auth-signal-duration-ms: 600;
   --auth-signal-duration: calc(var(--auth-signal-duration-ms) * 1ms);
-  --mainframe-width: 384px;
-  --mainframe-width-compact: 104px;
+  --mainframe-width-compact: 44px;
   --mainframe-height: 44px;
   --mainframe-height-compact: 44px;
 
@@ -281,9 +288,11 @@
   }
 }
 
-/* Handy: PIN-Pad über die volle Breite, Tasten mindestens 56 px. */
+/* Handy: einzeilige Kopfleiste und PIN-Pad über die volle Breite, Tasten mindestens 56 px. */
 @media (max-width: 767px) {
   :root {
+    --head-sys-height: 64px;
+    --head-height: calc(var(--head-sys-height) + var(--border));
     --pinpad-width: 100%;
     --pinpad-key-height: clamp(56px, 7.5vh, 72px);
     --pinpad-digit-height: clamp(56px, min(9vh, 18vw), 80px);

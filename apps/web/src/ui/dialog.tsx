@@ -9,11 +9,31 @@ export const DialogClose = RadixDialog.Close;
 
 export interface DialogContentProps
   extends ComponentPropsWithoutRef<typeof RadixDialog.Content> {
-  size?: "md" | "lg";
+  size?: "md" | "lg" | "xl";
+  mobileFullscreen?: boolean;
 }
+
+const dialogSizeClasses: Record<
+  NonNullable<DialogContentProps["size"]>,
+  string
+> = {
+  md: "max-w-[var(--dialog-width-md)]",
+  lg: "max-w-[var(--dialog-width-lg)]",
+  xl: "max-w-[var(--launcher-width)]",
+};
+
+const dialogDesktopSizeClasses: Record<
+  NonNullable<DialogContentProps["size"]>,
+  string
+> = {
+  md: "md:max-w-[var(--dialog-width-md)]",
+  lg: "md:max-w-[var(--dialog-width-lg)]",
+  xl: "md:max-w-[var(--launcher-width)]",
+};
 
 export function DialogContent({
   size = "md",
+  mobileFullscreen = false,
   className,
   children,
   ...props
@@ -21,13 +41,24 @@ export function DialogContent({
   return (
     <RadixDialog.Portal>
       <RadixDialog.Overlay className="fixed inset-0 z-50 bg-overlay fx-fade" />
-      <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-[var(--space-2)]">
+      <div
+        className={cn(
+          "pointer-events-none fixed inset-0 z-50 flex items-center justify-center",
+          mobileFullscreen ? "p-0 md:p-[var(--space-2)]" : "p-[var(--space-2)]",
+        )}
+      >
         <RadixDialog.Content
           className={cn(
-            "pointer-events-auto relative max-h-[88vh] w-full overflow-y-auto border-[length:var(--border-mid)] border-neon bg-surface p-6 text-fg fx-glow fx-enter focus:outline-none",
-            size === "lg"
-              ? "max-w-[var(--dialog-width-lg)]"
-              : "max-w-[var(--dialog-width-md)]",
+            "pointer-events-auto relative w-full overflow-y-auto border-neon bg-surface text-fg fx-glow fx-enter focus:outline-none",
+            mobileFullscreen
+              ? cn(
+                  "flex h-dvh max-h-dvh max-w-none flex-col border-0 p-[var(--space-2)] md:block md:h-auto md:max-h-[88vh] md:border-[length:var(--border-mid)] md:p-[var(--space-3)]",
+                  dialogDesktopSizeClasses[size],
+                )
+              : cn(
+                  "max-h-[88vh] border-[length:var(--border-mid)] p-[var(--space-3)]",
+                  dialogSizeClasses[size],
+                ),
             className,
           )}
           {...props}

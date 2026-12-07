@@ -7,8 +7,10 @@ import {
   buildTafelnByFormat,
   employeeOfMonth,
   emptyGroup,
+  hasTafelEntryData,
   latestNorm,
   pickEinblendungEntry,
+  resolveTafelEntryOrFallback,
   selectTafelForSlot,
   seriesWithFreeNumbers,
 } from "./catalog";
@@ -392,5 +394,65 @@ describe("Tafeln-Katalog & Daten-Tafeln", () => {
     ) as unknown as typeof fetch;
     const empty = await fetchTafelData(missingFetch);
     expect(empty).toEqual(EMPTY_TAFEL_DATA);
+  });
+
+  it("ersetzt leere oder unvollständige Daten-Tafeln durch einen Spruch derselben Größe", () => {
+    const emptyFresh = {
+      id: "fresh" as const,
+      format: "s" as const,
+      tone: "neon" as const,
+      isData: true as const,
+      ibsoId: "   ",
+      title: "",
+      copyText: "",
+    };
+    const emptyMdm = {
+      id: "mdm" as const,
+      format: "m" as const,
+      tone: "orange" as const,
+      isData: true as const,
+      employee: { name: "", count: 0, slug: "", photo: "" },
+    };
+    const emptyFrei = {
+      id: "frei" as const,
+      format: "m" as const,
+      tone: "accent" as const,
+      isData: true as const,
+      seriesCode: 1100,
+      freeCount: 0,
+    };
+
+    expect(hasTafelEntryData(emptyFresh)).toBe(false);
+    expect(hasTafelEntryData(emptyMdm)).toBe(false);
+    expect(hasTafelEntryData(emptyFrei)).toBe(false);
+
+    const catalog = buildTafelnByFormat(EMPTY_TAFEL_DATA);
+    const fallbackS = resolveTafelEntryOrFallback(emptyFresh, catalog.s, "lkw");
+    expect(fallbackS.format).toBe("s");
+    expect(fallbackS.isData).toBe(false);
+    expect(fallbackS.id).toBe("drink");
+
+    const fallbackM = resolveTafelEntryOrFallback(emptyMdm, catalog.m);
+    expect(fallbackM.format).toBe("m");
+    expect(fallbackM.isData).toBe(false);
+
+    // Norm mit leerem Titel/Kennung wird von latestNorm übersprungen.
+    expect(
+      latestNorm([
+        {
+          id: 99,
+          number: 1199,
+          part: 0,
+          ibsoId: "",
+          seriesCode: 1100,
+          title: "   ",
+          blueprintName: "",
+          createdById: null,
+          createdByName: "",
+          createdBy: null,
+          createdAt: "2026-12-07T12:00:00.000Z",
+        },
+      ]),
+    ).toBeNull();
   });
 });

@@ -63,14 +63,24 @@ describe("App & Shell", () => {
     const headerStart = html.indexOf("<header");
     const headerEnd = html.indexOf("</header>");
     const headerHtml = html.slice(headerStart, headerEnd);
-    expect(headerHtml).toContain('aria-label="Mainframe-Verbindung"');
-    expect(headerHtml).toContain('aria-label="Benutzerkonto: Tom"');
-    expect(headerHtml).toContain('data-slot="tafel-control"');
-    expect(headerHtml).toContain("Zum hellen Modus wechseln");
-    // Bedienelemente-Container darf auf 320 px umbrechen statt überzulaufen.
-    expect(headerHtml).toContain(
-      "ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 xl:ml-0",
+    const mainframePos = headerHtml.indexOf(
+      'aria-label="Mainframe-Verbindung"',
     );
+    const accountPos = headerHtml.indexOf('aria-label="Benutzerkonto: Tom"');
+    const tafelPos = headerHtml.indexOf('data-slot="tafel-control"');
+    const themePos = headerHtml.indexOf("Zum hellen Modus wechseln");
+    const mobileMenuPos = headerHtml.indexOf(
+      'aria-label="Alle Apps und Menü öffnen"',
+    );
+    const navPos = headerHtml.indexOf('aria-label="Hauptnavigation"');
+
+    expect(mainframePos).toBeGreaterThan(-1);
+    expect(accountPos).toBeGreaterThan(mainframePos);
+    expect(tafelPos).toBeGreaterThan(accountPos);
+    expect(themePos).toBeGreaterThan(tafelPos);
+    expect(mobileMenuPos).toBeGreaterThan(themePos);
+    // Zeile 2 (Hauptmenü) folgt nach Zeile 1 (Systemleiste).
+    expect(navPos).toBeGreaterThan(mobileMenuPos);
   });
 
   it("rendert Tafeln nicht vor abgeschlossener Anmeldung (Login und Erst-PIN)", () => {
@@ -142,24 +152,27 @@ describe("App & Shell", () => {
     expect(html).toContain("Kennzahlraster");
   });
 
-  it("rendert MainframeStatus vollständig ohne truncate für Verbunden und Getrennt", () => {
+  it("rendert MainframeStatus inhaltsangepasst ohne truncate und mobil nur als Ring", () => {
     const connectedHtml = renderToStaticMarkup(
       <MainframeStatus overrideState={{ status: "connected", latencyMs: 7 }} />,
     );
-    expect(connectedHtml).toContain("MAINFRAME IBSO-01");
-    expect(connectedHtml).toContain("VERBUNDEN · 7 ms");
+    expect(connectedHtml).toContain("MAINFRAME IBSO-01 · VERBUNDEN · 7 ms");
+    expect(connectedHtml).toContain(
+      'data-sizer="MAINFRAME IBSO-01 · VERBINDUNG GETRENNT"',
+    );
     expect(connectedHtml).toContain("fx-spin");
     expect(connectedHtml).toContain("text-success");
     expect(connectedHtml).toContain("w-[var(--mainframe-width-compact)]");
-    expect(connectedHtml).toContain("lg:w-[var(--mainframe-width)]");
+    expect(connectedHtml).toContain("lg:w-auto");
     expect(connectedHtml).not.toContain("fixed ");
     expect(connectedHtml).not.toContain("truncate");
 
     const disconnectedHtml = renderToStaticMarkup(
       <MainframeStatus overrideState={{ status: "disconnected" }} />,
     );
-    expect(disconnectedHtml).toContain("MAINFRAME IBSO-01");
-    expect(disconnectedHtml).toContain("VERBINDUNG GETRENNT");
+    expect(disconnectedHtml).toContain(
+      "MAINFRAME IBSO-01 · VERBINDUNG GETRENNT",
+    );
     expect(disconnectedHtml).toContain("text-danger");
     expect(disconnectedHtml).toContain("border-danger");
     expect(disconnectedHtml).not.toContain("fx-spin");
@@ -183,6 +196,13 @@ describe("App & Shell", () => {
         menu: { label: "Team", order: 2 },
       },
       {
+        id: "feed",
+        title: "Feed",
+        icon: DummyIcon,
+        routes: [{ path: "/feed", element: null }],
+        nav: { label: "Feed", order: 3 },
+      },
+      {
         id: "hidden",
         title: "Intern",
         icon: DummyIcon,
@@ -201,6 +221,7 @@ describe("App & Shell", () => {
     expect(entries.map((entry) => [entry.label, entry.to])).toEqual([
       ["Normtafel", "/"],
       ["Team", "/team"],
+      ["Feed", "/feed"],
       ["Bausteine", "/ui"],
     ]);
 
@@ -216,7 +237,37 @@ describe("App & Shell", () => {
 
     expect(shellHtml).toContain("Normtafel");
     expect(shellHtml).toContain("Team");
+    expect(shellHtml).toContain("Feed");
     expect(shellHtml).not.toContain("Intern");
+  });
+
+  it("zeigt bei mehr als 6 Apps die ersten 6 Einträge plus „Alle Apps“ in Zeile 2", () => {
+    const manyModules: WebModule[] = Array.from({ length: 7 }, (_, idx) => ({
+      id: `app-${idx + 1}`,
+      title: `App ${idx + 1}`,
+      icon: DummyIcon,
+      routes: [{ path: idx === 0 ? "/" : `/app-${idx + 1}`, element: null }],
+      nav: { label: `App ${idx + 1}`, order: idx + 1 },
+    }));
+
+    const shellHtml = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/"]}>
+        <ThemeProvider initialTheme="dark">
+          <Shell modules={manyModules}>
+            <div>Inhalt</div>
+          </Shell>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    const navStart = shellHtml.indexOf('aria-label="Hauptnavigation"');
+    const measureStart = shellHtml.indexOf("data-measure-item", navStart);
+    const visibleNavHtml = shellHtml.slice(navStart, measureStart);
+
+    expect(visibleNavHtml).toContain("App 1");
+    expect(visibleNavHtml).toContain("App 6");
+    expect(visibleNavHtml).not.toContain("App 7");
+    expect(visibleNavHtml).toContain("Alle Apps");
   });
 
   it("sammelt Routen ohne Wildcards und reicht availableRoutes an Shell-Provider weiter", () => {

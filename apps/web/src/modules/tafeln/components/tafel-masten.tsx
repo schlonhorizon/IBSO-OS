@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   buildTafelnByFormat,
+  hasTafelEntryData,
   ROTATION_PERIOD_MS,
   SLOT_FORMAT,
   SLOT_GLARE_CLASS,
@@ -8,6 +9,7 @@ import {
   SLOT_KEYS,
   SLOT_OFFSETS_MS,
   SLOT_PARTNER,
+  STATIC_FALLBACK_BY_FORMAT,
   selectTafelForSlot,
   type TafelEntry,
   type TafelId,
@@ -71,15 +73,19 @@ function findEntryForSlot(
   key: TafelSlotKey,
   slot: SlotRuntime,
   partnerId: TafelId | null,
-): TafelEntry | null {
-  const list = catalog[SLOT_FORMAT[key]];
+): TafelEntry {
+  const format = SLOT_FORMAT[key];
+  const list = catalog[format].filter(hasTafelEntryData);
   if (slot.currentId !== null) {
     const match = list.find((entry) => entry.id === slot.currentId);
     if (match) {
       return match;
     }
   }
-  return selectTafelForSlot(list, slot.step, partnerId);
+  return (
+    selectTafelForSlot(list, slot.step, partnerId) ??
+    STATIC_FALLBACK_BY_FORMAT[format]
+  );
 }
 
 export function TafelMasten() {
