@@ -24,7 +24,9 @@ async function main() {
       return;
     }
     console.log(
-      "Start-PIN gesetzt. Bei der nächsten Anmeldung ist ein PIN-Wechsel erforderlich.",
+      updated.pinMustChange
+        ? "Start-PIN gesetzt. Bei der nächsten Anmeldung ist ein PIN-Wechsel erforderlich."
+        : "Gemeinsame PIN gesetzt.",
     );
   } finally {
     sqlite.close();
@@ -32,6 +34,6 @@ async function main() {
 }
 
 main().catch(() => {
-  console.error("Die Start-PIN konnte nicht gespeichert werden.");
+  console.error("Die PIN konnte nicht gespeichert werden.");
   process.exitCode = 1;
 });

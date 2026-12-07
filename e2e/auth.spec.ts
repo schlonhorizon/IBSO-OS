@@ -40,7 +40,10 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
   }
   const login = page.getByRole("heading", { name: "Anmeldung", exact: true });
   await expect(login).toBeVisible();
-  await expect(page.getByRole("button", { name: /Rudolf/ })).toHaveCount(0);
+  const profiles = page.getByRole("region", { name: "Profil auswählen" });
+  await expect(profiles.getByRole("button").last()).toHaveAccessibleName(
+    /Rudolf der Schneemann\s+Gemeinschaftskonto/,
+  );
   await expect(
     page.getByRole("navigation", { name: "Hauptnavigation" }),
   ).toHaveCount(0);
@@ -149,6 +152,33 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
       path: testInfo.outputPath("anmeldung.png"),
       fullPage: true,
     });
+});
+
+test("Rudolf gelangt ohne PIN-Wechsel direkt in die Shell", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", {
+      name: isMobile ? "Zur Anmeldung" : "Boot überspringen",
+    })
+    .click();
+  await page
+    .getByRole("button", { name: /Rudolf.*Gemeinschaftskonto/ })
+    .click();
+  await enterPin(
+    page.getByRole("region", { name: "PIN für Rudolf der Schneemann" }),
+    startPin,
+    isMobile,
+  );
+  await page
+    .getByRole("button", { name: "Benutzerkonto: Rudolf der Schneemann" })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Benutzerkonto" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "PIN ändern" })).toHaveCount(0);
 });
 
 test("Admin kann ein zugeschnittenes Profilfoto übernehmen", async ({

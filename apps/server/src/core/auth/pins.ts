@@ -1,5 +1,6 @@
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import { rudolfSlug } from "@ibso/shared";
 import { and, eq } from "drizzle-orm";
 import type { AppDatabase } from "../../db/client.ts";
 import { profiles, sessions } from "../../db/schema.ts";
@@ -32,9 +33,9 @@ export async function setStartPin(db: AppDatabase, slug: string, pin: string) {
   return db.transaction((tx) => {
     const profile = tx
       .update(profiles)
-      .set({ pinHash, pinMustChange: true, ...clearedLock })
+      .set({ pinHash, pinMustChange: slug !== rudolfSlug, ...clearedLock })
       .where(and(eq(profiles.slug, slug), eq(profiles.canLogin, true)))
-      .returning({ id: profiles.id })
+      .returning({ id: profiles.id, pinMustChange: profiles.pinMustChange })
       .get();
     if (profile) {
       tx.delete(sessions).where(eq(sessions.profileId, profile.id)).run();

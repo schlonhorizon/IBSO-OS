@@ -1,6 +1,7 @@
 import {
   profileNameSchema,
   profilePhotoMaxBytes,
+  rudolfSlug,
   type SessionProfile,
 } from "@ibso/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -114,8 +115,7 @@ export function AccountMenu({
               ? profile.name
               : {
                   create: "Profilfoto zuschneiden und eine Start-PIN vergeben.",
-                  manage:
-                    "Eine Sperre aufheben oder eine neue Start-PIN vergeben.",
+                  manage: "Eine Sperre aufheben oder eine neue PIN vergeben.",
                   pin: "Eine neue 4-stellige PIN für dein Profil festlegen.",
                 }[view]}
           </DialogDescription>
@@ -125,9 +125,11 @@ export function AccountMenu({
             <Button disabled={working} onClick={() => void leave(onSwitch)}>
               Benutzer wechseln
             </Button>
-            <Button disabled={working} onClick={() => setView("pin")}>
-              PIN ändern
-            </Button>
+            {profile.slug !== rudolfSlug && (
+              <Button disabled={working} onClick={() => setView("pin")}>
+                PIN ändern
+              </Button>
+            )}
             {profile.isAdmin && (
               <>
                 <Button disabled={working} onClick={() => setView("create")}>
@@ -309,6 +311,7 @@ function ManageProfiles({ onResetSelf }: { onResetSelf: () => Promise<void> }) {
     retry: false,
   });
   const [slug, setSlug] = useState("");
+  const sharedAccount = slug === rudolfSlug;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const { toast } = useToast();
@@ -339,7 +342,12 @@ function ManageProfiles({ onResetSelf }: { onResetSelf: () => Promise<void> }) {
             return;
           }
           form.reset();
-          toast({ title: "Neue Start-PIN gesetzt", variant: "success" });
+          toast({
+            title: sharedAccount
+              ? "Gemeinsame PIN gesetzt"
+              : "Neue Start-PIN gesetzt",
+            variant: "success",
+          });
         });
       }}
     >
@@ -369,7 +377,11 @@ function ManageProfiles({ onResetSelf }: { onResetSelf: () => Promise<void> }) {
           Profile erneut laden
         </Button>
       )}
-      <PinInput id="reset-pin" label="Neue Start-PIN" isNew />
+      <PinInput
+        id="reset-pin"
+        label={sharedAccount ? "Neue gemeinsame PIN" : "Neue Start-PIN"}
+        isNew
+      />
       <FormError
         message={error ?? (list.isError ? authMessage(list.error) : undefined)}
       />

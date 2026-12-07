@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const rudolfSlug = "rudolf";
+
 export const pinSchema = z.string().regex(/^[0-9]{4}$/);
 export const profileSlugSchema = z
   .string()

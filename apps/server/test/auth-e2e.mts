@@ -16,6 +16,7 @@ if (!pin) throw new Error("Die Test-PIN fehlt.");
 const dir = mkdtempSync(join(tmpdir(), "ibso-os-e2e-"));
 const { db, sqlite } = initializeDatabase(dir);
 await setStartPin(db, "schlon", pin);
+await setStartPin(db, "rudolf", pin);
 db.update(profiles)
   .set({ pinHash: await hashPin(pin) })
   .where(eq(profiles.slug, "grill"))

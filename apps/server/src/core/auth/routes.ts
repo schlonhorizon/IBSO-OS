@@ -6,8 +6,9 @@ import {
   pinLoginSchema,
   profilePhotoMaxBytes,
   profilePhotoSize,
+  rudolfSlug,
 } from "@ibso/shared";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import sharp from "sharp";
@@ -48,7 +49,7 @@ export function publicAuthRoutes(
           .select(profileFields)
           .from(profiles)
           .where(eq(profiles.canLogin, true))
-          .orderBy(asc(profiles.name))
+          .orderBy(sql`${profiles.slug} = ${rudolfSlug}`, asc(profiles.name))
           .all(),
       }),
     )
@@ -141,6 +142,18 @@ export function sessionRoutes(
     .post(
       "/pin",
       limitJsonBody,
+      async (c, next) => {
+        if (c.var.profile.slug === rudolfSlug) {
+          return c.json(
+            authError(
+              "forbidden",
+              "Die PIN des Gemeinschaftskontos kann nur die Verwaltung ändern.",
+            ),
+            403,
+          );
+        }
+        await next();
+      },
       zValidator("json", pinChangeSchema, (result, c) => {
         if (!result.success) {
           return c.json(
@@ -313,7 +326,7 @@ export function adminAuthRoutes(db: AppDatabase) {
       zValidator("json", pinChangeSchema.pick({ pin: true }), (result, c) => {
         if (!result.success) {
           return c.json(
-            authError("invalid_input", "Die Start-PIN muss 4 Ziffern haben."),
+            authError("invalid_input", "Die PIN muss 4 Ziffern haben."),
             400,
           );
         }
