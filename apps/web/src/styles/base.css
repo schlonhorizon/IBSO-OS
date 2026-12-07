@@ -63,6 +63,15 @@
   }
 }
 
+/* `html` hält die Scrollleisten-Spalte über `scrollbar-gutter: stable` frei;
+   Radix' `react-remove-scroll` würde sie am `body` ein zweites Mal ausgleichen. */
+html body[data-scroll-locked] {
+  /* biome-ignore lint/complexity/noImportantStyles: überschreibt !important aus react-remove-scroll */
+  margin-right: 0 !important;
+  /* biome-ignore lint/complexity/noImportantStyles: überschreibt !important aus react-remove-scroll */
+  padding-right: 0 !important;
+}
+
 /* „Bewegung reduzieren“: ungelayert schlägt alle @layer-Utilities ohne !important. */
 @media (prefers-reduced-motion: reduce) {
   *,
