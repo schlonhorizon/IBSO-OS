@@ -49,7 +49,7 @@ test("Menü und Dialoge verschieben den Hauptinhalt nicht (1280/1920 px Desktop,
   await loginAsGrill(page, isMobile);
   await page.goto("/ui");
   await expect(
-    page.getByRole("heading", { name: "Bausteine", exact: true }),
+    page.getByRole("heading", { name: "Bausteine & Tokens", exact: true }),
   ).toBeVisible();
 
   const main = page.locator("#main-content");
