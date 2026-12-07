@@ -1,0 +1,397 @@
+@layer components {
+  .boot-screen {
+    background: var(--black) url("/truss.svg") center / var(--truss-tile);
+  }
+
+  .boot-terminal {
+    position: relative;
+    isolation: isolate;
+    box-shadow: var(--shadow-hard-accent);
+  }
+
+  .boot-rail {
+    height: var(--space-2);
+    border-bottom: var(--border) solid var(--neon);
+    background:
+      url("/truss.svg") center / var(--truss-tile),
+      var(--anthracite);
+    box-shadow: var(--glow);
+  }
+
+  .boot-content {
+    position: relative;
+    overflow: hidden;
+    background: var(--pinpad-glass), var(--bg);
+  }
+
+  .boot-content::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--boot-scan);
+    pointer-events: none;
+    content: "";
+    animation: boot-scan var(--boot-duration) linear both;
+  }
+
+  .boot-brand {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+    font-weight: 900;
+    line-height: 0.9;
+  }
+
+  .boot-wordmark {
+    font-size: clamp(var(--text-5xl), 16vw, var(--text-9xl));
+    color: transparent;
+    background: var(--boot-truss), var(--orange);
+    background-clip: text;
+    animation: boot-assemble calc(var(--boot-duration) * 0.45) steps(6, end)
+      both;
+  }
+
+  .boot-system {
+    color: var(--neon);
+    font-family: var(--mono);
+    font-size: var(--text-2xl);
+    text-shadow: var(--text-glow);
+    animation: boot-signal calc(var(--boot-duration) * 0.38) steps(1, end) both;
+  }
+
+  .boot-transcript {
+    display: grid;
+    gap: var(--space-1);
+    padding-block: var(--space-2);
+    border-block: var(--border-thin) solid var(--line);
+    color: var(--text-dim);
+    font: 700 var(--text-xs) / 1.5 var(--mono);
+  }
+
+  .boot-transcript li::before {
+    margin-inline-end: var(--space-1);
+    color: var(--neon);
+    content: "›";
+  }
+
+  .boot-transcript li {
+    animation: fx-fade var(--dur-slow) var(--ease) backwards;
+  }
+
+  .boot-transcript li:nth-child(1) {
+    animation-delay: calc(var(--boot-duration) * 0.2);
+  }
+  .boot-transcript li:nth-child(2) {
+    animation-delay: calc(var(--boot-duration) * 0.42);
+  }
+  .boot-transcript li:nth-child(3) {
+    animation-delay: calc(var(--boot-duration) * 0.64);
+  }
+
+  .boot-progress {
+    height: var(--border);
+    margin-block: var(--space-2);
+    background: var(--line);
+  }
+
+  .boot-progress span {
+    display: block;
+    height: 100%;
+    background: var(--neon);
+    box-shadow: var(--glow);
+    transform-origin: left;
+    animation: boot-progress var(--boot-duration) steps(18, end) both;
+  }
+
+  .boot-continue-label {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .boot-skip-label {
+      display: none;
+    }
+    .boot-continue-label {
+      display: inline;
+    }
+    .boot-content::before {
+      display: none;
+    }
+  }
+
+  @keyframes boot-assemble {
+    0% {
+      clip-path: polygon(0 100%, 0 94%, 0 100%);
+    }
+    100% {
+      clip-path: polygon(0 100%, 0 -130%, 180% 100%);
+    }
+  }
+
+  @keyframes boot-signal {
+    0%,
+    40%,
+    70% {
+      opacity: 0;
+    }
+    59%,
+    85%,
+    100% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes boot-scan {
+    0% {
+      translate: 0 -100%;
+      z-index: 0;
+    }
+    100% {
+      translate: 0 100%;
+      z-index: 0;
+    }
+  }
+
+  @keyframes boot-progress {
+    from {
+      scale: 0 1;
+    }
+    to {
+      scale: 1 1;
+    }
+  }
+
+  .pinpad {
+    position: relative;
+    isolation: isolate;
+    padding: var(--space-2);
+    border: var(--border) solid var(--line);
+    background: var(--pinpad-deck);
+    box-shadow: var(--shadow-hard-accent);
+    font-family: var(--mono);
+  }
+
+  .pinpad-heading,
+  .pinpad-signal {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .pinpad-heading {
+    margin-bottom: var(--space-1);
+    color: var(--text-dim);
+  }
+
+  .pinpad-display {
+    display: grid;
+    align-content: center;
+    gap: var(--space-1);
+    min-height: var(--pinpad-display-height);
+    margin-bottom: var(--space-2);
+    padding: var(--space-1);
+    border: var(--border-mid) solid var(--line);
+    background: var(--pinpad-glass), var(--black);
+    color: var(--neon);
+  }
+
+  .pinpad-readout {
+    display: flex;
+    justify-content: center;
+    gap: clamp(var(--space-1), 4vw, var(--space-2));
+    min-width: 0;
+  }
+
+  .pinpad-digit {
+    position: relative;
+    width: var(--pinpad-digit-width);
+    height: var(--pinpad-digit-height);
+  }
+
+  .pinpad-digit i {
+    position: absolute;
+    background: currentColor;
+    opacity: 0.18;
+  }
+
+  .pinpad-digit
+    :is(
+      [data-segment="top"],
+      [data-segment="middle"],
+      [data-segment="bottom"]
+    ) {
+    inset-inline: 12%;
+    height: 10%;
+    clip-path: polygon(0 50%, 12% 0, 88% 0, 100% 50%, 88% 100%, 12% 100%);
+  }
+
+  .pinpad-digit :is([data-segment$="left"], [data-segment$="right"]) {
+    width: 16%;
+    height: 41%;
+    clip-path: polygon(50% 0, 100% 12%, 100% 88%, 50% 100%, 0 88%, 0 12%);
+  }
+
+  .pinpad-digit [data-segment="top"] {
+    top: 0;
+  }
+  .pinpad-digit [data-segment="middle"] {
+    top: 45%;
+  }
+  .pinpad-digit [data-segment="bottom"] {
+    bottom: 0;
+  }
+  .pinpad-digit [data-segment$="left"] {
+    left: 0;
+  }
+  .pinpad-digit [data-segment$="right"] {
+    right: 0;
+  }
+  .pinpad-digit [data-segment^="upper"] {
+    top: 6%;
+  }
+  .pinpad-digit [data-segment^="lower"] {
+    bottom: 6%;
+  }
+
+  .pinpad-digit[data-next="true"] [data-segment="bottom"],
+  .pinpad-digit[data-filled="true"]
+    :is(
+      [data-segment^="lower"],
+      [data-segment="bottom"],
+      [data-segment="middle"]
+    ) {
+    opacity: 1;
+  }
+
+  .pinpad-signal {
+    justify-content: center;
+    min-height: var(--space-3);
+    color: currentColor;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .pinpad-keys {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-1);
+  }
+
+  .pinpad-key {
+    min-height: var(--pinpad-key-height);
+    padding: var(--border-mid) var(--border-mid) var(--pinpad-key-travel);
+    border: var(--border-mid) solid var(--line);
+    background: var(--black);
+    color: var(--text);
+    touch-action: manipulation;
+  }
+
+  .pinpad-keycap {
+    display: grid;
+    min-height: calc(var(--pinpad-key-height) - var(--space-1));
+    place-items: center;
+    border: var(--border-thin) solid var(--line);
+    border-top-color: var(--text-faint);
+    border-bottom: var(--pinpad-key-travel) solid var(--bg);
+    background: var(--pinpad-key-face);
+    font-size: var(--text-2xl);
+    font-weight: 700;
+    transition:
+      translate var(--dur-fast) var(--ease),
+      color var(--dur-fast),
+      border-color var(--dur-fast);
+  }
+
+  .pinpad-key[data-action="true"] .pinpad-keycap {
+    color: var(--text-dim);
+  }
+  .pinpad-key:disabled {
+    opacity: 0.5;
+  }
+
+  .pinpad-key:not(:disabled):is(:hover, :focus-visible) .pinpad-keycap {
+    border-color: var(--neon);
+    color: var(--neon);
+  }
+
+  .pinpad-key:not(:disabled):is(:active, [data-pressed="true"]) .pinpad-keycap {
+    translate: 0 var(--pinpad-key-travel);
+    border-color: var(--orange);
+    background: var(--orange);
+    color: var(--on-orange);
+  }
+
+  .pinpad-truss {
+    height: var(--space-1);
+    margin-top: var(--space-2);
+    background: var(--black) url("/truss.svg") center / var(--truss-tile);
+  }
+
+  .pinpad:is([data-pin-status="error"], [data-pin-status="locked"])
+    .pinpad-display {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+
+  .pinpad:is([data-pin-status="error"], [data-pin-status="locked"])
+    .pinpad-display {
+    animation:
+      fx-shake var(--dur-slow) var(--ease) 1,
+      pinpad-alarm var(--auth-signal-duration) var(--ease) 1;
+  }
+
+  .pinpad[data-pin-status="success"]::after {
+    position: absolute;
+    inset: calc(var(--border) * -1);
+    border: var(--border) solid var(--neon);
+    box-shadow: var(--glow);
+    pointer-events: none;
+    content: "";
+    animation: pinpad-release var(--auth-signal-duration) var(--ease) both;
+  }
+
+  .pinpad[data-pin-status="success"] .pinpad-display {
+    color: var(--success);
+  }
+  .pinpad[data-pin-status="success"] .pinpad-truss {
+    background-color: var(--neon);
+    box-shadow: var(--glow);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pinpad-key:not(:disabled):is(:active, [data-pressed="true"])
+      .pinpad-keycap {
+      translate: none;
+    }
+  }
+
+  @keyframes pinpad-alarm {
+    0%,
+    44%,
+    100% {
+      box-shadow: none;
+    }
+    18%,
+    72% {
+      box-shadow: var(--glow-danger);
+    }
+  }
+
+  @keyframes pinpad-release {
+    0% {
+      clip-path: polygon(0 0, 14% 0, 14% 2%, 0 2%);
+    }
+    38% {
+      clip-path: polygon(0 0, 100% 0, 100% 48%, 0 48%);
+    }
+    100% {
+      clip-path: inset(0);
+    }
+  }
+}

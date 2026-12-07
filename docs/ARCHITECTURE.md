@@ -73,9 +73,11 @@ ibso-os/
 | --- | --- |
 | `PORT` | Standard `3000` |
 | `DATA_DIR` | Standard `/data`, bei `pnpm dev` `apps/server/data`; Datenbank `ibso.db`, `backups/`, später `media/` |
-| `SESSION_SECRET` | Zufallswert zum Signieren der Sitzungs-Cookies |
-| `TEMP_BASIC_AUTH_USER`, `TEMP_BASIC_AUTH_PASSWORD` | Vorübergehender Schutz von `ibso-next`, bis die PIN-Anmeldung live ist. Sind sie leer, ist der Schutz aus. |
+| `SESSION_SECRET` | Zufallswert mit mindestens 32 Byte zum Signieren der Sitzungs-Cookies. In Produktion erforderlich, lokal ohne Angabe pro Serverstart erzeugt. |
+| `BASIC_AUTH_USER` | Gemeinsamer Benutzername für das Browser-Passwort. In Produktion Pflicht. |
+| `BASIC_AUTH_PASSWORD` | Gemeinsames Browser-Passwort. In Produktion Pflicht. |
 
+- Der Server startet in Produktion nur mit beiden Basic-Auth-Variablen. In Entwicklung und Tests ist der Schutz optional. Bei nur einer gesetzten Variable warnt der Server und lässt den Schutz aus.
 - Coolify: Application `ibso-next` im Projekt „IBSO“, Domain `ibso-os.mainforge.cloud`, Persistent Storage `/data`, Health Check `/healthz`, Auto-Deploy bei Push auf `main`.
 
 ## 5. Datenbank
@@ -92,6 +94,7 @@ ibso-os/
 | Tabelle | Inhalt |
 | --- | --- |
 | `profiles` | `id`, `slug`, `name`, `photo`, `is_admin`, `is_fun`, `can_login`, `pin_hash`, `pin_must_change`, `failed_attempts`, `locked_until`, `created_at` |
+| `profile_photos` | `profile_id`, `jpeg` für neu zugeschnittene Profilfotos |
 | `sessions` | `id` (zufällig), `profile_id`, `created_at`, `expires_at`, `last_seen_at`, `user_agent` |
 | `events` | `id`, `type`, `actor_id`, `subject_type`, `subject_id`, `data` (JSON), `created_at` |
 
@@ -116,6 +119,8 @@ Regeln:
 
 `core/events.ts` bindet `emit(type, { actorId, subjectType, subjectId, data })` an die Datenbank. Modul-Routen greifen über `c.var.emit` darauf zu. Das Ereignis wird gespeichert, danach ruft der Server die Abonnenten aus den Modul-Manifesten im selben Prozess auf.
 
+Fehlgeschlagene Anmeldungen werden mit `auth.failed` erfasst. Wenn der Versuch keinem Profil zugeordnet werden kann, bleibt `actorId` leer.
+
 Namensschema: `<objekt>.<verb>` in englischer Kleinschreibung, z. B. `norm.created`, `norm.updated`, `norm.deleted`, `series.created`, `profile.updated`, `session.started`, `tafel.viewed`. Neue Typen werden in `packages/shared/src/events.ts` als Union-Typ gepflegt.
 
 Wofür: Coins (Buchungen auf Ereignisse), Feed (automatische Beiträge), Abzeichen, „Mitarbeiter des Monats“, Daten-Tafeln, Statistiken.
@@ -126,17 +131,18 @@ Wofür: Coins (Buchungen auf Ereignisse), Feed (automatische Beiträge), Abzeich
 - Fehlerform: `{ "error": { "code": "norm_not_found", "message": "Norm nicht gefunden." } }`, Meldung auf Deutsch.
 - Die Oberfläche ruft die API typsicher über den Hono-Client auf (`hc<AppType>`).
 - **Typsichere Modul-Routen:** Jedes Server-Modul exportiert seinen Router als verkettet definierten Hono-Router (`export const router = new Hono<AppEnv>().get(…).post(…)`), ohne ihn als `Hono` zu typisieren. `core/app.ts` hängt jeden Router ausdrücklich in einer Kette ein (`.route('/api/normen', normen.router)`), und `AppType` ist der Typ genau dieser Kette. So kennt `hc<AppType>` alle Modul-Routen. Das Manifest in `modules.ts` liefert nur `id` und Ereignis-Abonnements.
-- Alle Routen außer `/api/auth/*` und `/healthz` verlangen eine Sitzung. Die Auth-Middleware legt das Profil unter `c.var.profile` ab.
+- `/healthz` ist öffentlich. `/api/auth/profiles`, `/api/auth/photos/:slug` und `/api/auth/login` sind nach der Browser-Anmeldung ohne Profil-Sitzung erreichbar. Die Sitzungs-Middleware legt das Profil für private Routen unter `c.var.profile` ab. Admin-Routen erfordern zusätzlich ein Admin-Profil mit eigener PIN.
 - Jede Route hat mindestens einen Test.
 
 ## 9. Anmeldung
 
-- Boot (ca. 3 s, überspringbar, einmal pro Sitzung, aus bei „Bewegung reduzieren“) → Profilauswahl → PIN-Pad mit 4 Stellen.
+- Das gemeinsame Browser-Passwort (HTTP Basic Auth) schützt die gesamte Anwendung bis auf `/healthz`. Dahinter folgen Boot, Profilauswahl und PIN-Pad mit 4 Stellen zur Anmeldung am gewählten Profil.
+- Der Boot läuft ca. 3,6 Sekunden und einmal pro Browser-Tab-Sitzung. Ein Klick auf die Boot-Fläche oder eine beliebige Taste überspringt ihn. Bei „Bewegung reduzieren“ erscheint ein Standbild mit Schaltfläche.
 - PIN-Hash mit `scrypt` aus `node:crypto`, eigenes Salz pro Profil.
-- 5 Fehlversuche → Profil 5 Minuten gesperrt. Jeder Versuch wird als Ereignis protokolliert.
-- Sitzung: zufällige ID im Cookie `ibso_session` (`HttpOnly`, `Secure`, `SameSite=Lax`), 30 Tage, wird bei Nutzung verlängert.
+- Anmelden und PIN-Wechsel teilen einen Fehlversuchszähler. Nach 5 falschen PINs wird das Profil 5 Minuten gesperrt und seine Sitzungen enden. Eine erfolgreiche Anmeldung oder ein erfolgreicher PIN-Wechsel setzt den Zähler zurück. Fehlversuche werden als Ereignisse protokolliert.
+- Sitzung: signierte zufällige ID im Cookie `ibso_session` (`HttpOnly`, `Secure`, `SameSite=Lax`), 30 Tage, bei Nutzung höchstens einmal pro Stunde verlängert.
 - Start-PINs vergibt der Admin; `pin_must_change` erzwingt beim ersten Anmelden eine eigene PIN.
-- „Kollegen einstellen“: nur angemeldet; Name, Foto mit Zuschnitt (quadratisch, 600 × 600), Start-PIN.
+- „Kollegen einstellen“: nur für angemeldete Admins mit eigener PIN. Name, Foto mit Zuschnitt (quadratisch, 600 × 600), Start-PIN.
 - Admin kann PINs zurücksetzen und Sperren aufheben.
 - Rudolf der Schneemann (`is_fun`, `can_login = false`) erscheint nicht in der Profilauswahl, bleibt aber als Autor wählbar.
 
@@ -209,6 +215,7 @@ Sachlich im Ton einer Behörde, gern trocken-komisch (Aktenvermerke, Dienstanwei
 3. `pnpm -r typecheck`
 4. `pnpm -r test`
 5. `pnpm -r build`
+6. Playwright-Anmeldung in Chromium auf Desktop und emuliertem Handy
 
 `main` ist geschützt: Merge nur per Pull Request mit grüner CI, Squash-Merge.
 

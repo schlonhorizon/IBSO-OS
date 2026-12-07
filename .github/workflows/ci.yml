@@ -24,6 +24,8 @@ jobs:
       - run: pnpm -r typecheck
       - run: pnpm -r test
       - run: pnpm -r build
+      - run: pnpm exec playwright install --with-deps chromium --only-shell
+      - run: pnpm test:e2e
 
   docker:
     name: Docker-Image und Healthcheck
@@ -41,17 +43,29 @@ jobs:
             docker volume rm ibso-os-ci-data
           }
           trap cleanup EXIT
+          export SESSION_SECRET="$(openssl rand -hex 32)"
+          export BASIC_AUTH_USER=ibso-ci
+          export BASIC_AUTH_PASSWORD="$(openssl rand -hex 32)"
 
           start_container() {
             docker run --detach --name ibso-os --publish 127.0.0.1::3000 \
+              --env SESSION_SECRET --env BASIC_AUTH_USER --env BASIC_AUTH_PASSWORD \
               --mount source=ibso-os-ci-data,target=/data ibso-os:ci
             origin="http://$(docker port ibso-os 3000/tcp)"
             curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 --max-time 3 "$origin/healthz"
           }
 
           start_container
-          curl --fail --silent --show-error "$origin/api/ping"
-          curl --fail --silent --show-error "$origin/norm/42" | grep -F '<title>IBSO-OS</title>'
+          headers="$RUNNER_TEMP/ibso-auth-headers"
+          for path in / /api/auth/profiles /api/ping; do
+            test "$(curl --silent --show-error --dump-header "$headers" --output /dev/null --write-out '%{http_code}' "$origin$path")" = 401
+            grep -qi '^www-authenticate: Basic realm="IBSO-OS"' "$headers"
+          done
+          credentials="$BASIC_AUTH_USER:$BASIC_AUTH_PASSWORD"
+          test "$(curl --silent --show-error --user "$credentials" --dump-header "$headers" --output /dev/null --write-out '%{http_code}' "$origin/api/ping")" = 401
+          if grep -qi '^www-authenticate:' "$headers"; then exit 1; fi
+          curl --fail --silent --show-error --user "$credentials" "$origin/api/auth/profiles" | grep -F '"slug":"tom"'
+          curl --fail --silent --show-error --user "$credentials" "$origin/norm/42" | grep -F '<title>IBSO-OS</title>'
           docker exec ibso-os node -e '
             const db = require("better-sqlite3")("/data/ibso.db")
             if (db.prepare("UPDATE profiles SET name = ? WHERE slug = ?").run("CI-Persistenz", "tom").changes !== 1) process.exitCode = 1

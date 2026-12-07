@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,9 +13,13 @@ import {
   expect,
   expectTypeOf,
   it,
+  vi,
 } from "vitest";
 import { createTestDatabase } from "../../test/database.ts";
+import { seedProfiles } from "../db/seed.ts";
 import { type AppType, createApp } from "./app.ts";
+import { readBrowserCredentials } from "./auth/basic.ts";
+import { setStartPin } from "./auth/pins.ts";
 
 let database: ReturnType<typeof createTestDatabase>;
 
@@ -28,42 +32,102 @@ afterEach(() => {
 });
 
 function createTestApp(
-  options: Omit<Parameters<typeof createApp>[0], "db"> = {},
+  options: Omit<Parameters<typeof createApp>[0], "db" | "sessionSecret"> = {},
 ) {
-  return createApp({ ...options, db: database.db });
+  return createApp({
+    ...options,
+    db: database.db,
+    sessionSecret: randomUUID(),
+  });
 }
 
-describe("API", () => {
+async function authenticate(app: ReturnType<typeof createTestApp>) {
+  const client = hc<AppType>("http://localhost", {
+    fetch: async (input: RequestInfo | URL, init?: RequestInit) =>
+      app.request(input, init),
+  });
+  seedProfiles(database.db);
+  const pin = randomInt(10000).toString().padStart(4, "0");
+  const personalPin = ((Number(pin) + 1) % 10000).toString().padStart(4, "0");
+  await setStartPin(database.db, "tom", pin);
+  const loggedIn = await client.api.auth.login.$post({
+    json: { slug: "tom", pin },
+  });
+  expect(loggedIn.status).toBe(200);
+  const cookie = loggedIn.headers.get("set-cookie")?.split(";")[0] ?? "";
+  const changed = await client.api.auth.pin.$post(
+    { json: { pin: personalPin } },
+    { headers: { cookie } },
+  );
+  expect(changed.status).toBe(200);
+  return { client, headers: { cookie } };
+}
+
+describe("Browser-Passwort", () => {
+  const password = randomUUID();
+
+  it.each([
+    {},
+    { BASIC_AUTH_USER: "ci" },
+    { BASIC_AUTH_PASSWORD: password },
+    { BASIC_AUTH_USER: "ci", BASIC_AUTH_PASSWORD: "" },
+  ])("verlangt in Produktion beide Zugangsdaten", (env) => {
+    expect(() =>
+      readBrowserCredentials({ NODE_ENV: "production", ...env }),
+    ).toThrow("BASIC_AUTH_USER und BASIC_AUTH_PASSWORD");
+  });
+
+  it.each(["development", "test"])(
+    "erlaubt in %s einen Start ohne Browser-Passwort und warnt bei Teilkonfiguration",
+    (nodeEnv) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        expect(readBrowserCredentials({ NODE_ENV: nodeEnv })).toBeUndefined();
+        expect(warn).not.toHaveBeenCalled();
+        expect(
+          readBrowserCredentials({ NODE_ENV: nodeEnv, BASIC_AUTH_USER: "ci" }),
+        ).toBeUndefined();
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining("BASIC_AUTH_USER und BASIC_AUTH_PASSWORD"),
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
+
   it("meldet den Status auf /healthz auch bei aktivem Passwortschutz", async () => {
-    const app = createTestApp({ username: "test", password: randomUUID() });
+    const browserCredentials = readBrowserCredentials({
+      NODE_ENV: "production",
+      BASIC_AUTH_USER: "ci",
+      BASIC_AUTH_PASSWORD: password,
+    });
+    expect(browserCredentials).toEqual({ username: "ci", password });
+    const app = createTestApp({ browserCredentials });
     const response = await app.request("/healthz");
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: "ok" });
     expect(response.headers.has("WWW-Authenticate")).toBe(false);
   });
+});
 
-  it.each([
-    {},
-    { username: "test", password: "" },
-    { username: "", password: randomUUID() },
-  ])(
-    "antwortet auf /api/ping ohne vollständige Zugangsdaten",
-    async (options) => {
-      const response = await createTestApp(options).request("/api/ping");
-
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ status: "ok" });
+describe("API", () => {
+  it.each(["/api", "/api/ping", "/api/unbekannt"])(
+    "schützt %s ohne Sitzung",
+    async (path) => {
+      const response = await createTestApp().request(path);
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({
+        error: { code: "unauthorized", message: "Anmeldung erforderlich." },
+      });
+      expect(response.headers.has("WWW-Authenticate")).toBe(false);
     },
   );
 
   it("stellt die Modulroute im typisierten Hono-Client bereit", async () => {
-    const app = createTestApp();
-    const client = hc<AppType>("http://localhost", {
-      fetch: async (input: RequestInfo | URL, init?: RequestInit) =>
-        app.request(input, init),
-    });
-    const response = await client.api.ping.$get();
+    const { client, headers } = await authenticate(createTestApp());
+    const response = await client.api.ping.$get(undefined, { headers });
     const result = await response.json();
 
     expectTypeOf(result).toEqualTypeOf<Ping>();
@@ -74,9 +138,6 @@ describe("API", () => {
 describe("Web-Auslieferung", () => {
   let webRoot: string;
   const index = "<!doctype html><title>IBSO-OS</title>";
-  const username = "test";
-  const password = randomUUID();
-  const headers = { Authorization: `Basic ${btoa(`${username}:${password}`)}` };
 
   beforeAll(async () => {
     webRoot = await mkdtemp(join(tmpdir(), "ibso-os-web-"));
@@ -88,25 +149,44 @@ describe("Web-Auslieferung", () => {
 
   afterAll(() => rm(webRoot, { recursive: true, force: true }));
 
-  it.each(["/", "/verzeichnis", "/assets/app.css", "/api/ping"])(
-    "verlangt ein Browser-Passwort für %s",
-    async (path) => {
-      const app = createTestApp({ webRoot, username, password });
-      const denied = await app.request(path);
-      const invalid = await app.request(path, {
-        headers: {
-          Authorization: `Basic ${btoa(`${username}:${randomUUID()}`)}`,
-        },
-      });
-
-      expect(denied.status).toBe(401);
-      expect(denied.headers.get("WWW-Authenticate")).toContain(
+  it("verlangt das Browser-Passwort für Seiten, Dateien und die PIN-Anmeldung", async () => {
+    const browserCredentials = { username: "ci", password: randomUUID() };
+    const app = createTestApp({ webRoot, browserCredentials });
+    const headers = {
+      Authorization: `Basic ${btoa(`${browserCredentials.username}:${browserCredentials.password}`)}`,
+    };
+    const publicAfterBasicAuth = [
+      "/",
+      "/verzeichnis",
+      "/assets/app.css",
+      "/api/auth/profiles",
+    ];
+    for (const path of [...publicAfterBasicAuth, "/api/ping"]) {
+      const response = await app.request(path);
+      expect(response.status).toBe(401);
+      expect(response.headers.get("WWW-Authenticate")).toBe(
         'Basic realm="IBSO-OS"',
       );
-      expect(invalid.status).toBe(401);
+    }
+
+    const login = await app.request("/api/auth/login", {
+      method: "POST",
+      headers: { Authorization: `Basic ${btoa(`ci:${randomUUID()}`)}` },
+    });
+    expect(login.status).toBe(401);
+    expect(login.headers.has("WWW-Authenticate")).toBe(true);
+
+    for (const path of publicAfterBasicAuth) {
       expect((await app.request(path, { headers })).status).toBe(200);
-    },
-  );
+    }
+    const asset = await app.request("/assets/app-abcdefgh.js", { headers });
+    expect(asset.headers.get("Cache-Control")).toBe(
+      "private, max-age=31536000, immutable",
+    );
+    const ping = await app.request("/api/ping", { headers });
+    expect(ping.status).toBe(401);
+    expect(ping.headers.has("WWW-Authenticate")).toBe(false);
+  });
 
   it("liefert den SPA-Fallback mit strenger CSP und die vorhandenen Assets", async () => {
     const app = createTestApp({ webRoot });
@@ -159,7 +239,9 @@ describe("Web-Auslieferung", () => {
   it.each(["/api", "/api/unbekannt", "/assets/fehlt.css"])(
     "liefert für %s einen 404-Fehler ohne SPA-Fallback",
     async (path) => {
-      const response = await createTestApp({ webRoot }).request(path);
+      const app = createTestApp({ webRoot });
+      const { headers } = await authenticate(app);
+      const response = await app.request(path, { headers });
 
       expect(response.status).toBe(404);
       expect(await response.json()).toEqual({

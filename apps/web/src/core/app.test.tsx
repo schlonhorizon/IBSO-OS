@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { WebModule } from "../modules";
 import { App } from "./app";
+import { sessionQueryKey } from "./auth/gate";
 import { MainframeStatus } from "./mainframe-status";
 import { buildNavEntries, Shell } from "./shell";
 import { ThemeProvider } from "./theme";
@@ -15,6 +16,14 @@ function DummyIcon() {
 function renderApp(initialEntries: string[] = ["/"]) {
   const client = new QueryClient();
   client.setQueryData(["ping"], { status: "ok" });
+  client.setQueryData(sessionQueryKey, {
+    id: 1,
+    slug: "tom",
+    name: "Tom",
+    photo: "/team/tom.jpg",
+    isAdmin: false,
+    pinMustChange: false,
+  });
 
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={initialEntries}>

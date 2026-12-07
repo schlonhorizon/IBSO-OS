@@ -26,6 +26,15 @@ export function openDatabase(filename: string) {
 
 export type AppDatabase = ReturnType<typeof openDatabase>["db"];
 
+export function databaseDirectory(isDevelopment: boolean) {
+  return (
+    process.env.DATA_DIR ??
+    (isDevelopment
+      ? fileURLToPath(new URL("../../data/", import.meta.url))
+      : "/data")
+  );
+}
+
 export function applyMigrations(db: AppDatabase) {
   migrate(db, { migrationsFolder });
 }
