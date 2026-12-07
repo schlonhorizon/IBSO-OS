@@ -12,6 +12,8 @@ import { profiles } from "../src/db/schema.ts";
 
 const pin = process.env.IBSO_E2E_START_PIN;
 if (!pin) throw new Error("Die Test-PIN fehlt.");
+const password = process.env.IBSO_E2E_BROWSER_PASSWORD;
+if (!password) throw new Error("Das Browser-Testpasswort fehlt.");
 
 const dir = mkdtempSync(join(tmpdir(), "ibso-os-e2e-"));
 const { db, sqlite } = initializeDatabase(dir);
@@ -39,6 +41,7 @@ const app = createApp({
   db,
   sessionSecret: randomBytes(32).toString("hex"),
   webRoot: fileURLToPath(new URL("../../web/dist/", import.meta.url)),
+  browserCredentials: { username: "ibso-e2e", password },
 });
 const server = serve({
   fetch: app.fetch,

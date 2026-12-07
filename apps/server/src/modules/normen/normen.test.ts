@@ -123,7 +123,7 @@ function getNormenEvents(db: AppDatabase = database.db) {
 }
 
 describe("Modul Normen – API", () => {
-  it("weist unauthentifizierte Anfragen auf /api/normen/* mit 401 und erzwungenen PIN-Wechsel mit 403 ab", async () => {
+  it("weist Anfragen ohne Sitzung und vor dem ersten PIN-Wechsel mit 403 ab", async () => {
     seedInitialSeries(database.db);
     const app = createTestApp();
 
@@ -147,10 +147,10 @@ describe("Modul Normen – API", () => {
     ]);
 
     for (const res of unauthChecks) {
-      expect(res.status).toBe(401);
+      expect(res.status).toBe(403);
       expect(await res.json()).toEqual({
         error: {
-          code: "unauthorized",
+          code: "session_required",
           message: "Anmeldung erforderlich.",
         },
       });

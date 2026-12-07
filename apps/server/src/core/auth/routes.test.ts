@@ -72,12 +72,14 @@ it("liefert nur Anmeldeprofile ohne Sicherheitsdaten und schützt private Routen
       },
     ],
   });
-  expect((await app.request(`${authRoot}/me`)).status).toBe(401);
-  expect((await post("/logout")).status).toBe(401);
-  expect((await post("/pin", { pin: personalPin })).status).toBe(401);
-  expect((await post("/admin/profiles", {})).status).toBe(401);
-  expect((await signIn("rudolf")).status).toBe(401);
-  expect((await signIn("unbekannt")).status).toBe(401);
+  const session = await app.request(`${authRoot}/me`);
+  expect(session.status).toBe(200);
+  expect(await session.json()).toEqual({ authenticated: false });
+  expect((await post("/logout")).status).toBe(403);
+  expect((await post("/pin", { pin: personalPin })).status).toBe(403);
+  expect((await post("/admin/profiles", {})).status).toBe(403);
+  expect((await signIn("rudolf")).status).toBe(403);
+  expect((await signIn("unbekannt")).status).toBe(403);
   expect(
     database.db
       .select()
@@ -93,7 +95,7 @@ it("sperrt nach fünf Fehlversuchen und lässt nach exakt fünf Minuten wieder a
   const now = Date.now();
   const clock = vi.spyOn(Date, "now").mockReturnValue(now);
   for (let attempt = 0; attempt < 4; attempt++) {
-    expect((await signIn("tom", personalPin)).status).toBe(401);
+    expect((await signIn("tom", personalPin)).status).toBe(403);
   }
   const fifth = await signIn("tom", personalPin);
   expect(fifth.status).toBe(423);
@@ -131,13 +133,13 @@ it("sperrt nach fünf falschen aktuellen PINs und widerruft alle Sitzungen des P
   const failures = await Promise.all(
     Array.from({ length: 4 }, () => post("/pin", wrongPin, cookie)),
   );
-  expect(failures.map(({ status }) => status)).toEqual([400, 400, 400, 400]);
+  expect(failures.map(({ status }) => status)).toEqual([403, 403, 403, 403]);
 
   // The fifth request also qualifies for session renewal.
   const now = Date.now() + 3_600_000;
   vi.spyOn(Date, "now").mockReturnValue(now);
   const fifth = await post("/pin", wrongPin, cookie);
-  expect(fifth.status).toBe(401);
+  expect(fifth.status).toBe(423);
   expect(await fifth.json()).toMatchObject({
     error: { code: "profile_locked" },
     lockedUntil: new Date(now + 300_000).toISOString(),
@@ -149,26 +151,24 @@ it("sperrt nach fünf falschen aktuellen PINs und widerruft alle Sitzungen des P
   expect(
     (await post("/pin", { pin: startPin, currentPin: personalPin }, cookie))
       .status,
-  ).toBe(401);
-  expect(
-    (
-      await app.request(`${authRoot}/me`, {
-        headers: { cookie: secondCookie },
-      })
-    ).status,
-  ).toBe(401);
+  ).toBe(403);
+  const revoked = await app.request(`${authRoot}/me`, {
+    headers: { cookie: secondCookie },
+  });
+  expect(revoked.status).toBe(200);
+  expect(await revoked.json()).toEqual({ authenticated: false });
   expect((await signIn("tom", personalPin)).status).toBe(423);
 });
 
 it("zählt Login und PIN-Wechsel zusammen und setzt den Zähler beim PIN-Wechsel zurück", async () => {
   const cookie = await setupSession("tom");
   for (let attempt = 0; attempt < 3; attempt++) {
-    expect((await signIn("tom")).status).toBe(401);
+    expect((await signIn("tom")).status).toBe(403);
   }
   expect(
     (await post("/pin", { pin: startPin, currentPin: startPin }, cookie))
       .status,
-  ).toBe(400);
+  ).toBe(403);
 
   const readLock = () =>
     database.db
@@ -221,7 +221,7 @@ it("erzwingt den PIN-Wechsel, verlängert aktive Sitzungen und löscht sie beim 
   expect(profile).not.toHaveProperty("pinHash");
   expect(
     await (await app.request(`${authRoot}/me`, { headers })).json(),
-  ).toEqual({ profile });
+  ).toEqual({ authenticated: true, profile });
   expect((await app.request("/api/ping", { headers })).status).toBe(403);
   expect(
     (await post("/admin/profiles/schlon/unlock", undefined, cookie)).status,
@@ -232,11 +232,11 @@ it("erzwingt den PIN-Wechsel, verlängert aktive Sitzungen und löscht sie beim 
   expect(await changed.json()).toMatchObject({
     profile: { pinMustChange: false },
   });
-  expect((await signIn("schlon")).status).toBe(401);
+  expect((await signIn("schlon")).status).toBe(403);
   expect(
     (await app.request("/api/ping", { headers: { cookie: `${cookie}x` } }))
       .status,
-  ).toBe(401);
+  ).toBe(403);
   expect((await app.request("/api/ping", { headers })).status).toBe(200);
 
   const initial = database.db.select().from(sessions).get();
@@ -252,7 +252,9 @@ it("erzwingt den PIN-Wechsel, verlängert aktive Sitzungen und löscht sie beim 
   const loggedOut = await post("/logout", undefined, cookie);
   expect(loggedOut.status).toBe(204);
   expect(loggedOut.headers.get("set-cookie")).toContain("Max-Age=0");
-  expect((await app.request(`${authRoot}/me`, { headers })).status).toBe(401);
+  const signedOut = await app.request(`${authRoot}/me`, { headers });
+  expect(signedOut.status).toBe(200);
+  expect(await signedOut.json()).toEqual({ authenticated: false });
   expect(database.db.select().from(sessions).all()).toEqual([]);
 });
 
@@ -292,10 +294,11 @@ it("lässt Admins PINs zurücksetzen und Sperren aufheben, ohne alte Sitzungen z
       )
     ).status,
   ).toBe(404);
-  expect(
-    (await app.request(`${authRoot}/me`, { headers: { cookie: employee } }))
-      .status,
-  ).toBe(401);
+  const revoked = await app.request(`${authRoot}/me`, {
+    headers: { cookie: employee },
+  });
+  expect(revoked.status).toBe(200);
+  expect(await revoked.json()).toEqual({ authenticated: false });
   expect(await (await signIn("tom")).json()).toMatchObject({
     profile: { pinMustChange: true },
   });
@@ -322,13 +325,13 @@ it("erlaubt Rudolf die Anmeldung ohne Wechselpflicht und überlässt die PIN der
   expect((await post(resetPath, { pin: personalPin }, cookie)).status).toBe(
     403,
   );
-  expect((await signIn("rudolf", personalPin)).status).toBe(401);
+  expect((await signIn("rudolf", personalPin)).status).toBe(403);
   expect((await signIn("rudolf")).status).toBe(200);
   expect((await post(resetPath, { pin: personalPin }, admin)).status).toBe(200);
-  expect(
-    (await app.request(`${authRoot}/me`, { headers: { cookie } })).status,
-  ).toBe(401);
-  expect((await signIn("rudolf")).status).toBe(401);
+  const revoked = await app.request(`${authRoot}/me`, { headers: { cookie } });
+  expect(revoked.status).toBe(200);
+  expect(await revoked.json()).toEqual({ authenticated: false });
+  expect((await signIn("rudolf")).status).toBe(403);
   expect((await signIn("rudolf", personalPin)).status).toBe(200);
 });
 
@@ -344,14 +347,16 @@ it("sperrt nach fünf Fehlversuchen alle Rudolf-Sitzungen bis zur Entsperrung", 
   }
   expect(new Set(cookies).size).toBe(2);
   for (let attempt = 0; attempt < 4; attempt++) {
-    expect((await signIn("rudolf", personalPin)).status).toBe(401);
+    expect((await signIn("rudolf", personalPin)).status).toBe(403);
   }
   expect((await signIn("rudolf", personalPin)).status).toBe(423);
   expect((await signIn("rudolf")).status).toBe(423);
   for (const cookie of cookies) {
-    expect(
-      (await app.request(`${authRoot}/me`, { headers: { cookie } })).status,
-    ).toBe(401);
+    const revoked = await app.request(`${authRoot}/me`, {
+      headers: { cookie },
+    });
+    expect(revoked.status).toBe(200);
+    expect(await revoked.json()).toEqual({ authenticated: false });
   }
   expect(
     (await post("/admin/profiles/rudolf/unlock", undefined, admin)).status,

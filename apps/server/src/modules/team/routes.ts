@@ -2,7 +2,7 @@ import { zValidator } from "@hono/zod-validator";
 import { updateProfileDetailsSchema } from "@ibso/shared";
 import { type Context, Hono } from "hono";
 import type { AppEnv } from "../../core/app.ts";
-import { unauthorized } from "../../core/auth/session.ts";
+import { sessionRequired } from "../../core/auth/session.ts";
 import {
   getTeamMemberBySlug,
   listTeamMembers,
@@ -51,7 +51,7 @@ export const router = new Hono<AppEnv>()
         const sessionProfile = c.get("profile");
         const actorId = resolveEventActorId(c.var.db, sessionProfile?.id);
         if (actorId === null) {
-          return c.json(unauthorized(), 401);
+          return c.json(sessionRequired(), 403);
         }
 
         const slug = c.req.param("slug");

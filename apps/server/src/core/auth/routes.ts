@@ -22,7 +22,7 @@ import {
   type createSessionAuth,
   profileFields,
   requirePersonalPin,
-  unauthorized,
+  sessionRequired,
 } from "./session.ts";
 
 const limitJsonBody = bodyLimit({
@@ -43,6 +43,15 @@ export function publicAuthRoutes(
   auth: ReturnType<typeof createSessionAuth>,
 ) {
   return new Hono<AppEnv>()
+    .get("/me", async (c) => {
+      // A session 401 here causes Chromium to discard cached Basic Auth credentials.
+      const profile = await auth.getSessionProfile(c);
+      return c.json(
+        profile
+          ? { authenticated: true as const, profile }
+          : { authenticated: false as const },
+      );
+    })
     .get("/profiles", (c) =>
       c.json({
         profiles: db
@@ -114,7 +123,7 @@ export function publicAuthRoutes(
               "invalid_pin",
               "PIN ungültig oder noch nicht eingerichtet.",
             ),
-            401,
+            403,
           );
         }
         await c.var.emit("session.started", {
@@ -133,7 +142,6 @@ export function sessionRoutes(
   auth: ReturnType<typeof createSessionAuth>,
 ) {
   return new Hono<AppEnv>()
-    .get("/me", (c) => c.json({ profile: c.var.profile }))
     .post("/logout", (c) => {
       db.delete(sessions).where(eq(sessions.id, c.var.sessionId)).run();
       auth.clearCookie(c);
@@ -173,7 +181,7 @@ export function sessionRoutes(
           currentPin,
         );
         if (result.status === "invalid") {
-          return c.json(unauthorized(), 401);
+          return c.json(sessionRequired(), 403);
         }
         if (result.status === "wrong_pin" || result.status === "locked") {
           if (result.status === "locked") auth.clearCookie(c);
@@ -186,11 +194,11 @@ export function sessionRoutes(
             },
           });
           if (result.status === "locked") {
-            return c.json(lockedProfile(result.lockedUntil), 401);
+            return c.json(lockedProfile(result.lockedUntil), 423);
           }
           return c.json(
             authError("invalid_pin", "Die aktuelle PIN ist ungültig."),
-            400,
+            403,
           );
         }
         if (result.status === "same_pin") {

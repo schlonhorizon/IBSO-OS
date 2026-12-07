@@ -10,6 +10,7 @@ export class AuthError extends Error {
     message: string,
     readonly status: number,
     readonly lockedUntil?: string,
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -21,11 +22,8 @@ async function readAuthError(response: Pick<Response, "status" | "json">) {
     body?.error?.message ?? "Der Anmeldedienst antwortet nicht wie erwartet.",
     response.status,
     body?.lockedUntil,
+    body?.error?.code,
   );
-}
-
-function isUnauthorized(response: Pick<Response, "status">) {
-  return response.status === 401;
 }
 
 export function authMessage(error: unknown) {
@@ -38,9 +36,9 @@ export async function fetchSession(
   signal?: AbortSignal,
 ): Promise<SessionProfile | null> {
   const response = await auth.me.$get(undefined, { init: { signal } });
-  if (isUnauthorized(response)) return null;
   if (!response.ok) throw await readAuthError(response);
-  return (await response.json()).profile;
+  const session = await response.json();
+  return session.authenticated ? session.profile : null;
 }
 
 export async function fetchLoginProfiles(signal?: AbortSignal) {
@@ -57,8 +55,9 @@ export async function login(slug: string, pin: string) {
 
 export async function logout() {
   const response = await auth.logout.$post();
-  if (!response.ok && !isUnauthorized(response))
-    throw await readAuthError(response);
+  if (response.ok) return;
+  const error = await readAuthError(response);
+  if (error.code !== "session_required") throw error;
 }
 
 export async function updatePin(pin: string, currentPin?: string) {

@@ -3,6 +3,13 @@ import { expect, type Locator, test } from "@playwright/test";
 const startPin = process.env.IBSO_E2E_START_PIN ?? "";
 const personalPin = process.env.IBSO_E2E_PERSONAL_PIN ?? "";
 
+test.use({
+  httpCredentials: {
+    username: "ibso-e2e",
+    password: process.env.IBSO_E2E_BROWSER_PASSWORD ?? "",
+  },
+});
+
 async function enterPin(keypad: Locator, pin: string, touch: boolean) {
   if (touch) {
     for (const digit of pin)
@@ -143,7 +150,7 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
     "aria-pressed",
     "true",
   );
-  expect((await page.request.get("/api/ping")).status()).toBe(401);
+  expect((await page.request.get("/api/ping")).status()).toBe(403);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
