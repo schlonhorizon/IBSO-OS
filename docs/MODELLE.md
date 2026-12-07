@@ -32,7 +32,7 @@ Stand: Dezember 2026. Modelle ändern sich schnell; wenn ein Modell nicht mehr v
 2. **Schwere Geschütze nur bei Bedarf:** **Astra** (Codex) und **Carbon** (Antigravity) erst, wenn Sol oder Neon an einem harten Problem zweimal gescheitert sind. Dann Astra auf low oder medium; das reicht meist.
 3. **Kleine, klar beschriebene Aufgaben** (Texte ändern, Umbenennen, Tests ergänzen, Assets kopieren): **Hydrogen** (Denken mittel) oder Codex **Luna**/**Terra**.
 4. **Review immer durch eine andere Modellfamilie** als die, die gebaut hat. Review-Stufe niedriger als die Bau-Stufe (z. B. Sol medium, Neon mittel).
-5. **Hauptabo Claude** reviewt nur die Pull Requests, bei denen Fehler teuer werden: #1 (Fundament), #4 (Anmeldung), #8 (Datenübernahme vor dem Umschalten).
+5. **Hauptabo Claude** reviewt nur die Pull Requests, bei denen Fehler teuer werden: #1 (Fundament), #4 (Anmeldung), #8 (Umschalt-Checkliste am Ende) und #12 (Spieldaten und Fabrikplaner).
 6. **Parallel arbeiten heißt: verschiedene Kontingente.** Laufen zwei Agents gleichzeitig, dann möglichst nicht im selben Kontingent.
 7. **Kontingent leer mitten in der Aufgabe:** Zwischenstand auf den Branch pushen, im Issue kurz notieren, was fertig ist und was fehlt. Dann übernimmt das Ausweichmodell auf demselben Branch.
 
@@ -56,7 +56,7 @@ Stand: Dezember 2026. Modelle ändern sich schnell; wenn ein Modell nicht mehr v
 | #5 Modul Normen | Antigravity · Orchestrator (Neon hoch + Hydrogen) | Codex · Sol · high | Codex · Sol medium |
 | #6 Modul Team | Antigravity · Gemini Hydrogen · Hoch | Codex · Sol · medium | Codex · Sol medium |
 | #7 Modul Tafeln | Antigravity · Neon hoch | Antigravity · Claude Opus 5.5 · Hoch | Codex · Sol medium, Leon schaut drauf |
-| #8 Import und Umschalten | Codex · Sol · high | Antigravity · Claude Opus 5.5 · Hoch | Claude Hauptabo · Opus 5.5 · Hoch |
+| #8 Umschalt-Checkliste (`docs/CUTOVER.md`) | Antigravity · Gemini Neon · mittel | Codex · Astra · medium | Claude Hauptabo · Opus 5.5 · Hoch |
 | #9 Coins und Shop | Codex · Sol · medium | Antigravity · Orchestrator | Antigravity · Neon mittel |
 | #10 Feed | Antigravity · Orchestrator (Neon hoch + Hydrogen) | Codex · Sol · high | Codex · Sol medium |
 | #11 Medien und Gebäude | Codex · Sol · high | Antigravity · Claude Opus 5.5 · Hoch | Antigravity · Neon mittel |
@@ -65,13 +65,16 @@ Stand: Dezember 2026. Modelle ändern sich schnell; wenn ein Modell nicht mehr v
 | #14 Prototyp Spielstand auslesen | Antigravity · Gemini Neon mittel | Codex · Sol · medium | Codex · Sol medium |
 | #17 Kleinigkeiten aus Review #16 | Codex · Terra · medium | Antigravity · Gemini Hydrogen mittel | Antigravity · Neon mittel |
 
-Phase 3 (#9 bis #12) ist vorläufig und wird beim Verfeinern der Issues bestätigt.
+Planänderung vom 7.12.: Die Seite bleibt vorerst privat und wird erst ganz am Ende nach den Features (#9 bis #12) umgeschaltet. Die Feature-Issues (#9 Coins und Shop, #10 Feed, #11 Medien und Gebäudekatalog, #12 Spieldaten und Fabrikplaner) hängen **nicht** mehr von #8 ab. Issue #8 ist nur noch eine Umschalt-Checkliste (`docs/CUTOVER.md`) ohne Import-Skript und steht ganz am Ende (hängt von #9–#12 ab).
 
-### Spuren in Phase 1 und 2
+### Spuren und Reihenfolge
 
-- **Codex:** #1 → #2 (+ #17 klein nebenbei) → #4 → #8
-- **Antigravity Gemini:** Koordinator · #13 → #14 · #5 → #6 → #7
-- **Antigravity Claude:** #3 (sonst nichts, Kontingent ist klein)
-- **Claude Hauptabo:** Reviews von #1, #4, #8
+- **Phase 1 und 2 (ohne #8):**
+  - **Codex:** #1 → #2 (+ #17 klein nebenbei) → #4
+  - **Antigravity Gemini:** Koordinator · #13 → #14 · #5 → #6 → #7
+  - **Antigravity Claude:** #3 (sonst nichts, Kontingent ist klein)
+- **Phase 3 (Features, vorläufig):** #9 Coins und Shop (Codex) und #10 Feed (Antigravity Gemini) können parallel laufen; danach #11 Medien und Gebäudekatalog sowie #12 Spieldaten und Fabrikplaner.
+- **Abschluss (ganz am Ende nach #9–#12):** #8 Umschalt-Checkliste (`docs/CUTOVER.md`, Antigravity · Gemini Neon · mittel).
+- **Claude Hauptabo:** Reviews von #1, #4, #8 und #12.
 
 So laufen bis zu drei Agents gleichzeitig, jeder in einem eigenen Kontingent.

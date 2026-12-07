@@ -16,6 +16,7 @@ Lies vor dem Start `AGENTS.md`, `docs/ARCHITECTURE.md` und `docs/MODELLE.md`.
 - Höchstens **drei Worker gleichzeitig** (der Server hat 2 Kerne und 8 GB; laufen gerade Builds oder Playwright, lieber zwei), nie zwei im selben Modul, möglichst jeder in einem anderen Kontingent (`docs/MODELLE.md`).
 - Ein Issue startet erst, wenn alle Issues unter „Hängt ab von“ gemergt sind.
 - Jeder Worker bekommt Modell und Stufe aus dem Abschnitt „Modell“ des Issues. Lässt sich das Modell nicht setzen, frag Leon, statt ein anderes zu nehmen.
+- Für normale Reviews (außer den Hauptabo-Reviews) können günstige Review-Worker (**Antigravity · Gemini Neon · mittel**, solange das Kontingent reicht) genutzt werden.
 - Das **Claude-Hauptabo** (`--agent claude`) nutzt du nur für die Reviews von #1, #4 und #8.
 - Der Stand lebt in GitHub, nicht in deinem Kopf. Wenn du neu startest, liest du ihn aus Issues, Labels und Pull Requests sowie `orca orchestration task-list --json`.
 - Kein Dauer-Abfragen. Warte mit `orca orchestration check --wait …` auf Nachrichten.
@@ -71,7 +72,7 @@ Setze an jedem Issue genau eines:
 ## Wann Leon Bescheid bekommt
 
 - Ein PR ist bereit zum Mergen.
-- Leon muss außerhalb des Repos handeln: Coolify einrichten (#1), Branch-Schutz, Umgebungsvariablen, Export der alten Seite (#8), Domains tauschen.
+- Leon muss außerhalb des Repos handeln: Coolify einrichten (#1), Branch-Schutz, Umgebungsvariablen, Umschalten und Domains tauschen (#8, erst ganz am Ende nach den Features #9 bis #12; kein Export-Skript der alten Seite mehr).
 - Bei Gestaltungs-Issues (#3, #7): die Vorschau ist bereit zum Anschauen.
 - Eine Entscheidung ist nötig oder ein Issue ist blockiert.
 - Eine Phase ist fertig.
@@ -98,6 +99,12 @@ Orca reicht die Modell-ID unverändert an das jeweilige Tool weiter. Die genauen
 „Orchestrator (Neon + Hydrogen)“ in Issues und `docs/MODELLE.md` meint immer `gemini-pro-orchestrator-neon`. Den Orchestrator mit Carbon (`gemini-pro-orchestrator`) nur, wenn ein Issue ihn ausdrücklich nennt.
 
 Stufen immer ausdrücklich mit `--effort` setzen, nie den Standard. Die genauen `--effort`-Werte je Agent mit `orca agent models` bzw. der Hilfe prüfen.
+
+## Reihenfolge nach Planänderung (7.12.)
+
+- Die Seite bleibt vorerst privat und wird erst ganz am Ende nach den Features (#9 bis #12) umgeschaltet.
+- Die Feature-Issues (#9 Coins und Shop, #10 Feed, #11 Medien und Gebäudekatalog, #12 Spieldaten und Fabrikplaner) hängen **nicht** mehr von #8 ab.
+- Issue #8 ist jetzt nur noch eine Umschalt-Checkliste (`docs/CUTOVER.md`) ohne Import-Skript und steht ganz am Ende (hängt von #9–#12 ab).
 
 ## Issues außerhalb der Phasen
 
