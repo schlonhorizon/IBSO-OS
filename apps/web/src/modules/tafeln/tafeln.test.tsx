@@ -494,6 +494,51 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
     }
   });
 
+  it("überlagert geöffnete Dialoge nicht und verschiebt die Einblendung bei laufender Interaktion", () => {
+    mockMatchMedia({ wide: false, reducedMotion: false });
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const foreignDialog = document.createElement("div");
+    foreignDialog.setAttribute("role", "dialog");
+    document.body.appendChild(foreignDialog);
+    const root = renderHarness(container);
+
+    try {
+      // Solange ein anderer Dialog offen ist, darf die Einblendung nicht darüber aufgehen.
+      act(() => {
+        vi.advanceTimersByTime(EINBLENDUNG_DELAY_MS + 100);
+      });
+      expect(
+        document.body.querySelector(".tafel-einblendung__panel"),
+      ).toBeNull();
+      expect(sessionStorage.getItem(TAFELN_VISIT_MODAL_KEY)).toBeNull();
+
+      // Nach Schließen des fremden Dialogs verschiebt eine Interaktion den Zeitpunkt erneut.
+      foreignDialog.remove();
+      act(() => {
+        vi.advanceTimersByTime(EINBLENDUNG_DELAY_MS - 500);
+        window.dispatchEvent(new Event("pointerdown"));
+      });
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(
+        document.body.querySelector(".tafel-einblendung__panel"),
+      ).toBeNull();
+
+      // Erst nach einer ruhigen Pause erscheint die Einblendung.
+      act(() => {
+        vi.advanceTimersByTime(EINBLENDUNG_DELAY_MS);
+      });
+      expect(
+        document.body.querySelector(".tafel-einblendung__panel"),
+      ).not.toBeNull();
+    } finally {
+      foreignDialog.remove();
+      act(() => root.unmount());
+    }
+  });
+
   it("kopiert bei Klick auf die Tafel „Frisch genormt“ den Bauplannamen und meldet per Toast", async () => {
     mockMatchMedia({ wide: false, reducedMotion: false });
     const writeText = vi.fn().mockResolvedValue(undefined);
