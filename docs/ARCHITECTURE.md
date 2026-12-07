@@ -143,49 +143,55 @@ Wofür: Coins (Buchungen auf Ereignisse), Feed (automatische Beiträge), Abzeich
 
 ### Haltung
 
-Swiss Design mit Satisfactory-Farben: Raster, klare Typografie, harte Kanten, kräftige Ränder, viel Schwarz/Weiß/Anthrazit, Orange als Signal. Die Oberfläche wirkt wie ein technisches Normblatt, nicht wie eine Werbeseite. Laut und verspielt dürfen nur die ausgewiesenen Ausnahmen sein (siehe unten).
+**Die jetzige Seite ist die Vorlage.** Ihr Look bleibt: Satisfactory-Farben, Swiss-Design-Raster, kräftige Ränder, fette breite Schrift, Fachwerk, Neon-Akzente aus dem IBSO-Hauptquartier. Wir **optimieren** ihn, wir erfinden ihn nicht neu. Ziel der Optimierung: weniger Effekte auf einmal, dafür gezielt eingesetzt, damit die Seite nicht nach KI-Baukasten aussieht. Die Seite darf sich lebendig, interaktiv und dynamisch anfühlen.
 
-Quelle für Farben, Schriften und Ränder ist `legacy/public/app.css`. Die **Leucht-Effekte der alten Seite werden nicht übernommen.** Daraus entsteht `apps/web/src/styles/tokens.css` mit CSS-Variablen für Hell und Dunkel (`[data-theme]` auf `<html>`), die Tailwind als Theme nutzt. Jeder Effekt hängt an einem Token, damit sich der Look später an einer Stelle ändern lässt.
+Quelle für Farben, Schriften, Ränder und Effekte ist `legacy/public/app.css`. Daraus entsteht `apps/web/src/styles/tokens.css` mit CSS-Variablen für Hell und Dunkel (`[data-theme]` auf `<html>`), die Tailwind als Theme nutzt. **Jeder Effekt hängt an einem Token** (`--glow`, `--glow-soft`, `--text-glow`, `--shadow-hard`, …). So lässt sich später an einer Stelle hoch- oder herunterdrehen, ohne Module anzufassen.
+
+Alle Regeln unten sind Leitlinien. Ausnahmen sind erlaubt, wenn sie an der Stelle einen Grund haben. Neue Ausnahmen kurz im Pull Request begründen.
 
 ### Grundwerte
 
-- **Farben:** Orange `#FF6600` (Signal: Hauptaktion, aktive Navigation, Markierungen), Blau `#00A0FF` (Links, Fokus, Hinweise), Schwarz `#0D0E0F`, Weiß `#F5F5F2`, Anthrazit `#383E42`, dazu die Flächen- und Textwerte für beide Modi aus der alten CSS. Orange sparsam einsetzen: höchstens eine orange Hauptaktion pro Ansicht.
+- **Farben:** Orange `#FF6600` (Signal: Hauptaktion, aktive Navigation, Markierungen), Blau `#00A0FF` (Links, Fokus, Hinweise), Schwarz `#0D0E0F`, Weiß `#F5F5F2`, Anthrazit `#383E42`, Neon `#FFC27A`, dazu die Flächen- und Textwerte für beide Modi aus der alten CSS. Kacheln und Karten sind im Dunkelmodus dunkel.
 - **Schriften** (lokal, keine CDNs): Archivo variabel. Überschriften breit (`font-stretch` 110–125 %) und fett (800–900), oft in Versalien; Fließtext Archivo in normaler Breite, 400/500, 16 px, Zeilenhöhe 1.5. IBM Plex Mono für IDs, Nummern, Kennzahlen, Labels und Systemtexte. Open Sans nur auf Werbetafeln.
-- **Form:** eckig, kein Radius. Ränder 3 px (`--border`), feine Linien 1 px. Tiefe entsteht durch Ränder und Farbflächen, nicht durch Schatten.
+- **Form:** eckig, Ränder 3 px (`--border`), feine Linien 1 px. Rundungen nur als begründete Ausnahme.
+- **Schatten:** harte, versetzte Schatten ohne Unschärfe passen zum Stil (z. B. `4px 4px 0` wie beim Button-Hover der alten Seite). Weiche, verschwommene Schatten eher nicht.
 - **Raster:** 12 Spalten, Abstände in 8-px-Schritten über Tokens, linksbündig. Hierarchie über Größe, Gewicht und Weißraum.
-- **Struktur-Elemente aus dem Spiel:** die Linie unter dem Kopf als flache orange Linie (3 px), das Fachwerk-Muster (`truss.svg`) dezent im Hintergrund von Kopf und Hero, das Hero-Video auf der Normtafel.
+- **Struktur-Elemente aus dem Spiel:** Neonlinie unter dem Kopf, Fachwerk-Muster (`truss.svg`), Hero-Video auf der Normtafel.
 
-### Nicht verwenden (außerhalb der Ausnahmen)
+### Effekte dosieren
 
-- Glow, Neon-Leuchten, `text-shadow`, weiche oder farbige `box-shadow`
-- Farbverläufe auf Flächen, Text oder Rändern (einzige Ausnahme: die Abdunklung über dem Hero-Video für die Lesbarkeit)
-- Glassmorphism, `backdrop-filter`, Unschärfe, halbtransparente Karten
-- Runde Ecken, Pillen-Buttons, Kreise um Icons
-- Hover mit Vergrößern, Anheben oder Wackeln; Einblend-Animationen beim Scrollen
-- Emojis als Icons oder Deko, Funken-/„KI“-Symbole. Icons: ein einziges Linien-Set (lucide, kommt mit shadcn/ui), einfarbig, nur wo es das Erkennen beschleunigt
-- Die typischen Baukasten-Muster: drei gleiche Karten mit Icon, Überschrift, Satz; zentrierte Hero-Blöcke mit Slogan; Badges und Chips an allem
-- Werbe- und KI-Floskeln in Texten („Entdecke …“, „nahtlos“, „Willkommen bei …“, „Los geht’s!“). Texte sind sachlich im Ton einer Behörde, gern trocken-komisch, immer konkret
+- **Glow und Neon:** bleiben Teil des Looks, aber als Akzent statt überall. Im Ruhezustand leuchten nur wenige Dinge pro Ansicht (z. B. Neonlinie unter dem Kopf, aktive Navigation, Hauptaktion). Mehr Leuchten ist gut in Bewegung und an besonderen Stellen: Hover, Fokus, Erfolgsmomente, Boot, PIN-Pad, Mainframe-Anzeige, Tafeln. Kein Glow auf Fließtext, Eingabefeldern im Ruhezustand oder ganzen Kartenrastern.
+- **Farbverläufe:** wo sie etwas leisten (Abdunklung über Video, Lichtreflexe, Animationen), nicht als Deko-Fläche.
+- **Milchglas** (halbtransparente, unscharfe Flächen wie bei iOS, `backdrop-filter: blur`): passt nicht zum harten Stil, nur als begründete Ausnahme.
+- **Icons:** keine Emojis als Icons. Wenn Icons, dann Outline-Icons aus einem Set (lucide, kommt mit shadcn/ui), einfarbig, in der Strichstärke zum Stil passend.
+- **Muster:** Kartenraster und Icon-Karten sind in Ordnung, solange sie Inhalt tragen und nicht nur Fläche füllen.
 
 ### Bewegung
 
-- Normale Oberfläche: nur funktionale Übergänge (Zustandswechsel, Öffnen/Schließen), 120–200 ms, über die Tokens `--dur-fast`, `--dur`, `--ease`. Hover ändert Farbe oder Rand, nicht die Position.
-- `prefers-reduced-motion`: alle Animationen aus, auch in den Ausnahmen; es bleibt ein ruhiger Standzustand.
+- Animationen sind erwünscht: Hover-Effekte, Übergänge, kleine Rückmeldungen, gern auch verspielt.
+- Hover-Animationen sind **gewollt und kontrolliert**: Vergrößern, Verschieben oder Leuchten ja, aber das Layout drumherum darf nicht springen (nur `transform`, `opacity`, Farben, Schatten animieren, nie Breite, Höhe oder Abstände).
+- Dauer über Tokens `--dur-fast`, `--dur`, `--dur-slow`, `--ease`.
+- `prefers-reduced-motion`: alle Animationen aus, es bleibt ein ruhiger Standzustand.
 
-### Ausnahmen: hier darf es laut sein
+### Texte
 
-- **Boot-Sequenz** (#4): darf richtig etwas hermachen, z. B. Logo baut sich aus Fachwerk-Linien auf, Systemmeldungen tickern, Flackern, Scanlinien, Leuchten. Überspringbar, einmal pro Sitzung.
-- **PIN-Pad** (#4): deutliches Feedback bei falscher und richtiger PIN.
-- **Mainframe-Anzeige** (#3): eine kleine, dauerhafte Anzeige in einer Ecke, dass man mit den IBSO-Mainframes verbunden ist (z. B. `MAINFRAME FFM-01 · VERBUNDEN · 23 ms` mit laufendem Datenpuls). Sie zeigt echte Werte: Antwortzeit von `/api/ping` und bei Verbindungsverlust `VERBINDUNG GETRENNT`. Klein, unaufdringlich, nicht klickbar oder mit einem kleinen Status-Popover.
-- **Werbetafeln** (#7): eigene Welt mit festen Bildschirmfarben, gleich in beiden Modi. Hier sind Glow, Verläufe, Flackern, bewegte Hintergründe und schrille Gestaltung ausdrücklich erlaubt. Die Effekte stecken in eigenen Tokens mit Präfix `--tafel-` und gelten nur innerhalb der Tafeln. Der Schalter „Werbung“ bleibt: Tafeln lassen sich jederzeit abschalten.
-- Weitere kleine Gimmicks im selben Geist (Systemmeldungen, Stempel, Aktenvermerke) sind willkommen, wenn sie an einer Stelle bleiben und die Arbeit nicht stören. Neue Ausnahmen werden hier eingetragen.
+Sachlich im Ton einer Behörde, gern trocken-komisch (Aktenvermerke, Dienstanweisungen, Normdeutsch). Keine verbotenen Wörter, aber keine leeren Werbesätze: lieber konkret sagen, was passiert.
+
+### Besondere Stellen (hier darf es richtig abgehen)
+
+- **Boot-Sequenz** (#4): Logo baut sich aus Fachwerk-Linien auf, Systemmeldungen tickern, Flackern, Scanlinien, Leuchten. Überspringbar, einmal pro Sitzung.
+- **PIN-Pad** (#4): Ziffern einklicken soll sich gut anfühlen, deutliches Feedback bei falscher und richtiger PIN.
+- **Mainframe-Anzeige** (#3): kleine, dauerhafte Anzeige in einer Ecke, dass man mit den IBSO-Mainframes verbunden ist (z. B. `MAINFRAME FFM-01 · VERBUNDEN · 23 ms` mit laufendem Datenpuls). Echte Werte: Antwortzeit von `/api/ping`, bei Verbindungsverlust `VERBINDUNG GETRENNT`.
+- **Werbetafeln** (#7): eigene Welt mit festen Bildschirmfarben, gleich in beiden Modi, schrill und auffällig. Eigene Tokens mit Präfix `--tafel-`. Der Schalter „Werbung“ bleibt: Tafeln lassen sich jederzeit abschalten.
+- Weitere Gimmicks im selben Geist sind willkommen (Systemmeldungen, Stempel, Aktenvermerke, kleine Easter Eggs). Rausnehmen kann man sie immer noch.
 
 ### Bausteine und Prüfung
 
 - Bausteine liegen in `ui/`, jeder mit Varianten für beide Modi. Neue Bausteine erscheinen auf der Seite `/ui`.
 - Elemente mit wechselndem Zustand (Schalter, Status-Anzeigen, aktive Navigation) haben eine feste Breite; nichts in der Kopfleiste darf beim Umschalten springen. `scrollbar-gutter: stable` auf `html`.
 - Kontrast mindestens 4.5:1 in beiden Modi.
+- Effekte, Farben und Abstände nur über Tokens, keine festen Werte in Modulen.
 - Keine werbetypischen Namen in Klassen, Dateien, IDs oder aria-labels (`ad`, `ads`, `advert`, `banner`, „Werbung“): Werbeblocker blenden solche Elemente aus. Intern heißt alles `tafel…`.
-- Biome-Regel oder Test, der in `apps/web/src` außerhalb von `modules/tafeln` und den Boot-/PIN-Dateien `text-shadow`, `backdrop-filter`, `gradient` und `rounded-` findet und meldet.
 
 ## 11. Sicherheit
 

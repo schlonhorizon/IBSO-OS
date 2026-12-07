@@ -30,7 +30,7 @@ Stand: Dezember 2026. Modelle ändern sich schnell; wenn ein Modell nicht mehr v
   - Tests schreiben, Routine-Änderungen: dasselbe Modell wie der Hauptagent, eine Stufe niedriger.
   - Nie eine höhere Stufe als der Hauptagent selbst.
 - Im Hauptabo Claude (Claude Code) keine Subagenten-Fächer starten.
-- Ein **Manager-Agent in Orca** läuft auf **Codex Sol medium** oder **Gemini Neon mittel**, nicht im Hauptabo. Er verteilt nach der Tabelle unten und hält sich an die Regel „höchstens drei Agents gleichzeitig, nie zwei im selben Modul“.
+- Der **Koordinator in Orca** (Anleitung: `docs/ORCHESTRATOR.md`) läuft auf **Antigravity · Claude Sonnet 5.5**. Opus 5.5 geht auch, verbraucht aber dasselbe Antigravity-Claude-Kontingent, das #3 und #6 brauchen. Nie im Hauptabo. Er verteilt nach der Tabelle unten: höchstens drei Agents gleichzeitig, nie zwei im selben Modul.
 
 ## Zuordnung der Issues
 
