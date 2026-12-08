@@ -1,5 +1,7 @@
 import {
   coinRules,
+  type FeedNotice,
+  matchMentionProfile,
   type NameColor,
   nameColors,
   type ProfileFrame,
@@ -221,6 +223,7 @@ export function transferCoins(
   sender: { id: number; name: string },
   slug: string,
   amount: number,
+  reference = "",
 ) {
   return db.transaction(
     (tx) => {
@@ -239,16 +242,87 @@ export function transferCoins(
         actorId: sender.id,
         amount: -amount,
         kind,
-        memo: `Überweisung an ${recipient.name}`,
+        memo: `Überweisung an ${recipient.name}${reference}`,
       });
       book(tx, {
         profileId: recipient.id,
         actorId: sender.id,
         amount,
         kind,
-        memo: `Überweisung von ${sender.name}`,
+        memo: `Überweisung von ${sender.name}${reference}`,
       });
       return { ok: true as const };
+    },
+    { behavior: "immediate" },
+  );
+}
+
+export function processPostTransfer(event: StoredEvent, db: AppDatabase) {
+  const { body } = event.data;
+  if (
+    typeof body !== "string" ||
+    event.actorId === null ||
+    event.subjectId === null
+  )
+    return;
+  const command = /^@([^@+\n]+?)\s+\+(\S+)\s+Coins$/iu.exec(body.trim());
+  if (!command) return;
+  const [, handle, rawAmount] = command;
+  if (!handle || !rawAmount) return;
+  const senderId = event.actorId;
+  db.transaction(
+    (tx) => {
+      const stored = tx
+        .select({ data: events.data })
+        .from(events)
+        .where(eq(events.id, event.id))
+        .get();
+      if (!stored || stored.data.notice) return;
+      let notice: FeedNotice;
+      try {
+        const amount = Number(rawAmount);
+        if (
+          !/^\d+$/.test(rawAmount) ||
+          !Number.isSafeInteger(amount) ||
+          amount < 1
+        )
+          throw new CoinError(
+            400,
+            "invalid_amount",
+            "Bitte gib einen ganzen Betrag von mindestens 1 Coin an.",
+          );
+        const people = tx
+          .select({ id: profiles.id, name: profiles.name, slug: profiles.slug })
+          .from(profiles)
+          .all();
+        const recipient = matchMentionProfile(handle, people);
+        if (!recipient)
+          throw new CoinError(
+            404,
+            "profile_not_found",
+            `Empfänger @${handle} ist unbekannt.`,
+          );
+        const sender = people.find((person) => person.id === senderId);
+        if (!sender) throw new Error("Absenderprofil fehlt.");
+        transferCoins(
+          db,
+          sender,
+          recipient.slug,
+          amount,
+          ` · Feed-Beitrag #${event.subjectId}`,
+        );
+        notice = {
+          kind: "success",
+          message: `${amount} ${amount === 1 ? "Coin" : "Coins"} an ${recipient.name} überwiesen.`,
+        };
+      } catch (error) {
+        if (!(error instanceof CoinError)) throw error;
+        notice = { kind: "error", message: error.message };
+      }
+      tx.update(events)
+        .set({ data: { ...stored.data, notice } })
+        .where(eq(events.id, event.id))
+        .run();
     },
     { behavior: "immediate" },
   );

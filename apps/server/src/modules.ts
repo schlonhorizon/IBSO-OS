@@ -12,10 +12,11 @@ export interface ServerModule {
   subscriptions: Readonly<
     Partial<
       Record<
-        Exclude<EventType, "admin.reset_requested">,
+        Exclude<EventType, "admin.reset_requested" | "feed.post_created">,
         (event: StoredEvent, db: AppDatabase) => void | Promise<void>
       >
     > & {
+      "feed.post_created"?: (event: StoredEvent, db: AppDatabase) => undefined;
       // Reset handlers must finish inside the synchronous SQLite transaction.
       "admin.reset_requested"?: (
         event: StoredEvent,

@@ -12,11 +12,12 @@ export function createEventEmitter(
   db: AppDatabase,
   manifests: readonly ServerModule[] = modules,
 ) {
-  return async function emit<T extends EventType>(
+  return function emit<T extends EventType>(
     type: T,
     input: EventInput & {
       actorId: T extends "auth.failed" ? number | null : number;
     },
+    deliveryData?: Record<string, unknown>,
   ) {
     const storeEvent = () =>
       db
@@ -24,23 +25,25 @@ export function createEventEmitter(
         .values({ ...input, type })
         .returning()
         .get();
-    if (type === "admin.reset_requested") {
+    if (type === "admin.reset_requested" || type === "feed.post_created") {
       return db.$client
         .transaction(() => {
           const event = storeEvent();
+          const delivery = deliveryData
+            ? { ...event, data: { ...event.data, ...deliveryData } }
+            : event;
           for (const manifest of manifests) {
-            manifest.subscriptions["admin.reset_requested"]?.(event, db);
+            manifest.subscriptions[type]?.(delivery, db);
           }
           return event;
         })
         .immediate();
     }
     const event = storeEvent();
-    await Promise.all(
+    return Promise.all(
       manifests.map(async (manifest) =>
         manifest.subscriptions[type]?.(event, db),
       ),
-    );
-    return event;
+    ).then(() => event);
   };
 }

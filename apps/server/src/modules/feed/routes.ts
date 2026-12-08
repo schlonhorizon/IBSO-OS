@@ -60,24 +60,15 @@ export const router = new Hono<AppEnv>()
         );
       }
     }),
-    async (c) => {
+    (c) => {
       try {
         const body = c.req.valid("json");
-        const { post, mentionIds } = createFeedPost(
+        const post = createFeedPost(
           c.var.db,
           c.var.profile.id,
           body,
+          c.var.emit,
         );
-        await c.var.emit("feed.post_created", {
-          actorId: c.var.profile.id,
-          subjectType: "post",
-          subjectId: post.id,
-          data: {
-            postId: post.id,
-            parentId: post.parentId,
-            mentionIds,
-          },
-        });
         return c.json(post, 201);
       } catch (error) {
         return handleError(c, error);

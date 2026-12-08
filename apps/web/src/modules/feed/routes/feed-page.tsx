@@ -108,6 +108,11 @@ export function FeedPage() {
             </PanelHeader>
 
             <PostComposer
+              action={
+                currentProfile
+                  ? { profiles, currentProfileId: currentProfile.id }
+                  : undefined
+              }
               label="Neuer Beitrag"
               placeholder="Was liegt im Werk an? @Name oder #1101 verlinken …"
               submitLabel="Veröffentlichen"

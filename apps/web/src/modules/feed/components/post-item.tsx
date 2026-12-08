@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
+import { FeedAction } from "../../../core/feed-action";
 import {
   Avatar,
   Badge,
@@ -61,6 +62,7 @@ export function PostItem({
 }: PostItemProps) {
   const { toast } = useToast();
   const [isEditing, setIsEditing] = useState(false);
+  const [replyDraft, setReplyDraft] = useState("");
   const [isReplying, setIsReplying] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [pendingReaction, setPendingReaction] =
@@ -247,6 +249,21 @@ export function PostItem({
         />
       )}
 
+      {post.notice && (
+        <p
+          className={
+            post.notice.kind === "error"
+              ? "wrap-anywhere border-l-4 border-danger bg-surface p-2 text-sm font-bold text-fg"
+              : "wrap-anywhere border-l-4 border-success bg-surface p-2 text-sm font-bold text-fg"
+          }
+        >
+          {post.notice.kind === "error"
+            ? "Überweisung fehlgeschlagen"
+            : "Überweisung bestätigt"}{" "}
+          · {post.notice.message}
+        </p>
+      )}
+
       {!isEditing && (
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <ReactionBar
@@ -259,7 +276,10 @@ export function PostItem({
             variant="ghost"
             size="sm"
             aria-expanded={isReplying}
-            onClick={() => setIsReplying((prev) => !prev)}
+            onClick={() => {
+              setReplyDraft("");
+              setIsReplying((prev) => !prev);
+            }}
           >
             <MessageSquare
               className="h-3.5 w-3.5"
@@ -268,12 +288,33 @@ export function PostItem({
             />
             Antworten
           </Button>
+          {currentProfile && !isReplying && (
+            <FeedAction
+              profiles={profiles}
+              currentProfileId={currentProfile.id}
+              preferredSlug={post.author.slug}
+              onDraft={(body) => {
+                setReplyDraft(body);
+                setIsReplying(true);
+              }}
+            />
+          )}
         </div>
       )}
 
       {isReplying && (
         <div className="border-l-[length:var(--border)] border-l-orange bg-bg p-3 sm:p-4">
           <PostComposer
+            initialValue={replyDraft}
+            action={
+              currentProfile
+                ? {
+                    profiles,
+                    currentProfileId: currentProfile.id,
+                    preferredSlug: post.author.slug,
+                  }
+                : undefined
+            }
             label={`Antwort an ${post.author.name}`}
             placeholder={`Antwort an @${post.author.slug} schreiben …`}
             submitLabel="Antwort senden"
