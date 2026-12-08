@@ -52,7 +52,7 @@ function lookupProfile(db: LedgerReader, slug: string) {
 
 function totals() {
   return {
-    balance: sql<number>`coalesce(sum(${ledger.amount}), 0)`,
+    balance: sql<number>`${coinRules.startingBalance} + coalesce(sum(${ledger.amount}), 0)`,
     earned: sql<number>`coalesce(sum(case when ${ledger.kind} in ('norm', 'reply', 'reaction', 'tafel') then ${ledger.amount} else 0 end), 0)`,
   };
 }
@@ -63,7 +63,7 @@ function readTotals(db: LedgerReader, profileId: number) {
     .from(ledger)
     .where(eq(ledger.profileId, profileId))
     .get();
-  return row ?? { balance: 0, earned: 0 };
+  return row ?? { balance: coinRules.startingBalance, earned: 0 };
 }
 
 function checkFunds(db: LedgerReader, profileId: number, cost: number) {

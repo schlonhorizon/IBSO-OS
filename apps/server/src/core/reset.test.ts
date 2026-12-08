@@ -1,0 +1,183 @@
+import { randomInt, randomUUID } from "node:crypto";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { coinRules, resetAreas, resetConfirmation } from "@ibso/shared";
+import Database from "better-sqlite3";
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { initializeDatabase } from "../db/client.ts";
+import { profiles } from "../db/schema.ts";
+import { createApp } from "./app.ts";
+import { hashPin } from "./auth/pins.ts";
+
+let dir: string;
+let database: ReturnType<typeof initializeDatabase>;
+let app: ReturnType<typeof createApp>;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "ibso-reset-"));
+  database = initializeDatabase(dir);
+  app = createApp({ db: database.db, sessionSecret: randomUUID() });
+  database.sqlite.exec(`
+    INSERT INTO ledger (profile_id, actor_id, amount, kind, memo) VALUES (1,1,7,'adjustment','Probe');
+    INSERT INTO inventory (profile_id, item_id, ledger_id) VALUES (1,'confetti',1);
+    INSERT INTO coin_visibility VALUES (1,100,50);
+    INSERT INTO posts (author_id, body) VALUES (1,'Beitrag');
+    INSERT INTO posts (author_id, parent_id, body) VALUES (1,1,'Antwort');
+    INSERT INTO reactions (post_id,profile_id,type) VALUES (1,1,'like');
+    INSERT INTO mentions (post_id,profile_id) VALUES (2,1);
+    INSERT INTO groups VALUES (1,'Hauptgruppe');
+    INSERT INTO norms (number,series_code,title) VALUES (1001,1000,'Testnorm');
+    UPDATE profile_details SET bio='Akte' WHERE profile_id=1;
+  `);
+});
+afterEach(() => {
+  database.sqlite.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+async function login(slug: string, pinMustChange = false) {
+  const pin = randomInt(10000).toString().padStart(4, "0");
+  database.db
+    .update(profiles)
+    .set({ pinHash: await hashPin(pin), pinMustChange })
+    .where(eq(profiles.slug, slug))
+    .run();
+  const response = await app.request("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug, pin }),
+  });
+  expect(response.status).toBe(200);
+  return response.headers.get("set-cookie")?.split(";")[0] ?? "";
+}
+
+function reset(cookie: string, area: string, confirmation?: string) {
+  return app.request("/api/auth/admin/reset", {
+    method: "POST",
+    headers: { cookie, "Content-Type": "application/json" },
+    body: JSON.stringify({ area, confirmation }),
+  });
+}
+
+const coinTables = ["ledger", "inventory", "coin_visibility"];
+const feedTables = ["posts", "reactions", "mentions"];
+const normTables = ["norms", "series", "groups"];
+const tables = [
+  ...coinTables,
+  ...feedTables,
+  ...normTables,
+  "profiles",
+  "profile_details",
+  "shop_items",
+  "normen_meta",
+  "events",
+];
+function snapshot(db: Database.Database) {
+  return Object.fromEntries(
+    tables.map((table) => [
+      table,
+      db.prepare(`select * from ${table} order by rowid`).all(),
+    ]),
+  );
+}
+
+it("verweigert den Zugriff ohne Admin-Sitzung mit eigener PIN", async () => {
+  for (const cookie of ["", await login("tom"), await login("schlon", true)]) {
+    expect((await reset(cookie, "all", resetConfirmation("all"))).status).toBe(
+      403,
+    );
+  }
+  expect(existsSync(join(dir, "backups"))).toBe(false);
+});
+
+it("verlangt Bereich und passendes Bestätigungswort vor der Sicherung", async () => {
+  const cookie = await login("schlon");
+  const original = snapshot(database.sqlite);
+  for (const [area, word] of [
+    ["all"],
+    ["all", ""],
+    ["norms", resetConfirmation("all")],
+    ["unknown", resetConfirmation("all")],
+  ]) {
+    expect((await reset(cookie, area, word)).status).toBe(400);
+  }
+  expect(snapshot(database.sqlite)).toEqual(original);
+  expect(existsSync(join(dir, "backups"))).toBe(false);
+});
+
+it.each(resetAreas)(
+  "sichert die Datenbank und leert ausschließlich den Bereich %s",
+  async (area) => {
+    const cookie = await login("schlon");
+    const original = snapshot(database.sqlite);
+    const response = await reset(cookie, area, resetConfirmation(area));
+    expect(response.status).toBe(200);
+    const { backupPath } = await response.json();
+    const backup = new Database(backupPath, {
+      readonly: true,
+      fileMustExist: true,
+    });
+    try {
+      expect(snapshot(backup)).toEqual(original);
+    } finally {
+      backup.close();
+    }
+    const current = snapshot(database.sqlite);
+    const cleared = [
+      ...(area === "coins" || area === "all" ? coinTables : []),
+      ...(area === "feed" || area === "all" ? feedTables : []),
+      ...(area === "norms" ? normTables : []),
+    ];
+    for (const table of tables.filter((t) => t !== "events")) {
+      expect(current[table], table).toEqual(
+        cleared.includes(table) ? [] : original[table],
+      );
+    }
+    const actor = database.db
+      .select()
+      .from(profiles)
+      .where(eq(profiles.slug, "schlon"))
+      .get();
+    expect(current.events).toEqual([
+      ...original.events,
+      expect.objectContaining({
+        type: "admin.reset_requested",
+        actor_id: actor?.id,
+        created_at: expect.any(String),
+        data: JSON.stringify({ area, backupPath }),
+      }),
+    ]);
+    if (cleared.includes("ledger")) {
+      const account = await app.request("/api/coins/profiles/tom", {
+        headers: { cookie },
+      });
+      expect(await account.json()).toMatchObject({
+        balance: coinRules.startingBalance,
+      });
+    }
+  },
+);
+
+it.each(["backup", "subscription"])(
+  "bricht ohne Teillöschung ab bei Fehler in %s",
+  async (failure) => {
+    const cookie = await login("schlon");
+    if (failure === "backup") writeFileSync(join(dir, "backups"), "belegt");
+    else
+      database.sqlite.exec(
+        "CREATE TRIGGER stop_reset BEFORE DELETE ON ledger BEGIN SELECT RAISE(ABORT,'abbruch'); END;",
+      );
+    const original = snapshot(database.sqlite);
+    const logger = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(
+        (await reset(cookie, "all", resetConfirmation("all"))).status,
+      ).toBe(500);
+    } finally {
+      logger.mockRestore();
+    }
+    expect(snapshot(database.sqlite)).toEqual(original);
+  },
+);

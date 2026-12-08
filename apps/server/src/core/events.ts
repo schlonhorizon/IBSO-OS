@@ -18,11 +18,24 @@ export function createEventEmitter(
       actorId: T extends "auth.failed" ? number | null : number;
     },
   ) {
-    const event = db
-      .insert(events)
-      .values({ ...input, type })
-      .returning()
-      .get();
+    const storeEvent = () =>
+      db
+        .insert(events)
+        .values({ ...input, type })
+        .returning()
+        .get();
+    if (type === "admin.reset_requested") {
+      return db.$client
+        .transaction(() => {
+          const event = storeEvent();
+          for (const manifest of manifests) {
+            manifest.subscriptions["admin.reset_requested"]?.(event, db);
+          }
+          return event;
+        })
+        .immediate();
+    }
+    const event = storeEvent();
     await Promise.all(
       manifests.map(async (manifest) =>
         manifest.subscriptions[type]?.(event, db),

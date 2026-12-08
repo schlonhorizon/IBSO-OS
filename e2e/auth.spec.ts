@@ -322,6 +322,9 @@ test("Rudolf gelangt ohne PIN-Wechsel direkt in die Shell", async ({
   await expect(
     page.getByRole("dialog", { name: "Benutzerkonto" }),
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Testbereich" })).toHaveCount(
+    0,
+  );
   await expect(page.getByRole("button", { name: "PIN ändern" })).toHaveCount(0);
 });
 
@@ -353,6 +356,36 @@ test("Admin kann Rudolfs PIN verwalten und ein neues Profil anlegen", async ({
     personalPin,
     false,
   );
+  await page.getByRole("button", { name: "Benutzerkonto: Schlon" }).click();
+  await page.getByRole("button", { name: "Testbereich" }).click();
+  const dialog = page.getByRole("dialog", { name: "Testbereich" });
+  await dialog.getByRole("button", { name: "Normen", exact: true }).click();
+  await dialog.getByRole("textbox").fill("ZURÜCKSETZEN");
+  await expect(
+    dialog.getByRole("button", { name: "Jetzt zurücksetzen" }),
+  ).toBeDisabled();
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-theme",
+      colorScheme,
+    );
+    for (const width of [320, 768, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(dialog.getByRole("textbox")).toBeVisible();
+      expect(
+        await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+    }
+  }
+  await dialog.getByRole("button", { name: "Feed", exact: true }).click();
+  await expect(dialog.getByRole("textbox")).toHaveValue("");
+  await dialog.getByRole("textbox").fill("ZURÜCKSETZEN");
+  await dialog.getByRole("button", { name: "Jetzt zurücksetzen" }).click();
+  await expect(dialog.getByRole("status")).toContainText(
+    /Feed zurückgesetzt.*backups\/ibso-.*\.db/,
+  );
+  await dialog.getByRole("button", { name: "Dialog schließen" }).click();
   await page.getByRole("button", { name: "Benutzerkonto: Schlon" }).click();
   await page.getByRole("button", { name: "Anmeldeprofile verwalten" }).click();
   await page.getByRole("combobox", { name: "Profil" }).click();

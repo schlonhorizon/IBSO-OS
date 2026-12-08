@@ -97,3 +97,14 @@ export async function fetchPing() {
 
   return pingSchema.parse(await response.json());
 }
+
+export async function resetGame(
+  area: import("@ibso/shared").ResetArea,
+  confirmation: string,
+) {
+  const response = await auth.admin.reset.$post({
+    json: { area, confirmation },
+  });
+  if (!response.ok) throw await readAuthError(response);
+  return response.json();
+}

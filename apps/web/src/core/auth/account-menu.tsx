@@ -35,11 +35,13 @@ import {
   updatePin,
 } from "../api";
 import { PhotoCrop } from "./photo-crop";
+import { ResetForm } from "./reset-form";
 import { loginProfilesQueryKey } from "./screens";
 
-type View = "menu" | "create" | "manage" | "pin";
+type View = "reset" | "menu" | "create" | "manage" | "pin";
 const titles: Record<View, string> = {
   menu: "Benutzerkonto",
+  reset: "Testbereich",
   create: "Kollegen einstellen",
   manage: "Anmeldeprofile verwalten",
   pin: "PIN ändern",
@@ -114,6 +116,7 @@ export function AccountMenu({
             {view === "menu"
               ? profile.name
               : {
+                  reset: "Spielstand auf Startwerte zurücksetzen.",
                   create: "Profilfoto zuschneiden und eine Start-PIN vergeben.",
                   manage: "Eine Sperre aufheben oder eine neue PIN vergeben.",
                   pin: "Eine neue 4-stellige PIN für dein Profil festlegen.",
@@ -138,6 +141,9 @@ export function AccountMenu({
                 <Button disabled={working} onClick={() => setView("manage")}>
                   Anmeldeprofile verwalten
                 </Button>
+                <Button variant="danger" onClick={() => setView("reset")}>
+                  Testbereich
+                </Button>
               </>
             )}
             <Button
@@ -150,6 +156,7 @@ export function AccountMenu({
             <FormError message={error} />
           </div>
         )}
+        {view === "reset" && profile.isAdmin && <ResetForm />}
         {view === "create" && (
           <HireForm onCreated={() => closeAfter("Anmeldeprofil erstellt")} />
         )}

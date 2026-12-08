@@ -1,4 +1,5 @@
 export type EventType =
+  | "admin.reset_requested"
   | "norm.created"
   | "norm.updated"
   | "norm.deleted"
