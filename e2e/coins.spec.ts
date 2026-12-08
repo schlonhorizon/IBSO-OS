@@ -94,7 +94,7 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
   const accountSection = page.locator("#muenzkonto");
   await expect(accountSection).toBeVisible();
   await expect(accountSection).toContainText(
-    /(Sachbearbeiter der Münzstelle|Oberrevisor für Normenertrag)/,
+    /(Mittelstand|Mittelstand nach Merz'scher Definition)/,
   );
   await expect(accountSection).toContainText("Kontoauszug");
   await expect(accountSection).toContainText("Norm angelegt");

@@ -438,7 +438,7 @@ describe("Web-Modul Coins & Shop", () => {
     ).toBe(false);
   });
 
-  it("erzeugt alle 5 SVG-Grafikvorlagen mit Namen, Amtstitel und sauberer XML-Maskierung", () => {
+  it("erzeugt alle 5 SVG-Grafikvorlagen mit Namen, Wohlstandsstufe und sauberer XML-Maskierung", () => {
     expect(escapeSvgText(`<script>"A&B"</script>'x'\n`)).toBe(
       "&lt;script&gt;&quot;A&amp;B&quot;&lt;/script&gt;&#39;x&#39; ",
     );
