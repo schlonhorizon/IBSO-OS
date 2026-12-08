@@ -176,7 +176,10 @@ export function FeedPage() {
           )}
 
           {activityQuery.isSuccess && (
-            <ActivityList items={activityQuery.data.items} />
+            <ActivityList
+              items={activityQuery.data.items}
+              isAdmin={Boolean(currentProfile?.isAdmin)}
+            />
           )}
         </div>
       )}

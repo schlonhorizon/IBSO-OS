@@ -42,7 +42,7 @@ export function SickNoteSheet({
   name,
   personnelNumber,
   today,
-  reason = "Rudolf schmilzt, bitte um Freistellung.",
+  reason = "Bin 24/7 am Kotzen.",
 }: {
   name: string;
   personnelNumber: string;
@@ -55,13 +55,13 @@ export function SickNoteSheet({
       <header className="flex flex-wrap items-start justify-between gap-4 border-b-[length:var(--border)] border-line pb-4">
         <div>
           <p className="font-mono text-xs font-bold uppercase tracking-[0.12em] text-accent">
-            IBSO · Personalabteilung · Formblatt R-01
+            IBSO · Personalabteilung · Formblatt K-01
           </p>
           <h1 className="mt-1 text-2xl font-black font-wider uppercase sm:text-4xl">
-            Antrag auf Dienstbefreiung
+            Krankmeldung
           </h1>
         </div>
-        <Badge variant="accent">Eilsache · Kühlung</Badge>
+        <Badge variant="accent">Eilsache · Dienstbefreiung</Badge>
       </header>
 
       <div className="border-[length:var(--border)] border-orange bg-bg p-5">
@@ -97,16 +97,16 @@ export function SickNoteSheet({
             Maßnahme
           </dt>
           <dd className="mt-1">
-            Sofortige Schneesicherung im Sektor Massage-2(A-B)b
+            Sofortige Freistellung vom Schicht- und Normendienst
           </dd>
         </div>
       </dl>
 
       <p className="text-sm text-fg-dim">
-        Hiermit wird bestätigt, dass die oben genannte Fachkraft wegen akuter
-        Schmelzgefahr des Gemeinschafts-Schneemanns Rudolf unverzüglich vom
-        regulären Normendienst freizustellen ist. Ersatzweise sind Eiswürfel
-        nach IBSO 1101 bereitzustellen.
+        Hiermit wird bestätigt, dass die oben genannte Fachkraft aus dem
+        angegebenen Grund unverzüglich vom regulären Normendienst freizustellen
+        ist. Bis zur Wiederherstellung der Dienstfähigkeit ist ein
+        Sicherheitsabstand zum Mainframe einzuhalten.
       </p>
 
       <footer className="grid gap-6 border-t-[length:var(--border-mid)] border-line pt-6 sm:grid-cols-2">
@@ -404,7 +404,7 @@ export function PrintDocumentPage() {
             entry.personalization,
             entry.item.personal,
             "reason",
-            "Rudolf schmilzt, bitte um Freistellung.",
+            "Bin 24/7 am Kotzen.",
           )}
         />
       ) : entry.item.value === "parking-permit" ? (

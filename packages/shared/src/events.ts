@@ -13,4 +13,5 @@ export type EventType =
   | "feed.post_created"
   | "feed.post_edited"
   | "feed.post_deleted"
+  | "feed.activity_deleted"
   | "feed.reacted";

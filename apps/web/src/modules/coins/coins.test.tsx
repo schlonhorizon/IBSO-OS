@@ -112,7 +112,7 @@ const SAMPLE_ACCOUNT: Account = {
       purchasedAt: "2026-12-07T14:05:00.000Z",
       item: {
         id: "sick-note",
-        name: "Krankmeldung für Rudolf",
+        name: "Krankmeldung",
         description: "Vordruck.",
         price: 10,
         kind: "print",
@@ -122,7 +122,7 @@ const SAMPLE_ACCOUNT: Account = {
             key: "reason",
             label: "Begründung",
             type: "text",
-            defaultValue: "Rudolf schmilzt, bitte um Freistellung.",
+            defaultValue: "Bin 24/7 am Kotzen.",
             maxLength: 80,
           },
         ],
@@ -355,7 +355,9 @@ describe("Web-Modul Coins & Shop", () => {
     expect(employeeHtml).toContain("Dokument drucken");
 
     const sickHtml = renderPrint("sick-note");
-    expect(sickHtml).toContain("Rudolf schmilzt, bitte um Freistellung");
+    expect(sickHtml).toContain("Krankmeldung");
+    expect(sickHtml).toContain("Bin 24/7 am Kotzen.");
+    expect(sickHtml).not.toContain("Rudolf");
 
     const parkingHtml = renderPrint("parking-permit");
     expect(parkingHtml).toContain("Mainframe-Parkausweis");
@@ -480,7 +482,7 @@ describe("Web-Modul Coins & Shop", () => {
         },
         {
           id: "sick-note",
-          name: "Krankmeldung für Rudolf",
+          name: "Krankmeldung",
           description: "Vordruck.",
           price: 10,
           kind: "print",
@@ -490,7 +492,7 @@ describe("Web-Modul Coins & Shop", () => {
               key: "reason",
               label: "Begründung",
               type: "text",
-              defaultValue: "Rudolf schmilzt, bitte um Freistellung.",
+              defaultValue: "Bin 24/7 am Kotzen.",
               maxLength: 80,
             },
           ],

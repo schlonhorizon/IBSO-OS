@@ -8,6 +8,7 @@ import { type Context, Hono } from "hono";
 import type { AppEnv } from "../../core/app.ts";
 import {
   createFeedPost,
+  deleteFeedActivity,
   deleteFeedPost,
   FeedError,
   getFeedThread,
@@ -177,4 +178,18 @@ export const router = new Hono<AppEnv>()
     const rawLimit = c.req.query("limit");
     const limit = rawLimit ? parsePositiveInt(rawLimit) : 50;
     return c.json(listFeedActivity(c.var.db, Number.isNaN(limit) ? 50 : limit));
+  })
+  .delete("/activity/:id", (c) => {
+    try {
+      const id = parsePositiveInt(c.req.param("id"));
+      const deleted = deleteFeedActivity(
+        c.var.db,
+        id,
+        c.var.profile,
+        c.var.emit,
+      );
+      return c.json({ ok: true as const, id: deleted.id });
+    } catch (error) {
+      return handleError(c, error);
+    }
   });

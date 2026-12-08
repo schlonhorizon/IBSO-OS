@@ -784,3 +784,70 @@ export function listFeedActivity(
   }
   return { items };
 }
+
+export function deleteFeedActivity(
+  db: AppDatabase,
+  eventId: number,
+  actor: Pick<SessionProfile, "id" | "isAdmin">,
+  emit: ReturnType<typeof createEventEmitter>,
+): {
+  id: number;
+  type: EventType;
+  actorId: number | null;
+  subjectType: string | null;
+  subjectId: number | null;
+} {
+  if (!actor.isAdmin) {
+    throw new FeedError(
+      403,
+      "forbidden",
+      "Nur die Verwaltung darf Meldungen löschen.",
+    );
+  }
+
+  if (!Number.isInteger(eventId) || eventId <= 0) {
+    throw new FeedError(404, "activity_not_found", "Meldung nicht gefunden.");
+  }
+
+  return db.transaction((tx) => {
+    const existing = tx
+      .select()
+      .from(events)
+      .where(
+        and(
+          eq(events.id, eventId),
+          inArray(events.type, [...ACTIVITY_EVENT_TYPES]),
+        ),
+      )
+      .get();
+
+    if (!existing) {
+      throw new FeedError(404, "activity_not_found", "Meldung nicht gefunden.");
+    }
+
+    // Audit-Ereignis vor dem Löschen in derselben Transaktion schreiben,
+    // damit SQLite die höchste gelöschte Ereignis-ID nicht neu vergibt.
+    emit("feed.activity_deleted", {
+      actorId: actor.id,
+      subjectType: "event",
+      subjectId: existing.id,
+      data: {
+        eventId: existing.id,
+        deletedType: existing.type,
+        deletedActorId: existing.actorId,
+        deletedSubjectType: existing.subjectType,
+        deletedSubjectId: existing.subjectId,
+      },
+    });
+
+    tx.delete(events).where(eq(events.id, existing.id)).run();
+
+    return {
+      id: existing.id,
+      type: existing.type as EventType,
+      actorId: existing.actorId,
+      subjectType: existing.subjectType,
+      subjectId: existing.subjectId,
+    };
+  });
+}

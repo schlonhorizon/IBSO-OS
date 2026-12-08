@@ -280,6 +280,28 @@ describe("Modul Feed", () => {
     // Kein Menschen-Composer im Systemmeldungen-Reiter
     expect(html).not.toContain("Veröffentlichen");
     expect(html).not.toContain("Hallo @Schlon");
+    // Normale Nutzer sehen kein Meldungsmenü zum Löschen
+    expect(html).not.toContain('aria-label="Meldungsmenü"');
+
+    // Admin sieht im Reiter „Meldungen“ das Drei-Punkte-Menü an jedem Eintrag
+    const schlonSession: SessionProfile = {
+      id: 2,
+      slug: "schlon",
+      name: "Schlon",
+      photo: "/team/schlon.jpg",
+      isAdmin: true,
+      pinMustChange: false,
+    };
+    const adminHtml = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/feed?reiter=meldungen"]}>
+        <QueryClientProvider client={createSeededClient(schlonSession)}>
+          <ToastProvider>
+            <FeedPage />
+          </ToastProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    expect(adminHtml.match(/aria-label="Meldungsmenü"/g)).toHaveLength(1);
   });
 
   it("rendert ThreadPage für einen einzelnen Diskussionsfaden", () => {
