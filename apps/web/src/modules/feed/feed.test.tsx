@@ -21,6 +21,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 import { sessionQueryKey } from "../../core/auth/gate";
+import { FeedActionContext } from "../../core/feed-action";
 import { ToastProvider } from "../../ui";
 import { feedKeys } from "./api";
 import { PostComposer } from "./components/post-composer";
@@ -502,6 +503,115 @@ describe("Modul Feed", () => {
         0,
       );
       expect(document.activeElement).toBe(trigger);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+    }
+  });
+
+  it("zeigt Überweisungshinweise am Beitrag und übergibt Entwürfe über FeedActionContext", async () => {
+    const tomSession: SessionProfile = {
+      id: 1,
+      slug: "tom",
+      name: "Tom",
+      photo: "/team/tom.jpg",
+      isAdmin: false,
+      pinMustChange: false,
+    };
+
+    const noticeHtml = renderToStaticMarkup(
+      <MemoryRouter>
+        <QueryClientProvider client={createSeededClient(tomSession)}>
+          <ToastProvider>
+            <PostItem
+              post={{
+                ...SAMPLE_THREADS[0],
+                notice: {
+                  kind: "success",
+                  message: "20 Coins an Grill überwiesen.",
+                },
+              }}
+              currentProfile={tomSession}
+              profiles={SAMPLE_PROFILES}
+              norms={SAMPLE_NORMS}
+            />
+            <PostItem
+              post={{
+                ...SAMPLE_THREADS[0],
+                id: 99,
+                notice: {
+                  kind: "error",
+                  message: "Empfänger @unbekannt ist unbekannt.",
+                },
+              }}
+              currentProfile={tomSession}
+              profiles={SAMPLE_PROFILES}
+              norms={SAMPLE_NORMS}
+            />
+          </ToastProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    expect(noticeHtml).toContain(
+      "Überweisung bestätigt · 20 Coins an Grill überwiesen.",
+    );
+    expect(noticeHtml).toContain(
+      "Überweisung fehlgeschlagen · Empfänger @unbekannt ist unbekannt.",
+    );
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      await act(async () => {
+        root.render(
+          <MemoryRouter>
+            <QueryClientProvider client={createSeededClient(tomSession)}>
+              <ToastProvider>
+                <FeedActionContext.Provider
+                  value={({ preferredSlug, onDraft, disabled }) => (
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() =>
+                        onDraft(`@${preferredSlug ?? "grill"} +12 Coins`)
+                      }
+                    >
+                      Test-Aktion
+                    </button>
+                  )}
+                >
+                  <PostItem
+                    post={{
+                      ...SAMPLE_THREADS[0],
+                      author: SAMPLE_PROFILES[1],
+                    }}
+                    currentProfile={tomSession}
+                    profiles={SAMPLE_PROFILES}
+                    norms={SAMPLE_NORMS}
+                  />
+                </FeedActionContext.Provider>
+              </ToastProvider>
+            </QueryClientProvider>
+          </MemoryRouter>,
+        );
+      });
+
+      const actionBtn = Array.from(container.querySelectorAll("button")).find(
+        (btn) => btn.textContent === "Test-Aktion",
+      );
+      expect(actionBtn).toBeDefined();
+
+      await act(async () => {
+        actionBtn?.click();
+      });
+
+      const textarea = container.querySelector("textarea");
+      expect(textarea?.value).toBe("@grill +12 Coins");
     } finally {
       await act(async () => {
         root.unmount();

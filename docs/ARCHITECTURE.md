@@ -237,3 +237,7 @@ Das Import-Skript (`apps/server/src/db/import/`) liest diese Datei, leert die Mo
 ## 14. Umschalten
 
 Siehe Bauplan im Backlog-Dokument. Kurz: letzter Export → Import auf `ibso-next` → in Coolify die Domains tauschen (`ibso.mainforge.cloud` ↔ `ibso-alt.mainforge.cloud`) → prüfen → bei Problemen zurücktauschen.
+
+### Überweisungen im Feed
+
+Der Feed stellt über den Kern einen Aktions-Slot für Beitragsentwürfe bereit. Der Coins-Provider belegt ihn mit der Empfänger- und Betragsauswahl. Ein eigenständiger Beitrag oder eine Antwort in der Form `@Tom +20 Coins` löst die Überweisung aus. Der Abonnent von `feed.post_created` erhält den Text nur bei der Zustellung. Beitrag, Ereignis, Buchungen und Ergebnishinweis werden in derselben SQLite-Transaktion gespeichert. Der Feed liest den Hinweis aus dem Erstellungsereignis, auch wenn der Text später bearbeitet wird.

@@ -1,16 +1,16 @@
 import { randomInt, randomUUID } from "node:crypto";
-import { coinRules } from "@ibso/shared";
+import { coinRules, type FeedPost, type FeedPostsResponse } from "@ibso/shared";
 import { eq } from "drizzle-orm";
 import { hc } from "hono/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../../../test/database.ts";
 import { type AppType, createApp } from "../../core/app.ts";
 import { setStartPin } from "../../core/auth/pins.ts";
-import { profiles } from "../../db/schema.ts";
+import { events, profiles } from "../../db/schema.ts";
 import { seedProfiles } from "../../db/seed.ts";
 import { seedCatalog } from "./catalog.ts";
 import { inventory, ledger, shopItems } from "./schema.ts";
-import { reportVisibility } from "./service.ts";
+import { processPostTransfer, reportVisibility } from "./service.ts";
 
 let database: ReturnType<typeof createTestDatabase>;
 
@@ -510,5 +510,236 @@ describe("Coins- und Shop-API (/api/coins)", () => {
     });
     expect(await secondCall.json()).toEqual({ confetti: false });
     expect(database.db.select().from(ledger).all().length).toBeGreaterThan(0);
+  });
+
+  it("überweist Coins per Feed-Beitrag und Antwort und zeigt die Gutschrift im Kontoauszug", async () => {
+    const app = createTestApp();
+    const schlon = await createAuthenticatedClient(app, "schlon");
+    const tom = await createAuthenticatedClient(app, "tom");
+    const grill = await createAuthenticatedClient(app, "grill");
+
+    const tomBefore = (
+      await (
+        await tom.client.api.coins.profiles[":slug"].$get({
+          param: { slug: "tom" },
+        })
+      ).json()
+    ).balance;
+    const grillBefore = (
+      await (
+        await grill.client.api.coins.profiles[":slug"].$get({
+          param: { slug: "grill" },
+        })
+      ).json()
+    ).balance;
+
+    // Startguthaben für Tom sicherstellen
+    expect(
+      (
+        await schlon.client.api.coins.profiles[":slug"].adjust.$post({
+          param: { slug: "tom" },
+          json: { amount: 50, memo: "Testguthaben" },
+        })
+      ).status,
+    ).toBe(200);
+
+    // 1. Beitrag mit Überweisung
+    const postRes = await tom.client.api.feed.posts.$post({
+      json: { body: "@grill +20 Coins" },
+    });
+    expect(postRes.status).toBe(201);
+    const createdPost = (await postRes.json()) as FeedPost;
+    expect(createdPost.notice).toEqual({
+      kind: "success",
+      message: "20 Coins an Grill überwiesen.",
+    });
+
+    // 2. Antwort mit Singular-Schreibweise (+1 Coin)
+    const replyRes = await grill.client.api.feed.posts.$post({
+      json: { body: "@Tom +1 Coin", parentId: createdPost.id },
+    });
+    expect(replyRes.status).toBe(201);
+    const createdReply = (await replyRes.json()) as FeedPost;
+    expect(createdReply.notice).toEqual({
+      kind: "success",
+      message: "1 Coin an Tom überwiesen.",
+    });
+
+    // Kontostände prüfen (Antwort gibt zusätzlich coinRules.reward.reply)
+    const tomAfter = await (
+      await tom.client.api.coins.profiles[":slug"].$get({
+        param: { slug: "tom" },
+      })
+    ).json();
+    const grillAfter = await (
+      await grill.client.api.coins.profiles[":slug"].$get({
+        param: { slug: "grill" },
+      })
+    ).json();
+
+    // Kontostände prüfen (Antwort und Erwähnung geben zusätzlich coinRules.reward.reply)
+    expect(tomAfter.balance).toBe(
+      tomBefore + 50 - 20 + 1 + coinRules.reward.reply,
+    );
+    expect(grillAfter.balance).toBe(grillBefore + 20 - 1);
+
+    // Kontoauszug von Grill enthält Hinweis auf den Beitrag
+    expect(
+      grillAfter.statement?.some(
+        (entry) =>
+          entry.amount === 20 &&
+          entry.kind === "transfer" &&
+          entry.memo ===
+            `Überweisung von Tom · Feed-Beitrag #${createdPost.id}`,
+      ),
+    ).toBe(true);
+
+    // Feed-Liste liefert beide Hinweise aus
+    const feedRes = await tom.client.api.feed.posts.$get();
+    expect(feedRes.status).toBe(200);
+    const feedBody = (await feedRes.json()) as FeedPostsResponse;
+    expect(feedBody.threads[0]?.notice).toEqual(createdPost.notice);
+    expect(feedBody.threads[0]?.replies[0]?.notice).toEqual(
+      createdReply.notice,
+    );
+  });
+
+  it("meldet zu wenig Guthaben, unbekannte Namen, Selbst-Transfers und ungültige Beträge ohne Buchung", async () => {
+    const app = createTestApp();
+    const tom = await createAuthenticatedClient(app, "tom");
+    const ledgerCountBefore = database.db.select().from(ledger).all().length;
+
+    const cases = [
+      {
+        body: "@grill +999999 Coins",
+        expectedMessage: /^Das Coin-Guthaben reicht dafür nicht aus\.$/,
+      },
+      {
+        body: "@unbekannt +5 Coins",
+        expectedMessage: /^Empfänger @unbekannt ist unbekannt\.$/,
+      },
+      {
+        body: "@tom +5 Coins",
+        expectedMessage: /^Bitte wähle ein anderes Profil\.$/,
+      },
+      {
+        body: "@grill +0 Coins",
+        expectedMessage:
+          /^Bitte gib einen ganzen Betrag von mindestens 1 Coin an\.$/,
+      },
+      {
+        body: "@grill +1.5 Coins",
+        expectedMessage:
+          /^Bitte gib einen ganzen Betrag von mindestens 1 Coin an\.$/,
+      },
+    ];
+
+    for (const testCase of cases) {
+      const res = await tom.client.api.feed.posts.$post({
+        json: { body: testCase.body },
+      });
+      expect(res.status).toBe(201);
+      const post = (await res.json()) as FeedPost;
+      expect(post.notice?.kind).toBe("error");
+      expect(post.notice?.message).toMatch(testCase.expectedMessage);
+    }
+
+    expect(database.db.select().from(ledger).all()).toHaveLength(
+      ledgerCountBefore,
+    );
+  });
+
+  it("bleibt beim Bearbeiten, Löschen und erneuter Ereigniszustellung idempotent", async () => {
+    const app = createTestApp();
+    const schlon = await createAuthenticatedClient(app, "schlon");
+    const tom = await createAuthenticatedClient(app, "tom");
+    const grill = await createAuthenticatedClient(app, "grill");
+
+    await schlon.client.api.coins.profiles[":slug"].adjust.$post({
+      param: { slug: "tom" },
+      json: { amount: 50, memo: "Idempotenz-Test" },
+    });
+
+    const postRes = await tom.client.api.feed.posts.$post({
+      json: { body: "@grill +15 Coins" },
+    });
+    expect(postRes.status).toBe(201);
+    const createdPost = (await postRes.json()) as FeedPost;
+
+    const ledgerAfterCreate = database.db.select().from(ledger).all().length;
+    const tomBalanceAfterCreate = (
+      await (
+        await tom.client.api.coins.profiles[":slug"].$get({
+          param: { slug: "tom" },
+        })
+      ).json()
+    ).balance;
+    const grillBalanceAfterCreate = (
+      await (
+        await grill.client.api.coins.profiles[":slug"].$get({
+          param: { slug: "grill" },
+        })
+      ).json()
+    ).balance;
+
+    // 1. Beitrag bearbeiten -> keine zweite Buchung, Hinweis bleibt erhalten
+    const editRes = await tom.client.api.feed.posts[":id"].$put({
+      param: { id: String(createdPost.id) },
+      json: { body: "@grill +15 Coins (bearbeitet)" },
+    });
+    expect(editRes.status).toBe(200);
+    const editedPost = (await editRes.json()) as FeedPost;
+    expect(editedPost.notice).toEqual(createdPost.notice);
+    expect(database.db.select().from(ledger).all()).toHaveLength(
+      ledgerAfterCreate,
+    );
+
+    // 2. Erneute Zustellung desselben Erstellungsereignisses -> keine zweite Buchung
+    const createdEvent = database.db
+      .select()
+      .from(events)
+      .where(eq(events.subjectId, createdPost.id))
+      .all()
+      .find((row) => row.type === "feed.post_created");
+    expect(createdEvent).toBeDefined();
+    if (createdEvent) {
+      processPostTransfer(
+        {
+          ...createdEvent,
+          data: { ...createdEvent.data, body: "@grill +15 Coins" },
+        },
+        database.db,
+      );
+    }
+    expect(database.db.select().from(ledger).all()).toHaveLength(
+      ledgerAfterCreate,
+    );
+
+    // 3. Beitrag löschen -> bestehende Buchungen bleiben erhalten
+    const delRes = await tom.client.api.feed.posts[":id"].$delete({
+      param: { id: String(createdPost.id) },
+    });
+    expect(delRes.status).toBe(200);
+
+    const tomBalanceAfterDelete = (
+      await (
+        await tom.client.api.coins.profiles[":slug"].$get({
+          param: { slug: "tom" },
+        })
+      ).json()
+    ).balance;
+    const grillBalanceAfterDelete = (
+      await (
+        await grill.client.api.coins.profiles[":slug"].$get({
+          param: { slug: "grill" },
+        })
+      ).json()
+    ).balance;
+
+    expect(tomBalanceAfterDelete).toBe(tomBalanceAfterCreate);
+    expect(grillBalanceAfterDelete).toBe(grillBalanceAfterCreate);
+    expect(database.db.select().from(ledger).all()).toHaveLength(
+      ledgerAfterCreate,
+    );
   });
 });

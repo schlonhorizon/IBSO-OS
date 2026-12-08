@@ -5,6 +5,7 @@ import {
   FEED_REACTION_TYPES,
   type FeedActivityItem,
   type FeedMention,
+  type FeedNotice,
   type FeedPost,
   type FeedPostsResponse,
   type FeedProfile,
@@ -12,11 +13,13 @@ import {
   type FeedReactionType,
   type FeedThread,
   type FeedToggleReactionResponse,
+  feedNoticeSchema,
   matchMentionProfile,
   type SessionProfile,
   type UpdateFeedPostOutput,
 } from "@ibso/shared";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import type { createEventEmitter } from "../../core/events.ts";
 import type { AppDatabase } from "../../db/client.ts";
 import { events, profiles, type StoredEvent } from "../../db/schema.ts";
 import { mentions, posts, reactions } from "./schema.ts";
@@ -134,6 +137,27 @@ function resolveRootId(
   return current.id;
 }
 
+function loadPostNotices(db: AppDatabase, postId?: number) {
+  const notices = new Map<number, FeedNotice>();
+  const rows = db
+    .select({ postId: events.subjectId, data: events.data })
+    .from(events)
+    .where(
+      and(
+        eq(events.type, "feed.post_created"),
+        postId === undefined ? undefined : eq(events.subjectId, postId),
+        sql`json_type(${events.data}, '$.notice') = 'object'`,
+      ),
+    )
+    .all();
+  for (const row of rows) {
+    if (row.postId === null) continue;
+    const parsed = feedNoticeSchema.safeParse(row.data.notice);
+    if (parsed.success) notices.set(row.postId, parsed.data);
+  }
+  return notices;
+}
+
 function hydratePost(
   row: PostRow,
   postById: ReadonlyMap<number, PostRow>,
@@ -141,6 +165,7 @@ function hydratePost(
   reactionsByPostId: ReadonlyMap<number, ReactionRow[]>,
   mentionsByPostId: ReadonlyMap<number, MentionRow[]>,
   viewerProfileId: number,
+  notices: ReadonlyMap<number, FeedNotice>,
 ): FeedPost | null {
   const author = profileById.get(row.authorId);
   if (!author) {
@@ -162,6 +187,7 @@ function hydratePost(
     id: row.id,
     parentId: row.parentId,
     body: row.body,
+    notice: notices.get(row.id),
     createdAt: row.createdAt,
     editedAt: row.editedAt,
     author,
@@ -190,6 +216,7 @@ function buildThreads(
     return { threads: [], profiles: profileList };
   }
 
+  const notices = loadPostNotices(db);
   const allReactions = db
     .select()
     .from(reactions)
@@ -231,6 +258,7 @@ function buildThreads(
       reactionsByPostId,
       mentionsByPostId,
       viewerProfileId,
+      notices,
     );
     if (!hydrated) {
       continue;
@@ -250,6 +278,7 @@ function buildThreads(
       reactionsByPostId,
       mentionsByPostId,
       viewerProfileId,
+      notices,
     );
     if (!hydratedRoot) {
       continue;
@@ -308,6 +337,7 @@ function hydrateSinglePost(
     new Map([[postId, postReactions]]),
     new Map([[postId, postMentions]]),
     viewerProfileId,
+    loadPostNotices(db, postId),
   );
   if (!hydrated) {
     throw new FeedError(404, "post_not_found", "Beitrag nicht gefunden.");
@@ -366,7 +396,8 @@ export function createFeedPost(
   db: AppDatabase,
   authorId: number,
   input: CreateFeedPostOutput,
-): { post: FeedPost; mentionIds: number[] } {
+  emit: ReturnType<typeof createEventEmitter>,
+): FeedPost {
   const { list: allProfiles } = loadProfileMap(db);
   const mentionIds = resolveMentionedProfileIds(input.body, allProfiles);
 
@@ -409,13 +440,20 @@ export function createFeedPost(
         .run();
     }
 
+    emit(
+      "feed.post_created",
+      {
+        actorId: authorId,
+        subjectType: "post",
+        subjectId: inserted.id,
+        data: { postId: inserted.id, parentId: inserted.parentId, mentionIds },
+      },
+      { body: input.body },
+    );
     return inserted;
   });
 
-  return {
-    post: hydrateSinglePost(db, created.id, authorId),
-    mentionIds,
-  };
+  return hydrateSinglePost(db, created.id, authorId);
 }
 
 export function updateFeedPost(

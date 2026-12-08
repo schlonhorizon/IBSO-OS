@@ -79,10 +79,18 @@ export const feedReactionSummarySchema = z.object({
 
 export type FeedReactionSummary = z.infer<typeof feedReactionSummarySchema>;
 
+export const feedNoticeSchema = z.object({
+  kind: z.enum(["success", "error"]),
+  message: z.string(),
+});
+
+export type FeedNotice = z.infer<typeof feedNoticeSchema>;
+
 export const feedPostSchema = z.object({
   id: z.number().int().positive(),
   parentId: z.number().int().positive().nullable(),
   body: z.string(),
+  notice: feedNoticeSchema.optional(),
   createdAt: z.string(),
   editedAt: z.string().nullable(),
   author: feedProfileSchema,

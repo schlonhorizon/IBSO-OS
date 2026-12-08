@@ -2,7 +2,7 @@ import type { ServerModule } from "../../modules.ts";
 import { seedCatalog } from "./catalog.ts";
 import { router } from "./routes.ts";
 import { inventory, ledger, visibility } from "./schema.ts";
-import { rewardForEvent } from "./service.ts";
+import { processPostTransfer, rewardForEvent } from "./service.ts";
 
 export { router };
 
@@ -17,7 +17,10 @@ export const manifest = {
     },
 
     "norm.created": rewardForEvent,
-    "feed.post_created": rewardForEvent,
+    "feed.post_created"(event, db) {
+      rewardForEvent(event, db);
+      processPostTransfer(event, db);
+    },
     "feed.reacted": rewardForEvent,
   },
   seed: seedCatalog,

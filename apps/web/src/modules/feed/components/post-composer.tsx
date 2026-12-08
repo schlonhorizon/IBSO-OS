@@ -1,6 +1,7 @@
 import { FEED_POST_MAX_LENGTH, feedPostBodySchema } from "@ibso/shared";
 import { Send } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useId, useState } from "react";
+import { FeedAction, type FeedActionProps } from "../../../core/feed-action";
 import { Button, cn, Field, Textarea } from "../../../ui";
 
 export interface PostComposerProps {
@@ -14,6 +15,7 @@ export interface PostComposerProps {
   onCancel?: () => void;
   autoFocus?: boolean;
   compact?: boolean;
+  action?: Omit<FeedActionProps, "onDraft" | "disabled">;
 }
 
 export function PostComposer({
@@ -27,6 +29,7 @@ export function PostComposer({
   onCancel,
   autoFocus = false,
   compact = false,
+  action,
 }: PostComposerProps) {
   const inputId = useId();
   const [value, setValue] = useState(initialValue);
@@ -114,6 +117,13 @@ export function PostComposer({
         </span>
 
         <div className="flex flex-wrap items-center gap-2">
+          {action && (
+            <FeedAction
+              {...action}
+              disabled={isPending || value.trim().length > 0}
+              onDraft={setValue}
+            />
+          )}
           {onCancel && (
             <Button
               variant="ghost"

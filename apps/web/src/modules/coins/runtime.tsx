@@ -12,6 +12,7 @@ import {
 } from "react";
 import { Link, useLocation, useMatch } from "react-router";
 import { sessionQueryKey } from "../../core/auth/gate";
+import { FeedActionContext } from "../../core/feed-action";
 import { Button } from "../../ui";
 import { CoinAccount } from "./account";
 import {
@@ -22,6 +23,7 @@ import {
   reportVisibility,
 } from "./api";
 import { BalanceControl, type DutyProgress } from "./balance-control";
+import { CoinFeedAction } from "./feed-action";
 
 interface CoinsContextValue {
   progress: DutyProgress | null;
@@ -301,6 +303,17 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
     return () => observer.disconnect();
   }, [cosmetics, location.pathname]);
 
+  // 5. Kontostand nach neuen Feed-Beiträgen aktualisieren
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPostCreated = () => {
+      void queryClient.invalidateQueries({ queryKey: coinKeys.all });
+    };
+    window.addEventListener("ibso:feed-post-created", onPostCreated);
+    return () =>
+      window.removeEventListener("ibso:feed-post-created", onPostCreated);
+  }, [queryClient]);
+
   const value = useMemo<CoinsContextValue>(
     () => ({ board: boardQuery.data, tafelnEnabled, progress, visible }),
     [boardQuery.data, tafelnEnabled, progress, visible],
@@ -308,7 +321,9 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
 
   return (
     <CoinsContext.Provider value={value}>
-      {children}
+      <FeedActionContext.Provider value={CoinFeedAction}>
+        {children}
+      </FeedActionContext.Provider>
       {showConfetti && (
         <ConfettiCelebration onDismiss={() => setShowConfetti(false)} />
       )}
