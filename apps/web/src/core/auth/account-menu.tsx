@@ -6,6 +6,7 @@ import {
 } from "@ibso/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
+import { Link } from "react-router";
 import {
   Avatar,
   Button,
@@ -125,6 +126,20 @@ export function AccountMenu({
         </DialogHeader>
         {view === "menu" && (
           <div className="grid gap-2">
+            <Button asChild>
+              <Link
+                to={`/profil/${profile.slug}`}
+                onClick={(event) => {
+                  if (working) {
+                    event.preventDefault();
+                    return;
+                  }
+                  setOpen(false);
+                }}
+              >
+                Mein Profil
+              </Link>
+            </Button>
             <Button disabled={working} onClick={() => void leave(onSwitch)}>
               Benutzer wechseln
             </Button>

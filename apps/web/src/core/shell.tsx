@@ -817,7 +817,8 @@ export function Shell({
       <footer className="border-t-[length:var(--border)] border-line-soft bg-bg px-4 py-4 sm:px-6">
         <div className="mx-auto flex max-w-[var(--content-width)] flex-wrap items-center justify-between gap-4 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-fg-faint">
           <span>
-            IBSO · Normen für Bauvorhaben jenseits von Massage-2(A-B)b
+            © 2026 IBSO™ – Intergalaktische Baustandard Organisation. Alle
+            Rechte vorbehalten. Nur zum Spaß, nicht öffentlich.
           </span>
           <Link to="/ui" className="text-fg-dim hover:text-accent">
             Bausteine
