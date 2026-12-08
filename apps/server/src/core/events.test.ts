@@ -52,7 +52,7 @@ it("speichert das Ereignis, bevor es passende Abonnenten aufruft", async () => {
     data: { title: "Prüfnorm" },
   });
   expect(new Date(event.createdAt).toISOString()).toBe(event.createdAt);
-  expect(firstSubscriber).toHaveBeenCalledExactlyOnceWith(event);
-  expect(secondSubscriber).toHaveBeenCalledExactlyOnceWith(event);
+  expect(firstSubscriber).toHaveBeenCalledExactlyOnceWith(event, db);
+  expect(secondSubscriber).toHaveBeenCalledExactlyOnceWith(event, db);
   expect(otherSubscriber).not.toHaveBeenCalled();
 });

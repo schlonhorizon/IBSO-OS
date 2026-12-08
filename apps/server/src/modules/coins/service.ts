@@ -1,0 +1,603 @@
+import {
+  coinRules,
+  type NameColor,
+  nameColors,
+  type ProfileFrame,
+  profileFrames,
+  titleForEarned,
+} from "@ibso/shared";
+import { and, asc, desc, eq, gt, gte, isNull, lte, sql } from "drizzle-orm";
+import type { AppDatabase } from "../../db/client.ts";
+import {
+  events,
+  profiles,
+  type StoredEvent,
+  sessions,
+} from "../../db/schema.ts";
+import { inventory, ledger, shopItems, visibility } from "./schema.ts";
+
+type LedgerReader = Pick<AppDatabase, "select">;
+type LedgerWriter = Pick<AppDatabase, "insert">;
+
+export type ActiveCosmetic =
+  | { slug: string; kind: "frame"; value: ProfileFrame }
+  | { slug: string; kind: "name-color"; value: NameColor };
+
+export class CoinError extends Error {
+  readonly status: 400 | 403 | 404 | 409;
+  readonly code: string;
+
+  constructor(status: 400 | 403 | 404 | 409, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function lookupProfile(db: LedgerReader, slug: string) {
+  const profile = db
+    .select({
+      id: profiles.id,
+      slug: profiles.slug,
+      name: profiles.name,
+    })
+    .from(profiles)
+    .where(eq(profiles.slug, slug))
+    .get();
+  if (!profile) {
+    throw new CoinError(404, "profile_not_found", "Profil nicht gefunden.");
+  }
+  return profile;
+}
+
+function totals() {
+  return {
+    balance: sql<number>`coalesce(sum(${ledger.amount}), 0)`,
+    earned: sql<number>`coalesce(sum(case when ${ledger.kind} in ('norm', 'reply', 'reaction', 'tafel') then ${ledger.amount} else 0 end), 0)`,
+  };
+}
+
+function readTotals(db: LedgerReader, profileId: number) {
+  const row = db
+    .select(totals())
+    .from(ledger)
+    .where(eq(ledger.profileId, profileId))
+    .get();
+  return row ?? { balance: 0, earned: 0 };
+}
+
+function checkFunds(db: LedgerReader, profileId: number, cost: number) {
+  if (readTotals(db, profileId).balance < cost) {
+    throw new CoinError(
+      409,
+      "insufficient_coins",
+      "Das Coin-Guthaben reicht dafür nicht aus.",
+    );
+  }
+}
+
+function book(db: LedgerWriter, entry: typeof ledger.$inferInsert) {
+  return db.insert(ledger).values(entry).returning({ id: ledger.id }).get().id;
+}
+
+export function rewardForEvent(event: StoredEvent, db: AppDatabase) {
+  const { type, actorId, subjectId, data } = event;
+  if (actorId === null || subjectId === null) return;
+
+  if (type === "norm.created") {
+    const reference =
+      typeof data.ibsoId === "string" ? ` · ${data.ibsoId}` : "";
+    reward(actorId, "norm", `Norm angelegt${reference}`, `norm:${event.id}`);
+    return;
+  }
+
+  const isReply =
+    type === "feed.post_created" && typeof data.parentId === "number";
+  const isReaction = type === "feed.reacted" && data.active === true;
+  if (!isReply && !isReaction) return;
+
+  const targetId = isReply ? Number(data.parentId) : subjectId;
+  const originalPost = db
+    .select({ id: events.id, author: events.actorId })
+    .from(events)
+    .where(
+      and(
+        eq(events.type, "feed.post_created"),
+        eq(events.subjectType, "post"),
+        eq(events.subjectId, targetId),
+      ),
+    )
+    .orderBy(desc(events.id))
+    .get();
+  const author = originalPost?.author;
+  if (!originalPost || author == null || author === actorId) return;
+
+  if (isReply) {
+    reward(author, "reply", "Antwort im Feed erhalten", `reply:${event.id}`);
+  } else {
+    reward(
+      author,
+      "reaction",
+      "Reaktion im Feed erhalten",
+      `reaction:${originalPost.id}:${actorId}`,
+    );
+  }
+
+  function reward(
+    profileId: number,
+    kind: "norm" | "reply" | "reaction",
+    memo: string,
+    rewardKey: string,
+  ) {
+    if (actorId === null) return;
+    db.insert(ledger)
+      .values({
+        profileId,
+        actorId,
+        kind,
+        memo,
+        rewardKey,
+        amount: coinRules.reward[kind],
+        createdAt: event.createdAt,
+      })
+      .onConflictDoNothing({ target: ledger.rewardKey })
+      .run();
+  }
+}
+
+export function reportVisibility(
+  db: AppDatabase,
+  profileId: number,
+  visible: boolean,
+  nowMs = Date.now(),
+) {
+  return db.transaction(
+    (tx) => {
+      if (!visible) {
+        tx.delete(visibility).where(eq(visibility.profileId, profileId)).run();
+        return { awarded: false };
+      }
+
+      const previous = tx
+        .select()
+        .from(visibility)
+        .where(eq(visibility.profileId, profileId))
+        .get();
+      const sinceLast = previous ? nowMs - previous.lastPulse : 0;
+      let elapsed =
+        previous && sinceLast >= 0 && sinceLast <= coinRules.visibilityMaxGapMs
+          ? previous.elapsed + Math.min(sinceLast, coinRules.visibilityPulseMs)
+          : 0;
+      let awarded = false;
+
+      if (elapsed >= coinRules.tafelRewardMs) {
+        const now = new Date(nowMs).toISOString();
+        const startOfDay = `${now.slice(0, 10)}T00:00:00.000Z`;
+        const row = tx
+          .select({ count: sql<number>`count(*)` })
+          .from(ledger)
+          .where(
+            and(
+              eq(ledger.profileId, profileId),
+              eq(ledger.kind, "tafel"),
+              gte(ledger.createdAt, startOfDay),
+            ),
+          )
+          .get();
+        const count = row?.count ?? 0;
+        awarded = count < coinRules.tafelDailyLimit;
+        if (awarded) {
+          book(tx, {
+            profileId,
+            actorId: profileId,
+            amount: coinRules.reward.tafel,
+            kind: "tafel",
+            memo: "Tafel-Dienstzeit",
+            createdAt: now,
+          });
+        }
+        elapsed -= coinRules.tafelRewardMs;
+      }
+
+      tx.insert(visibility)
+        .values({ profileId, lastPulse: nowMs, elapsed })
+        .onConflictDoUpdate({
+          target: visibility.profileId,
+          set: { lastPulse: nowMs, elapsed },
+        })
+        .run();
+      return { awarded };
+    },
+    { behavior: "immediate" },
+  );
+}
+
+export function transferCoins(
+  db: AppDatabase,
+  sender: { id: number; name: string },
+  slug: string,
+  amount: number,
+) {
+  return db.transaction(
+    (tx) => {
+      const recipient = lookupProfile(tx, slug);
+      if (recipient.id === sender.id) {
+        throw new CoinError(
+          400,
+          "same_profile",
+          "Bitte wähle ein anderes Profil.",
+        );
+      }
+      checkFunds(tx, sender.id, amount);
+      const kind = "transfer";
+      book(tx, {
+        profileId: sender.id,
+        actorId: sender.id,
+        amount: -amount,
+        kind,
+        memo: `Überweisung an ${recipient.name}`,
+      });
+      book(tx, {
+        profileId: recipient.id,
+        actorId: sender.id,
+        amount,
+        kind,
+        memo: `Überweisung von ${sender.name}`,
+      });
+      return { ok: true as const };
+    },
+    { behavior: "immediate" },
+  );
+}
+
+export function adjustCoins(
+  db: AppDatabase,
+  admin: { id: number; name: string },
+  slug: string,
+  amount: number,
+  memo: string,
+) {
+  return db.transaction(
+    (tx) => {
+      const profile = lookupProfile(tx, slug);
+      if (amount < 0) checkFunds(tx, profile.id, -amount);
+      book(tx, {
+        profileId: profile.id,
+        actorId: admin.id,
+        amount,
+        kind: "adjustment",
+        memo: `${admin.name} · ${memo}`,
+      });
+      return { ok: true as const };
+    },
+    { behavior: "immediate" },
+  );
+}
+
+function readInventory(db: LedgerReader, profileId: number) {
+  return db
+    .select({ entry: inventory, item: shopItems })
+    .from(inventory)
+    .innerJoin(shopItems, eq(inventory.itemId, shopItems.id))
+    .where(eq(inventory.profileId, profileId))
+    .orderBy(desc(inventory.id))
+    .all()
+    .map(
+      ({
+        entry: { id, active, text, expiresAt, usedAt, purchasedAt },
+        item,
+      }) => ({
+        id,
+        active,
+        text,
+        expiresAt,
+        usedAt,
+        purchasedAt,
+        item,
+      }),
+    );
+}
+
+function stillOwned(
+  entry: ReturnType<typeof readInventory>[number],
+  now: string,
+) {
+  return (
+    entry.usedAt === null && (entry.expiresAt === null || entry.expiresAt > now)
+  );
+}
+
+export function readShop(db: AppDatabase, profileId: number) {
+  const now = new Date().toISOString();
+  const owned = new Set(
+    readInventory(db, profileId)
+      .filter((entry) => stillOwned(entry, now))
+      .map(({ item }) => item.id),
+  );
+  const items = db
+    .select()
+    .from(shopItems)
+    .orderBy(asc(shopItems.price), asc(shopItems.id))
+    .all()
+    .map((item) => ({ ...item, owned: owned.has(item.id) }));
+  return { items, balance: readTotals(db, profileId).balance };
+}
+
+function isProfileFrame(value: string | null): value is ProfileFrame {
+  return value !== null && (profileFrames as readonly string[]).includes(value);
+}
+
+function isNameColor(value: string | null): value is NameColor {
+  return value !== null && (nameColors as readonly string[]).includes(value);
+}
+
+export function readAccount(
+  db: AppDatabase,
+  slug: string,
+  viewer: { id: number; isAdmin: boolean },
+) {
+  const profile = lookupProfile(db, slug);
+  const sum = readTotals(db, profile.id);
+  const isOwn = viewer.id === profile.id;
+  const canViewStatement = isOwn || viewer.isAdmin;
+  const statement = canViewStatement
+    ? db
+        .select({
+          id: ledger.id,
+          amount: ledger.amount,
+          kind: ledger.kind,
+          memo: ledger.memo,
+          createdAt: ledger.createdAt,
+        })
+        .from(ledger)
+        .where(eq(ledger.profileId, profile.id))
+        .orderBy(desc(ledger.id))
+        .all()
+    : null;
+  const items = readInventory(db, profile.id);
+  let frame: ProfileFrame | null = null;
+  let nameColor: NameColor | null = null;
+  for (const entry of items) {
+    if (!entry.active) continue;
+    if (entry.item.kind === "frame" && isProfileFrame(entry.item.value)) {
+      frame = entry.item.value;
+    } else if (
+      entry.item.kind === "name-color" &&
+      isNameColor(entry.item.value)
+    ) {
+      nameColor = entry.item.value;
+    }
+  }
+  return {
+    ...profile,
+    ...sum,
+    title: titleForEarned(sum.earned),
+    frame,
+    nameColor,
+    statement,
+    inventory: items,
+    isOwn,
+    canAdjust: viewer.isAdmin,
+  };
+}
+
+function isCosmetic(kind: string): kind is "frame" | "name-color" {
+  return kind === "frame" || kind === "name-color";
+}
+
+function setEquipped(
+  db: Pick<AppDatabase, "update" | "select">,
+  profileId: number,
+  entryId: number,
+  kind: "frame" | "name-color",
+  active: boolean,
+) {
+  if (active) {
+    db.update(inventory)
+      .set({ active: false })
+      .where(
+        and(
+          eq(inventory.profileId, profileId),
+          sql`${inventory.itemId} in ${db
+            .select({ id: shopItems.id })
+            .from(shopItems)
+            .where(eq(shopItems.kind, kind))}`,
+        ),
+      )
+      .run();
+  }
+  db.update(inventory).set({ active }).where(eq(inventory.id, entryId)).run();
+}
+
+export function equipItem(db: AppDatabase, profileId: number, entryId: number) {
+  return db.transaction(
+    (tx) => {
+      const entry = readInventory(tx, profileId).find(
+        ({ id }) => id === entryId,
+      );
+      if (!entry || !isCosmetic(entry.item.kind)) {
+        throw new CoinError(
+          404,
+          "cosmetic_not_found",
+          "Profilschmuck nicht im Inventar gefunden.",
+        );
+      }
+      setEquipped(tx, profileId, entry.id, entry.item.kind, !entry.active);
+      return { active: !entry.active };
+    },
+    { behavior: "immediate" },
+  );
+}
+
+export function purchaseItem(
+  db: AppDatabase,
+  profileId: number,
+  itemId: string,
+  text?: string,
+) {
+  return db.transaction(
+    (tx) => {
+      const item = tx
+        .select()
+        .from(shopItems)
+        .where(eq(shopItems.id, itemId))
+        .get();
+      if (!item || !Number.isSafeInteger(item.price) || item.price < 0) {
+        throw new CoinError(404, "item_not_found", "Artikel nicht gefunden.");
+      }
+      const now = Date.now();
+      const purchasedAt = new Date(now).toISOString();
+      if (
+        readInventory(tx, profileId).some(
+          (entry) =>
+            entry.item.id === item.id && stillOwned(entry, purchasedAt),
+        )
+      ) {
+        throw new CoinError(
+          409,
+          "item_owned",
+          "Der Artikel befindet sich bereits im Inventar.",
+        );
+      }
+      if (item.kind === "spotlight" && !text) {
+        throw new CoinError(
+          400,
+          "text_required",
+          "Bitte gib einen Text für deine Tafel ein.",
+        );
+      }
+      checkFunds(tx, profileId, item.price);
+      const ledgerId = book(tx, {
+        profileId,
+        actorId: profileId,
+        amount: -item.price,
+        kind: "purchase",
+        memo: item.name,
+        createdAt: purchasedAt,
+      });
+      const expiresAt =
+        item.kind === "spotlight"
+          ? new Date(now + coinRules.spotlightMs).toISOString()
+          : null;
+      const { id } = tx
+        .insert(inventory)
+        .values({
+          profileId,
+          itemId,
+          ledgerId,
+          text: expiresAt ? text : null,
+          purchasedAt,
+          expiresAt,
+        })
+        .returning({ id: inventory.id })
+        .get();
+      if (isCosmetic(item.kind))
+        setEquipped(tx, profileId, id, item.kind, true);
+      return { id };
+    },
+    { behavior: "immediate" },
+  );
+}
+
+export function claimConfetti(
+  db: AppDatabase,
+  profileId: number,
+  sessionId: string,
+) {
+  return db.transaction(
+    (tx) => {
+      const session = tx
+        .select({ createdAt: sessions.createdAt })
+        .from(sessions)
+        .where(eq(sessions.id, sessionId))
+        .get();
+      if (!session) return { confetti: false };
+      const effect = tx
+        .select({ id: inventory.id })
+        .from(inventory)
+        .innerJoin(shopItems, eq(inventory.itemId, shopItems.id))
+        .where(
+          and(
+            eq(inventory.profileId, profileId),
+            eq(shopItems.kind, "confetti"),
+            isNull(inventory.usedAt),
+            lte(inventory.purchasedAt, session.createdAt),
+          ),
+        )
+        .orderBy(asc(inventory.id))
+        .get();
+      if (effect) {
+        tx.update(inventory)
+          .set({ usedAt: new Date().toISOString() })
+          .where(eq(inventory.id, effect.id))
+          .run();
+      }
+      return { confetti: Boolean(effect) };
+    },
+    { behavior: "immediate" },
+  );
+}
+
+export function readBoard(db: AppDatabase) {
+  const ranking = db
+    .select({
+      slug: profiles.slug,
+      name: profiles.name,
+      photo: profiles.photo,
+      ...totals(),
+    })
+    .from(profiles)
+    .leftJoin(ledger, eq(ledger.profileId, profiles.id))
+    .groupBy(profiles.id)
+    .all()
+    .map((profile) => ({ ...profile, title: titleForEarned(profile.earned) }))
+    .sort(
+      (a, b) =>
+        b.earned - a.earned ||
+        b.balance - a.balance ||
+        a.name.localeCompare(b.name, "de"),
+    );
+
+  const spotlights = db
+    .select({
+      id: inventory.id,
+      name: profiles.name,
+      slug: profiles.slug,
+      text: inventory.text,
+      expiresAt: inventory.expiresAt,
+    })
+    .from(inventory)
+    .innerJoin(shopItems, eq(inventory.itemId, shopItems.id))
+    .innerJoin(profiles, eq(inventory.profileId, profiles.id))
+    .where(
+      and(
+        eq(shopItems.kind, "spotlight"),
+        gt(inventory.expiresAt, new Date().toISOString()),
+      ),
+    )
+    .orderBy(desc(inventory.id))
+    .all();
+
+  const rawCosmetics = db
+    .select({
+      slug: profiles.slug,
+      kind: shopItems.kind,
+      value: shopItems.value,
+    })
+    .from(inventory)
+    .innerJoin(shopItems, eq(inventory.itemId, shopItems.id))
+    .innerJoin(profiles, eq(inventory.profileId, profiles.id))
+    .where(eq(inventory.active, true))
+    .all();
+
+  const cosmetics: ActiveCosmetic[] = [];
+  for (const { slug, kind, value } of rawCosmetics) {
+    if (kind === "frame" && isProfileFrame(value)) {
+      cosmetics.push({ slug, kind: "frame", value });
+    } else if (kind === "name-color" && isNameColor(value)) {
+      cosmetics.push({ slug, kind: "name-color", value });
+    }
+  }
+
+  return { ranking, spotlights, cosmetics };
+}

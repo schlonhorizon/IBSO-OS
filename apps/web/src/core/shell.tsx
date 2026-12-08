@@ -568,6 +568,11 @@ export function Shell({
       ? [{ id: module.id, Component: module.shell.belowHeader }]
       : [],
   );
+  const belowMainSlots = shellModules.flatMap((module) =>
+    module.shell?.belowMain
+      ? [{ id: module.id, Component: module.shell.belowMain }]
+      : [],
+  );
   const overlaySlots = shellModules.flatMap((module) =>
     module.shell?.overlay
       ? [{ id: module.id, Component: module.shell.overlay }]
@@ -788,6 +793,11 @@ export function Shell({
         className="mx-auto w-full max-w-[var(--content-width)] flex-1 px-4 pt-8 pb-20 outline-none sm:px-6 sm:pt-10"
       >
         <ErrorBoundary>{children}</ErrorBoundary>
+        {belowMainSlots.map(({ id, Component }) => (
+          <ErrorBoundary key={id}>
+            <Component />
+          </ErrorBoundary>
+        ))}
       </main>
 
       <footer className="border-t-[length:var(--border)] border-line-soft bg-bg px-4 py-4 sm:px-6">

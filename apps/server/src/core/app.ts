@@ -5,6 +5,7 @@ import { basicAuth } from "hono/basic-auth";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import type { AppDatabase } from "../db/client.ts";
+import * as coins from "../modules/coins/index.ts";
 import * as feed from "../modules/feed/index.ts";
 import * as normen from "../modules/normen/index.ts";
 import * as ping from "../modules/ping/index.ts";
@@ -104,7 +105,8 @@ export function createApp({
     .route("/api/ping", ping.router)
     .route("/api/normen", normen.router)
     .route("/api/team", team.router)
-    .route("/api/feed", feed.router);
+    .route("/api/feed", feed.router)
+    .route("/api/coins", coins.router);
   routes.onError((error, c) => {
     if (error instanceof HTTPException) {
       if (error.status === 401) return error.getResponse();
