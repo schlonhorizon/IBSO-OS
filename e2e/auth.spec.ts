@@ -171,11 +171,33 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
     await expect(tiles.first()).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(tiles.nth(1)).toBeFocused();
-    await expect(launcher.locator(".tafel-toggle")).toBeVisible();
+    const mobileTafelToggle = launcher.locator(".tafel-toggle");
+    const mobileThemeBtn = launcher.getByRole("button", {
+      name: /Modus wechseln/,
+    });
+    await expect(mobileTafelToggle).toBeVisible();
+    await expect(mobileThemeBtn).toBeVisible();
+    const mobileTafelBox = await mobileTafelToggle.boundingBox();
+    const mobileThemeBox = await mobileThemeBtn.boundingBox();
+    expect(mobileTafelBox && mobileThemeBox).toBeTruthy();
+    if (mobileTafelBox && mobileThemeBox) {
+      expect(
+        Math.abs(mobileTafelBox.width - mobileThemeBox.width),
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(mobileTafelBox.height - mobileThemeBox.height),
+      ).toBeLessThanOrEqual(1);
+    }
+    await expect(mobileTafelToggle).toHaveAttribute("aria-pressed", "true");
+    await mobileTafelToggle.focus();
+    await page.keyboard.press("Space");
+    await expect(mobileTafelToggle).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Space");
+    await expect(mobileTafelToggle).toHaveAttribute("aria-pressed", "true");
     const themeBefore = await page.evaluate(() =>
       document.documentElement.getAttribute("data-theme"),
     );
-    await launcher.getByRole("button", { name: /Modus wechseln/ }).click();
+    await mobileThemeBtn.click();
     const themeAfter = await page.evaluate(() =>
       document.documentElement.getAttribute("data-theme"),
     );

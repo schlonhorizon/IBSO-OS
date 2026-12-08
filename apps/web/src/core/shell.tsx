@@ -23,6 +23,7 @@ import {
   type WebModule,
 } from "../modules";
 import {
+  Button,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -646,12 +647,13 @@ export function Shell({
               {resolvedTafelControl}
             </div>
 
-            <button
-              type="button"
+            <Button
+              size="icon"
+              variant="ghost"
               onClick={toggleTheme}
               aria-label={nextThemeLabel}
               title={nextThemeLabel}
-              className="hidden h-11 w-11 shrink-0 items-center justify-center border-[length:var(--border)] border-anthracite bg-transparent text-white fx-transition-fast hover:border-neon hover:fx-glow-soft md:inline-flex"
+              className="hidden md:inline-flex"
             >
               {theme === "dark" ? (
                 <Sun
@@ -666,7 +668,7 @@ export function Shell({
                   aria-hidden="true"
                 />
               )}
-            </button>
+            </Button>
 
             <button
               type="button"
