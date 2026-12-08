@@ -1,20 +1,55 @@
-import { type GameRecipe, gameData } from "@ibso/shared/gamedata";
+import {
+  type GameExtractor,
+  type GameRecipe,
+  gameData,
+} from "@ibso/shared/gamedata";
 import {
   configureStage,
   getTransport,
   recipeRates,
   type StageDefinition,
 } from "./stages.ts";
-import type { MissingUnlock, PlanRequest, Rates } from "./types.ts";
+import type {
+  MissingUnlock,
+  PlanRequest,
+  Rates,
+  WellSatellites,
+} from "./types.ts";
 
 type AutomatedRecipe = GameRecipe & { seconds: number };
 
-function isAutomated(recipe: GameRecipe): recipe is AutomatedRecipe {
+export function isAutomated(recipe: GameRecipe): recipe is AutomatedRecipe {
   return (
     recipe.kind === "manufacturing" &&
     recipe.seconds !== null &&
     recipe.machines.length > 0
   );
+}
+
+export const extractedItems = new Set(
+  Object.values(gameData.extraction).flatMap(({ resources }) => resources),
+);
+
+function wellRates(extractor: GameExtractor, satellites: WellSatellites) {
+  let total = 0;
+  let perLink = 0;
+  for (const purity of ["impure", "normal", "pure"] as const) {
+    const count = satellites[purity] ?? 0;
+    if (!Number.isSafeInteger(count) || count < 0) {
+      throw new RangeError(`Ungültige Anzahl Fracking-Satelliten: ${count}.`);
+    }
+    if (count === 0) continue;
+    const rate = extractor.ratesPerMinute[purity];
+    if (rate === undefined)
+      throw new RangeError(`Ungültige Fracking-Reinheit: ${purity}.`);
+    total += count * rate;
+    perLink = Math.max(perLink, rate);
+  }
+  if (total === 0)
+    throw new RangeError(
+      "Ein Fracking-Vorkommen braucht mindestens einen Satelliten.",
+    );
+  return { total, perLink };
 }
 
 const primaryRecipes = new Map<string, string[]>();
@@ -116,18 +151,29 @@ export function collectStages(request: PlanRequest, targets: Rates) {
     if (options.length === 0 && !source) return false;
     if (request.mode === "inputs") return true;
 
+    const wantsWell = source?.satellitesPerWell !== undefined;
+    const wellOption = options.find(
+      ([, extractor]) => extractor.kind === "wellExtractor",
+    );
+    const defaultOption = options.find(([, extractor]) =>
+      extractor.kind === "miner"
+        ? extractor.tier === (modifiers.minerTier ?? 1)
+        : extractor.kind !== "wellExtractor",
+    );
     const option =
       source?.extractorId === undefined
-        ? (options.find(([, extractor]) =>
-            extractor.kind === "miner"
-              ? extractor.tier === (modifiers.minerTier ?? 1)
-              : extractor.kind !== "wellExtractor",
-          ) ??
-          options.find(([, extractor]) => extractor.kind === "wellExtractor"))
+        ? wantsWell
+          ? wellOption
+          : (defaultOption ?? wellOption)
         : options.find(([id]) => id === source.extractorId);
     if (!option) throw new RangeError(`Ungültiger Extraktor für ${itemId}.`);
 
     const [extractorId, extractor] = option;
+    if (wantsWell && extractor.kind !== "wellExtractor") {
+      throw new RangeError(
+        `Fracking-Satelliten erfordern einen Fracking-Förderer für ${itemId}.`,
+      );
+    }
     const machineId = extractor.clockFrom ?? extractorId;
     const locked = [...new Set([extractorId, machineId])].filter(
       (id) => !buildings.has(id),
@@ -145,6 +191,11 @@ export function collectStages(request: PlanRequest, targets: Rates) {
     const rate = extractor.ratesPerMinute[purity];
     if (rate === undefined)
       throw new RangeError(`Ungültige Reinheit für ${extractorId}: ${purity}.`);
+    const satellitesPerWell =
+      extractor.kind === "wellExtractor"
+        ? (source?.satellitesPerWell ?? { [purity]: 4 })
+        : undefined;
+    const well = satellitesPerWell && wellRates(extractor, satellitesPerWell);
     const count = source?.count;
     if (count !== undefined && (!Number.isSafeInteger(count) || count < 0)) {
       throw new RangeError(
@@ -156,10 +207,17 @@ export function collectStages(request: PlanRequest, targets: Rates) {
       itemId,
       configureStage(
         {
-          identity: { kind: "extraction", itemId, extractorId },
+          identity: {
+            kind: "extraction",
+            itemId,
+            extractorId,
+            ...(satellitesPerWell && {
+              satellitesPerWell: { ...satellitesPerWell },
+            }),
+          },
           machineId,
           inputs: {},
-          outputs: { [itemId]: rate },
+          outputs: { [itemId]: well?.total ?? rate },
           primaryItemId: itemId,
         },
         machine,
@@ -167,6 +225,7 @@ export function collectStages(request: PlanRequest, targets: Rates) {
         modifiers,
         links,
         count,
+        well && { [itemId]: well.perLink },
       ),
     );
     return true;

@@ -14,6 +14,7 @@ const screw = "Desc_IronScrew_C";
 const copperOre = "Desc_OreCopper_C";
 const water = "Desc_Water_C";
 const oil = "Desc_LiquidOil_C";
+const nitrogen = "Desc_NitrogenGas_C";
 const coal = "Desc_Coal_C";
 const bauxite = "Desc_OreBauxite_C";
 const limestone = "Desc_Stone_C";
@@ -34,7 +35,10 @@ const miner = "Build_MinerMk1_C";
 const pureMiner = "Build_MinerMk2_C";
 const oilPump = "Build_OilPump_C";
 const waterPump = "Build_WaterPump_C";
+const pressurizer = "Build_FrackingSmasher_C";
+const satelliteExtractor = "Build_FrackingExtractor_C";
 const belt1 = "Build_ConveyorBeltMk1_C";
+const belt2 = "Build_ConveyorBeltMk2_C";
 const belt3 = "Build_ConveyorBeltMk3_C";
 const pipe1 = "Build_Pipeline_C";
 const pipe2 = "Build_PipelineMK2_C";
@@ -269,6 +273,41 @@ describe("calculatePlan", () => {
     expect(plan.surplus[silica]).toBeCloseTo(100);
     expect(plan.surplus[water]).toBeUndefined();
     expect(plan.powerMw.max).toBeCloseTo(90);
+  });
+
+  it("reports net missing freshwater in input mode", () => {
+    // At 360 scrap/min, alumina takes 360 water and scrap returns 120.
+    // With no freshwater, the remaining 240 water/min come from neither available input.
+    const plan = calculatePlan({
+      mode: "inputs",
+      itemId: scrap,
+      inputs: { [coal]: 120, [bauxite]: 240 },
+      progress: {
+        recipeIds: [scrapRecipe, aluminaRecipe],
+        buildingIds: [refinery],
+      },
+    });
+    expect(plan.status).toBe("partial");
+    expect(plan.delivered[scrap]).toBe(0);
+    expect(plan.missingInputs).toEqual([water]);
+    expect(plan.missingUnlocks).toEqual([]);
+  });
+
+  it("credits full input recycling when diagnosing missing materials", () => {
+    // At 100 %, Distilled Silica takes 100 water/min and returns 80 × 1.25 = 100
+    // with one Loop. Limestone is available, so only dissolved silica is missing.
+    const dissolvedSilica = "Desc_DissolvedSilica_C";
+    const recipeId = "Recipe_Alternate_Silica_Distilled_C";
+    const plan = calculatePlan({
+      mode: "inputs",
+      itemId: silica,
+      inputs: { [limestone]: 50 },
+      progress: { recipeIds: [recipeId], buildingIds: ["Build_Blender_C"] },
+      recipeChoices: { [silica]: recipeId },
+      modifiers: { stages: { [recipeId]: { somersloops: 1 } } },
+    });
+    expect(plan.delivered[silica]).toBe(0);
+    expect(plan.missingInputs).toEqual([dissolvedSilica]);
   });
 
   it("balances a self-recycling ingredient", () => {
@@ -528,6 +567,63 @@ describe("calculatePlan", () => {
     expect(plan.powerMw.max).toBe(20);
   });
 
+  it("uses one pressurizer for the four default satellites in a well", () => {
+    // Four normal satellites provide 4 × 60 = 240 m³/min at 100 %.
+    // The single pressurizer draws 150 × 1^1.321929 = 150 MW.
+    const plan = calculatePlan({
+      mode: "targets",
+      targets: { [nitrogen]: 240 },
+      progress: {
+        recipeIds: [],
+        buildingIds: [pressurizer, satelliteExtractor],
+      },
+      modifiers: { sources: { [nitrogen]: { count: 1 } } },
+    });
+    expect(plan.delivered[nitrogen]).toBe(240);
+    expect(plan.stages).toHaveLength(1);
+    expect(plan.stages[0]).toMatchObject({
+      kind: "extraction",
+      machineId: pressurizer,
+      extractorId: satelliteExtractor,
+      machineCount: 1,
+      satellitesPerWell: { normal: 4 },
+      runs: [{ count: 1, clock: 1 }],
+    });
+    expect(plan.powerMw).toEqual({ min: 150, max: 150 });
+  });
+
+  it("uses the configured mixed well and its separate satellite pipes for oil", () => {
+    // One impure, one normal and two pure satellites give 30 + 60 + 2 × 120
+    // = 330 m³/min. At 150 % the fastest satellite provides 180 m³/min, within
+    // Mk.1 capacity (300). The group provides 495 m³/min on 150 × 1.5^1.321929 MW.
+    const plan = calculatePlan({
+      mode: "targets",
+      targets: { [oil]: 495 },
+      progress: {
+        recipeIds: [],
+        buildingIds: [pressurizer, satelliteExtractor, pipe1, oilPump],
+      },
+      modifiers: {
+        pipeTier: 1,
+        machines: { [pressurizer]: { clock: 1.5 } },
+        sources: {
+          [oil]: {
+            count: 1,
+            satellitesPerWell: { impure: 1, normal: 1, pure: 2 },
+          },
+        },
+      },
+    });
+    expect(plan.delivered[oil]).toBeCloseTo(495);
+    expect(plan.stages[0]).toMatchObject({
+      machineId: pressurizer,
+      machineCount: 1,
+    });
+    expect(plan.powerShards).toBe(1);
+    expect(plan.powerMw.max).toBeCloseTo(150 * 1.5 ** exponent);
+    expect(plan.bottlenecks).toEqual([]);
+  });
+
   it("reports unbounded output when a recipe needs power alone", () => {
     // Each converter adds 200 m³/min with zero material inputs, so there is no finite maximum.
     const plan = calculatePlan({
@@ -574,5 +670,122 @@ describe("compareUnlock", () => {
     expect(before.delivered[cement]).toBe(0);
     expect(after.delivered[cement]).toBeCloseTo(15);
     expect(recipeStage(after, concreteRecipe).machineId).toBe(constructorId);
+  });
+
+  it.each([
+    { recipeId: castScrew },
+    { schematicId: "Schematic_Alternate_Screw_C" },
+  ])("automatically uses Cast Screws unlocked by %j", (unlock) => {
+    // 40 ingots yield 160 screws either way. The standard path takes four screw
+    // constructors and three rod constructors (2 at 100 %, 1 at 2/3 clock).
+    // Cast Screws uses four constructors (3 at 100 %, 1 at 20 %).
+    const request = {
+      mode: "inputs",
+      itemId: screw,
+      inputs: { [ironIngot]: 40 },
+      progress: ironProgress,
+    } as const;
+    const { before, after, delta } = compareUnlock(request, unlock);
+    expect(before).toEqual(calculatePlan(request));
+    expect(recipeStage(after, castScrew).outputs[screw]).toBeCloseTo(160);
+    expect(delta.machineCount).toBe(-3);
+    expect(delta.delivered).toEqual({});
+    expect(delta.rawMaterials).toEqual({});
+    expect(delta.powerMw.max).toBeCloseTo(
+      4 * (3 + 0.2 ** exponent - 6 - (2 / 3) ** exponent),
+    );
+
+    const explicit = compareUnlock(
+      { ...request, recipeChoices: { [screw]: screwRecipe } },
+      unlock,
+    );
+    expect(explicit.after).toEqual(explicit.before);
+  });
+
+  it("uses a newly unlocked miner within the requested tier limit", () => {
+    // A normal node yields 60/min with Mk.1 at 5 MW and 120/min with Mk.2 at 15 MW.
+    const request = {
+      mode: "targets",
+      targets: { [ironOre]: 120 },
+      progress: { recipeIds: [], buildingIds: [miner] },
+      modifiers: { sources: { [ironOre]: { count: 1 } } },
+    } as const;
+    const unlock = { schematicId: "Schematic_4-1_C" };
+    const { before, after, delta } = compareUnlock(request, unlock);
+    expect(before.delivered[ironOre]).toBe(60);
+    expect(after.stages[0].machineId).toBe(pureMiner);
+    expect(delta.status).toEqual({ before: "partial", after: "complete" });
+    expect(delta.delivered).toEqual({ [ironOre]: 60 });
+    expect(delta.rawMaterials).toEqual({ [ironOre]: 60 });
+    expect(delta.powerMw).toEqual({ min: 10, max: 10 });
+    expect(
+      compareUnlock(
+        {
+          ...request,
+          modifiers: { ...request.modifiers, minerTier: 1 },
+        },
+        unlock,
+      ).after.delivered[ironOre],
+    ).toBe(60);
+    expect(
+      compareUnlock(
+        {
+          ...request,
+          modifiers: { ...request.modifiers, minerTier: 3 },
+        },
+        unlock,
+      ).delta.delivered[ironOre],
+    ).toBe(60);
+  });
+
+  it("compares the old and new belt tiers when none was selected", () => {
+    // A pure Mk.1 miner yields 120/min. The old belt caps it at 60/min,
+    // while Logistics Mk.2 raises the cap to 120/min.
+    const request = {
+      mode: "targets",
+      targets: { [ironOre]: 120 },
+      progress: { recipeIds: [], buildingIds: [miner, belt1] },
+      modifiers: { purity: "pure", sources: { [ironOre]: { count: 1 } } },
+    } as const;
+    const unlock = { schematicId: "Schematic_3-2_C" };
+    const { before, after, delta } = compareUnlock(request, unlock);
+    expect(before.bottlenecks[0]).toMatchObject({
+      tier: 1,
+      capacityPerMinute: 60,
+    });
+    expect(after.delivered[ironOre]).toBe(120);
+    expect(after.bottlenecks).toEqual([]);
+    expect(delta.delivered[ironOre]).toBe(60);
+
+    const explicit = compareUnlock(
+      {
+        ...request,
+        modifiers: { ...request.modifiers, beltTier: 2 },
+      },
+      unlock,
+    );
+    expect(explicit.before.missingUnlocks).toEqual([
+      { kind: "building", buildingId: belt2 },
+    ]);
+    expect(explicit.after.delivered[ironOre]).toBe(120);
+  });
+
+  it("compares the old and new pipe tiers when none was selected", () => {
+    // At 200 % a pure oil well gives 480/min. Mk.1 limits output to 300 and Mk.2 handles 480.
+    const { before, after, delta } = compareUnlock(
+      {
+        mode: "targets",
+        targets: { [oil]: 480 },
+        progress: { recipeIds: [], buildingIds: [oilPump, pipe1] },
+        modifiers: {
+          sources: { [oil]: { count: 1, purity: "pure" } },
+          machines: { [oilPump]: { clock: 2 } },
+        },
+      },
+      { schematicId: "Schematic_6-5_C" },
+    );
+    expect(before.delivered[oil]).toBeCloseTo(300);
+    expect(after.delivered[oil]).toBeCloseTo(480);
+    expect(delta.delivered[oil]).toBeCloseTo(180);
   });
 });

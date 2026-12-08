@@ -7,12 +7,9 @@ import type {
   PowerRange,
   ProductionStage,
   Rates,
+  StageIdentity,
   TransportBottleneck,
 } from "./types.ts";
-
-type StageIdentity =
-  | { kind: "recipe"; recipeId: string }
-  | { kind: "extraction"; itemId: string; extractorId: string };
 
 export interface StageDefinition {
   identity: StageIdentity;
@@ -105,6 +102,7 @@ export function configureStage(
   modifiers: PlanModifiers,
   links: Transport,
   count?: number,
+  outputRatePerLink?: Rates,
 ): StageDefinition {
   const { identity, machineId, inputs } = definition;
   const stageId =
@@ -146,7 +144,7 @@ export function configureStage(
 
   for (const [direction, rates] of [
     ["input", inputs],
-    ["output", outputs],
+    ["output", outputRatePerLink ?? outputs],
   ] as const) {
     for (const [itemId, rate] of Object.entries(rates)) {
       const kind = gameData.items[itemId].form === "solid" ? "belt" : "pipe";
@@ -188,7 +186,8 @@ export function configureStage(
 export function materializeStage(
   stage: StageDefinition,
   activity: number,
-): ProductionStage {
+): ProductionStage | undefined {
+  if (activity <= 0 || stage.maxClock === 0) return undefined;
   const runs: MachineRun[] = [];
   const powerMw = { min: 0, max: 0 };
   function addRun(count: number, targetClock: number) {

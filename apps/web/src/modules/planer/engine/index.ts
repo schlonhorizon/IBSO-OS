@@ -1,8 +1,9 @@
 import { gameData } from "@ibso/shared/gamedata";
-import { collectStages } from "./catalog.ts";
+import { collectStages, extractedItems, isAutomated } from "./catalog.ts";
 import { maximize, precision, type UpperBound } from "./linear.ts";
-import { materializeStage } from "./stages.ts";
+import { materializeStage, type StageDefinition } from "./stages.ts";
 import type {
+  PlanComparison,
   PlanRequest,
   PlanResult,
   PlanUnlock,
@@ -33,6 +34,52 @@ function positiveRates(rates: Iterable<[string, number]>): Rates {
   return Object.fromEntries([...rates].filter(([, rate]) => rate > precision));
 }
 
+function findMissingInputs(
+  stages: readonly StageDefinition[],
+  balances: readonly UpperBound[],
+  items: readonly string[],
+  supplies: Rates,
+  targetColumn: number,
+  targetId: string,
+): string[] {
+  const primaryOutputs = new Set(stages.map((stage) => stage.primaryItemId));
+  const ingredients = new Set(
+    stages.flatMap((stage) => Object.keys(stage.inputs)),
+  );
+  const candidates = [...ingredients]
+    .sort()
+    .filter(
+      (id) =>
+        id !== targetId &&
+        (supplies[id] ?? 0) <= precision &&
+        (extractedItems.has(id) || !primaryOutputs.has(id)),
+    );
+  if (candidates.length === 0) return [];
+
+  // Allow absent inputs in a diagnostic solve for one unit of output. Reusing the
+  // material balances credits coproducts before reporting which inputs are needed.
+  const bounds = balances.map(({ coefficients, limit }, index) => ({
+    coefficients: [
+      ...coefficients,
+      ...candidates.map((id) => (items[index] === id ? -1 : 0)),
+    ],
+    limit,
+  }));
+  const delivery = Array.from(
+    { length: targetColumn + 1 + candidates.length },
+    (_, column) => Number(column === targetColumn),
+  );
+  bounds.push({ coefficients: delivery, limit: 1 });
+  const { values } = maximize(bounds, [
+    delivery,
+    delivery.map((_, column) => (column > targetColumn ? -1 : 0)),
+  ]);
+  if (values[targetColumn] <= precision) return [];
+  return candidates.filter(
+    (_, index) => values[targetColumn + 1 + index] > precision,
+  );
+}
+
 /**
  * Balances steady-state flows. Target mode maximizes the sum of fulfilled target
  * fractions. Input mode maximizes delivery of one item from the given supplies.
@@ -59,13 +106,15 @@ export function calculatePlan(request: PlanRequest): PlanResult {
     ...supplies.map(([id]) => ({ inputs: {}, outputs: { [id]: 1 } })),
     ...targets.map(([id, rate]) => ({ inputs: { [id]: rate }, outputs: {} })),
   ];
-  const items = new Set(
-    flows.flatMap(({ inputs, outputs }) => [
-      ...Object.keys(inputs),
-      ...Object.keys(outputs),
-    ]),
-  );
-  const bounds: UpperBound[] = [...items].map((id) => ({
+  const items = [
+    ...new Set(
+      flows.flatMap(({ inputs, outputs }) => [
+        ...Object.keys(inputs),
+        ...Object.keys(outputs),
+      ]),
+    ),
+  ];
+  const bounds: UpperBound[] = items.map((id) => ({
     coefficients: flows.map(
       ({ inputs, outputs }) => (inputs[id] ?? 0) - (outputs[id] ?? 0),
     ),
@@ -129,6 +178,17 @@ export function calculatePlan(request: PlanRequest): PlanResult {
         rate - values[firstSupply + index],
       ]),
     ),
+    missingInputs:
+      request.mode === "inputs" && partial && !unbounded
+        ? findMissingInputs(
+            stages,
+            bounds,
+            items,
+            request.inputs,
+            firstTarget,
+            request.itemId,
+          )
+        : [],
     powerMw: { min: 0, max: 0 },
     powerShards: 0,
     somersloops: 0,
@@ -150,9 +210,8 @@ export function calculatePlan(request: PlanRequest): PlanResult {
     ) {
       result.bottlenecks.push(...stage.bottlenecks);
     }
-    if (activity <= 0) continue;
-
     const run = materializeStage(stage, activity);
+    if (!run) continue;
     result.stages.push(run);
     for (const [id, rate] of Object.entries(run.inputs))
       addRate(net, id, -rate);
@@ -205,10 +264,100 @@ function withUnlock(progress: Progress, unlock: PlanUnlock): Progress {
   return { recipeIds: [...recipes], buildingIds: [...buildings] };
 }
 
-export function compareUnlock(request: PlanRequest, unlock: PlanUnlock) {
+function unlockedTiers(progress: Progress, minerTierLimit = Infinity) {
+  const tiers = { minerTier: 0, beltTier: 0, pipeTier: 0 };
+  for (const id of progress.buildingIds) {
+    const extractor = gameData.extraction[id];
+    if (
+      extractor?.kind === "miner" &&
+      extractor.tier !== undefined &&
+      extractor.tier <= minerTierLimit
+    )
+      tiers.minerTier = Math.max(tiers.minerTier, extractor.tier);
+    const link = gameData.logistics[id];
+    if (link?.kind === "belt")
+      tiers.beltTier = Math.max(tiers.beltTier, link.tier);
+    if (link?.kind === "pipe")
+      tiers.pipeTier = Math.max(tiers.pipeTier, link.tier);
+  }
+  return tiers;
+}
+
+function rateDelta(before: Rates, after: Rates): Rates {
+  const ids = [
+    ...new Set([...Object.keys(before), ...Object.keys(after)]),
+  ].sort();
+  return Object.fromEntries(
+    ids.flatMap((id) => {
+      const difference = (after[id] ?? 0) - (before[id] ?? 0);
+      return Math.abs(difference) > precision ? [[id, difference]] : [];
+    }),
+  );
+}
+
+export function compareUnlock(
+  request: PlanRequest,
+  unlock: PlanUnlock,
+): PlanComparison {
   const progress = withUnlock(request.progress, unlock);
+  const knownRecipes = new Set(request.progress.recipeIds);
+  const availableBuildings = new Set(progress.buildingIds);
+  const recipeChoices = { ...request.recipeChoices };
+  // By sorted ID, the first usable new recipe for each unconfigured item wins.
+  for (const id of [...progress.recipeIds].sort()) {
+    if (knownRecipes.has(id)) continue;
+    const recipe = gameData.recipes[id];
+    if (
+      !recipe ||
+      !isAutomated(recipe) ||
+      !recipe.machines.some((machine) => availableBuildings.has(machine))
+    )
+      continue;
+    const item = recipe.outputs[0];
+    if (item && !Object.hasOwn(recipeChoices, item.id))
+      recipeChoices[item.id] = id;
+  }
+
+  const beforeModifiers = { ...request.modifiers };
+  const afterModifiers = { ...request.modifiers };
+  const beforeTiers = unlockedTiers(
+    request.progress,
+    request.modifiers?.minerTier,
+  );
+  const afterTiers = unlockedTiers(progress, request.modifiers?.minerTier);
+  for (const key of ["minerTier", "beltTier", "pipeTier"] as const) {
+    if (
+      afterTiers[key] <= beforeTiers[key] ||
+      (key !== "minerTier" && request.modifiers?.[key] !== undefined)
+    )
+      continue;
+    // Compare the actual unlocked connection on both sides. If the first tier
+    // is unlocked, the baseline asks for it and reports it as unavailable.
+    beforeModifiers[key] =
+      beforeTiers[key] || request.modifiers?.[key] || afterTiers[key];
+    afterModifiers[key] = afterTiers[key];
+  }
+  const before = calculatePlan({ ...request, modifiers: beforeModifiers });
+  const after = calculatePlan({
+    ...request,
+    progress,
+    recipeChoices,
+    modifiers: afterModifiers,
+  });
+  const machines = (plan: PlanResult) =>
+    plan.stages.reduce((total, stage) => total + stage.machineCount, 0);
   return {
-    before: calculatePlan(request),
-    after: calculatePlan({ ...request, progress }),
+    before,
+    after,
+    delta: {
+      status: { before: before.status, after: after.status },
+      delivered: rateDelta(before.delivered, after.delivered),
+      rawMaterials: rateDelta(before.rawMaterials, after.rawMaterials),
+      powerMw: {
+        min: after.powerMw.min - before.powerMw.min,
+        max: after.powerMw.max - before.powerMw.max,
+      },
+      machineCount: machines(after) - machines(before),
+    },
   };
 }

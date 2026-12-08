@@ -13,12 +13,18 @@ export interface MachineModifiers {
   somersloops?: number;
 }
 
+type ResourcePurity = "impure" | "normal" | "pure";
+
 export interface ResourceSource {
   extractorId?: string;
-  purity?: "impure" | "normal" | "pure";
-  /** Maximum number of independent sources. A pressurizer models one connected satellite. */
+  purity?: ResourcePurity;
+  /** Maximum number of independent sources, or pressurized wells for fracking. */
   count?: number;
+  /** Fracking satellites by purity, per well. Defaults to four of the selected purity. */
+  satellitesPerWell?: WellSatellites;
 }
+
+export type WellSatellites = Readonly<Partial<Record<ResourcePurity, number>>>;
 
 export interface PlanModifiers {
   machines?: Readonly<Record<string, MachineModifiers>>;
@@ -68,11 +74,16 @@ interface StageRun {
   powerMw: PowerRange;
 }
 
-export type ProductionStage = StageRun &
-  (
-    | { kind: "recipe"; recipeId: string }
-    | { kind: "extraction"; itemId: string; extractorId: string }
-  );
+export type StageIdentity =
+  | { kind: "recipe"; recipeId: string }
+  | {
+      kind: "extraction";
+      itemId: string;
+      extractorId: string;
+      satellitesPerWell?: WellSatellites;
+    };
+
+export type ProductionStage = StageRun & StageIdentity;
 
 export interface TransportBottleneck {
   stageId: string;
@@ -80,7 +91,7 @@ export interface TransportBottleneck {
   direction: "input" | "output";
   kind: "belt" | "pipe";
   tier: number;
-  /** Rate at the requested clock with the available Power Shards, per machine. */
+  /** Rate per connection at the requested clock with the available Power Shards. */
   requiredPerMinute: number;
   capacityPerMinute: number;
 }
@@ -105,6 +116,8 @@ export interface PlanResult {
   surplus: Rates;
   shortfall: Rates;
   unusedInputs: Rates;
+  /** Absent external inputs needed to start producing in input mode. */
+  missingInputs: string[];
   powerMw: PowerRange;
   powerShards: number;
   somersloops: number;
@@ -113,3 +126,16 @@ export interface PlanResult {
 }
 
 export type PlanUnlock = { recipeId: string } | { schematicId: string };
+
+export interface PlanComparison {
+  before: PlanResult;
+  after: PlanResult;
+  /** Numeric changes are after minus before. */
+  delta: {
+    status: { before: PlanResult["status"]; after: PlanResult["status"] };
+    delivered: Rates;
+    rawMaterials: Rates;
+    powerMw: PowerRange;
+    machineCount: number;
+  };
+}
