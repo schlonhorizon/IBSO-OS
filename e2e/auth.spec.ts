@@ -262,7 +262,7 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
       await expect(nav.getByRole("link", { name: "Bausteine" })).toHaveCount(0);
       const footer = page.getByRole("contentinfo");
       await expect(footer).toContainText(
-        "© 2026 IBSO™ – Intergalaktische Baustandard Organisation. Alle Rechte vorbehalten. Nur zum Spaß, nicht öffentlich.",
+        "© 2026 IBSO™ – Intergalaktische Baustandard Organisation. Alle Rechte vorbehalten.",
       );
       await expect(
         footer.getByRole("link", { name: "Bausteine" }),

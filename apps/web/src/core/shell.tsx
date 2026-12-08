@@ -820,7 +820,7 @@ export function Shell({
         <div className="mx-auto flex max-w-[var(--content-width)] flex-wrap items-center justify-between gap-4 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-fg-faint">
           <span>
             © 2026 IBSO™ – Intergalaktische Baustandard Organisation. Alle
-            Rechte vorbehalten. Nur zum Spaß, nicht öffentlich.
+            Rechte vorbehalten.
           </span>
           <Link to="/ui" className="text-fg-dim hover:text-accent">
             Bausteine
