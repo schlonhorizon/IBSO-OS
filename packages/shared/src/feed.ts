@@ -134,6 +134,10 @@ export type FeedDeletePostResponse = z.infer<
   typeof feedDeletePostResponseSchema
 >;
 
+export const feedDeleteActivityResponseSchema = feedDeletePostResponseSchema;
+
+export type FeedDeleteActivityResponse = FeedDeletePostResponse;
+
 export const feedActivityCategorySchema = z.enum([
   "norm",
   "series",

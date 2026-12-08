@@ -2,6 +2,7 @@ import type { AppType } from "@ibso/server";
 import {
   type CreateFeedPostInput,
   type FeedActivityResponse,
+  type FeedDeleteActivityResponse,
   type FeedDeletePostResponse,
   type FeedNormRef,
   type FeedPost,
@@ -10,6 +11,7 @@ import {
   type FeedThread,
   type FeedToggleReactionResponse,
   feedActivityResponseSchema,
+  feedDeleteActivityResponseSchema,
   feedDeletePostResponseSchema,
   feedNormRefSchema,
   feedPostSchema,
@@ -162,6 +164,23 @@ export async function fetchFeedActivity(): Promise<FeedActivityResponse> {
   return feedActivityResponseSchema.parse(await response.json());
 }
 
+export async function deleteFeedActivity(
+  id: number,
+): Promise<FeedDeleteActivityResponse> {
+  const response = await api.api.feed.activity[":id"].$delete({
+    param: { id: String(id) },
+  });
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(
+        response,
+        "Die Meldung konnte nicht gelöscht werden.",
+      ),
+    );
+  }
+  return feedDeleteActivityResponseSchema.parse(await response.json());
+}
+
 /**
  * Lädt Norm-Referenzen über die Normen-API (/api/normen/norms),
  * um #1101 direkt auf /norm/:id verlinken zu können (ohne Cross-Modul-Import).
@@ -243,6 +262,16 @@ export function useDeleteFeedPostMutation() {
     mutationFn: (id: number) => deleteFeedPost(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: feedKeys.all });
+    },
+  });
+}
+
+export function useDeleteFeedActivityMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => deleteFeedActivity(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: feedKeys.activity });
     },
   });
 }

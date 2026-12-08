@@ -349,7 +349,7 @@ function PrintPreviewContent({
           personalization,
           item.personal,
           "reason",
-          "Rudolf schmilzt, bitte um Freistellung.",
+          "Bin 24/7 am Kotzen.",
         )}
       />
     );
