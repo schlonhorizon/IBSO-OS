@@ -590,7 +590,7 @@ class SaveProbeAccumulator {
     }
   }
 
-  buildReportSections() {
+  buildReportSections(includeUnlockIds: boolean) {
     const tutorialMilestones: string[] = [];
     const progressionMilestones: {
       tier: number;
@@ -745,6 +745,10 @@ class SaveProbeAccumulator {
         awesomeShopUnlocksCount,
         availableRecipesCount: this.availableRecipes.length,
         purchasedSchematicsTotal: this.purchasedSchematics.length,
+        ...(includeUnlockIds && {
+          allAvailableRecipes: this.availableRecipes.map(shortTypeName),
+          allPurchasedSchematics: this.purchasedSchematics.map(shortTypeName),
+        }),
         otherSchematics,
         unlockFlags: this.unlockFlags,
       },
@@ -976,10 +980,12 @@ function parseArgs(argv: string[]): {
   savePath: string;
   outPath: string | null;
   mode: ParseMode;
+  includeUnlockIds: boolean;
 } {
   let savePath: string | null = null;
   let outPath: string | null = null;
   let mode: ParseMode = "stream";
+  let includeUnlockIds = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -991,9 +997,11 @@ function parseArgs(argv: string[]): {
         throw new Error(`Ungültiger Modus '${value}'. Erlaubt: stream | full.`);
       }
       mode = value;
+    } else if (arg === "--include-unlock-ids") {
+      includeUnlockIds = true;
     } else if (arg === "--help" || arg === "-h") {
       console.error(
-        "Verwendung: node src/probe.ts <pfad-zur-sav-datei> [--out <bericht.json>] [--mode stream|full]",
+        "Verwendung: node src/probe.ts <pfad-zur-sav-datei> [--out <bericht.json>] [--mode stream|full] [--include-unlock-ids]",
       );
       process.exit(0);
     } else if (!savePath) {
@@ -1009,11 +1017,13 @@ function parseArgs(argv: string[]): {
     );
   }
 
-  return { savePath, outPath, mode };
+  return { savePath, outPath, mode, includeUnlockIds };
 }
 
 function main(): void {
-  const { savePath, outPath, mode } = parseArgs(process.argv.slice(2));
+  const { savePath, outPath, mode, includeUnlockIds } = parseArgs(
+    process.argv.slice(2),
+  );
   const resolvedSavePath = path.resolve(savePath);
   const resolvedOutPath = outPath ? path.resolve(outPath) : null;
 
@@ -1057,7 +1067,7 @@ function main(): void {
   const memEnd = getMemoryMb();
   trackSampledMaxMemory();
 
-  const sections = acc.buildReportSections();
+  const sections = acc.buildReportSections(includeUnlockIds);
 
   const report = {
     generatedAt: new Date().toISOString(),
