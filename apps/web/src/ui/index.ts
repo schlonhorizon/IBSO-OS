@@ -65,6 +65,22 @@ export {
   type PanelProps,
   PanelTitle,
 } from "./panel";
+export {
+  clampDpr,
+  clampParticleCount,
+  DEFAULT_EFFECT_DURATION_MS,
+  MAX_DELTA_SECONDS,
+  MAX_DPR,
+  MAX_PARTICLES,
+  ParticleCanvas,
+  type ParticleCanvasMode,
+  type ParticleCanvasProps,
+  type ParticlePalette,
+  type ParticleScene,
+  type ParticleSceneEnv,
+  type ParticleSceneFactory,
+  readParticlePalette,
+} from "./particles";
 export { PinPad, type PinPadProps, type PinPadStatus } from "./pin-pad";
 export {
   SegmentedControl,

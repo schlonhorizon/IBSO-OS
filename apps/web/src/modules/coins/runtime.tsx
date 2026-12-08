@@ -41,6 +41,7 @@ import {
   reportVisibility,
 } from "./api";
 import { BalanceControl, type DutyProgress } from "./balance-control";
+import { getLoginEffect } from "./effects";
 import { CoinFeedAction } from "./feed-action";
 
 interface CoinsContextValue {
@@ -157,22 +158,22 @@ export function applyCosmeticsToDom(
   }
 }
 
-const confettiColors = ["orange", "neon", "blue", "white", "success"] as const;
+function LoginEffectOverlay({
+  effectId,
+  onDismiss,
+}: {
+  effectId: string;
+  onDismiss: () => void;
+}) {
+  const effect = getLoginEffect(effectId);
+  const EffectComponent = effect.Component;
 
-const confettiPieces = Array.from({ length: 16 }, (_, index) => ({
-  lane: index,
-  color: confettiColors[index % confettiColors.length] ?? "orange",
-}));
-
-function ConfettiCelebration({ onDismiss }: { onDismiss: () => void }) {
   useEffect(() => {
-    const timer = setTimeout(onDismiss, 4500);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onDismiss();
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      clearTimeout(timer);
       window.removeEventListener("keydown", onKey);
     };
   }, [onDismiss]);
@@ -182,28 +183,18 @@ function ConfettiCelebration({ onDismiss }: { onDismiss: () => void }) {
       className="coin-confetti-overlay"
       role="dialog"
       aria-modal="true"
-      aria-label="Konfettifreigabe"
+      aria-label={effect.ariaLabel}
     >
-      <div className="coin-confetti-stage" aria-hidden="true">
-        {confettiPieces.map((piece) => (
-          <span
-            key={piece.lane}
-            className={`coin-confetti-piece coin-confetti-piece--${piece.color} coin-confetti-piece--lane-${piece.lane}`}
-          />
-        ))}
-      </div>
+      <EffectComponent onComplete={onDismiss} />
       <div className="coin-confetti-card space-y-4">
         <div className="flex items-center justify-center gap-2 font-mono text-xs font-bold uppercase tracking-[0.14em] text-neon">
           <Sparkles className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
-          <span>IBSO-OS · KONFETTIFREIGABE ERTEILT</span>
+          <span>{effect.kicker}</span>
         </div>
         <h2 className="text-3xl font-black font-wider uppercase text-white">
-          Willkommen im Dienst!
+          {effect.heading}
         </h2>
-        <p className="text-sm text-fg-dim">
-          Dein einmaliger Konfetti-Effekt aus dem IBSO-Shop wurde erfolgreich
-          gezündet.
-        </p>
+        <p className="text-sm text-fg-dim">{effect.description}</p>
         <div className="pt-2">
           <Button variant="primary" onClick={onDismiss}>
             Weiter zum Dienst
@@ -221,8 +212,10 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
   const [visible, setVisible] = useState(isTabVisible);
   const [progress, setProgress] = useState<DutyProgress | null>(null);
   const reportedVisible = useRef(false);
-  const [showConfetti, setShowConfetti] = useState(false);
-  const confettiCheckedRef = useRef(false);
+  const [activeLoginEffect, setActiveLoginEffect] = useState<string | null>(
+    null,
+  );
+  const loginEffectCheckedRef = useRef(false);
 
   const boardQuery = useQuery({
     queryKey: coinKeys.board,
@@ -306,14 +299,14 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
     };
   }, [tafelnEnabled, queryClient]);
 
-  // 3. Einmaliger Konfetti-Effekt beim nächsten Login
+  // 3. Einmaliger Login-Effekt beim nächsten Login
   useEffect(() => {
-    if (typeof window === "undefined" || confettiCheckedRef.current) return;
-    confettiCheckedRef.current = true;
+    if (typeof window === "undefined" || loginEffectCheckedRef.current) return;
+    loginEffectCheckedRef.current = true;
     void claimLoginEffect()
       .then((effect) => {
-        if (effect === "confetti") {
-          setShowConfetti(true);
+        if (effect) {
+          setActiveLoginEffect(effect);
           void queryClient.invalidateQueries({ queryKey: coinKeys.all });
         }
       })
@@ -517,8 +510,11 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
       <FeedActionContext.Provider value={CoinFeedAction}>
         {children}
       </FeedActionContext.Provider>
-      {showConfetti && (
-        <ConfettiCelebration onDismiss={() => setShowConfetti(false)} />
+      {activeLoginEffect && (
+        <LoginEffectOverlay
+          effectId={activeLoginEffect}
+          onDismiss={() => setActiveLoginEffect(null)}
+        />
       )}
     </CoinsContext.Provider>
   );
