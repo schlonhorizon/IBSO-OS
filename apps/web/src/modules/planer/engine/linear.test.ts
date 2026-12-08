@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maximize } from "./linear.ts";
+import { maximize } from "../../../../../../packages/shared/src/planer-engine/linear.ts";
 
 describe("maximize", () => {
   it("reaches the optimum from a degenerate basis", () => {

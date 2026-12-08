@@ -2,7 +2,7 @@ import {
   type GameExtractor,
   type GameRecipe,
   gameData,
-} from "@ibso/shared/gamedata";
+} from "../gamedata/index.ts";
 import {
   configureStage,
   getTransport,

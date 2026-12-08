@@ -5,6 +5,7 @@ import { manifest as coins } from "./modules/coins/index.ts";
 import { manifest as feed } from "./modules/feed/index.ts";
 import { manifest as normen } from "./modules/normen/index.ts";
 import { manifest as ping } from "./modules/ping/index.ts";
+import { manifest as planer } from "./modules/planer/index.ts";
 import { manifest as team } from "./modules/team/index.ts";
 
 export interface ServerModule {
@@ -33,4 +34,5 @@ export const modules: readonly ServerModule[] = [
   team,
   feed,
   coins,
+  planer,
 ];

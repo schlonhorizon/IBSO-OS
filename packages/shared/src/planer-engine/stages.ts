@@ -1,4 +1,4 @@
-import { type GameMachine, gameData } from "@ibso/shared/gamedata";
+import { type GameMachine, gameData } from "../gamedata/index.ts";
 import { precision } from "./linear.ts";
 import type {
   MachineRun,

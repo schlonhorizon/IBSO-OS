@@ -13,6 +13,11 @@
       "types": "./src/gamedata/index.ts",
       "development": "./src/gamedata/index.ts",
       "default": "./dist/gamedata/index.js"
+    },
+    "./planer": {
+      "types": "./src/planer.ts",
+      "development": "./src/planer.ts",
+      "default": "./dist/planer.js"
     }
   },
   "files": [

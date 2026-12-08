@@ -57,6 +57,13 @@
       "when": 1796693112191,
       "tag": "0007_shop_persoenlich",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796749769314,
+      "tag": "0008_planer",
+      "breakpoints": true
     }
   ]
 }
