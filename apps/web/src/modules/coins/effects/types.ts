@@ -1,13 +1,8 @@
+import type { LoginEffectId } from "@ibso/shared";
 import type { ComponentType } from "react";
 import type { ParticleCanvasMode } from "../../../ui";
 
-export type LoginEffectId =
-  | "confetti"
-  | "christmas-confetti"
-  | "snowfall"
-  | "fireworks"
-  | "fairy-lights"
-  | "rudolf-melts";
+export type { LoginEffectId } from "@ibso/shared";
 
 export interface LoginEffectProps {
   onComplete?: () => void;

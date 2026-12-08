@@ -1,12 +1,13 @@
 import type {
   CoinEntryKind,
+  LoginEffectMode,
   PersonalField,
   PersonalValues,
   ShopKind,
 } from "@ibso/shared";
 import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { profiles } from "../../db/schema.ts";
+import { profiles, sessions } from "../../db/schema.ts";
 
 const utcNow = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
@@ -62,10 +63,17 @@ export const inventory = sqliteTable(
     }).$type<PersonalValues | null>(),
     expiresAt: text("expires_at"),
     usedAt: text("used_at"),
+    loginEffectMode: text("login_effect_mode").$type<LoginEffectMode>(),
     purchasedAt: text("purchased_at").notNull().default(utcNow),
   },
   (table) => [index("inventory_profile_idx").on(table.profileId)],
 );
+
+export const loginEffectClaims = sqliteTable("coin_login_effect_claims", {
+  sessionId: text("session_id")
+    .primaryKey()
+    .references(() => sessions.id, { onDelete: "cascade" }),
+});
 
 export const visibility = sqliteTable("coin_visibility", {
   profileId: integer("profile_id")

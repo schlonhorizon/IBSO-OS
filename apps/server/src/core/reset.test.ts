@@ -24,6 +24,10 @@ beforeEach(() => {
     INSERT INTO ledger (profile_id, actor_id, amount, kind, memo) VALUES (1,1,-2,'purchase','Konfetti');
     INSERT INTO ledger (profile_id, actor_id, amount, kind, memo) VALUES (1,1,-3,'purchase','Tafel S');
     INSERT INTO ledger (profile_id, actor_id, amount, kind, memo) VALUES (1,1,-1,'purchase','Krankmeldung');
+    INSERT INTO ledger (profile_id, actor_id, amount, kind, memo) VALUES (1,1,-4,'purchase','Schneefall');
+    INSERT INTO inventory (profile_id, item_id, ledger_id, active, login_effect_mode) VALUES (1,'snowfall',5,1,'permanent');
+    INSERT INTO sessions (id,profile_id,expires_at) VALUES ('reset-probe',1,'2099-01-01T00:00:00.000Z');
+    INSERT INTO coin_login_effect_claims (session_id) VALUES ('reset-probe');
     INSERT INTO inventory (profile_id, item_id, ledger_id, used_at) VALUES (1,'confetti',2,'2026-12-08T10:00:00.000Z');
     INSERT INTO inventory (profile_id, item_id, ledger_id, active, text, personalization, expires_at) VALUES (1,'tafel-s',3,1,'Hallo Baustelle','{"color":"blueprint","pattern":"grid","icon":"rocket"}','2099-01-01T00:00:00.000Z');
     INSERT INTO inventory (profile_id, item_id, ledger_id, personalization) VALUES (1,'sick-note',4,'{"reason":"Kaffee-Engpass"}');
@@ -68,7 +72,12 @@ function reset(cookie: string, area: string, confirmation?: string) {
   });
 }
 
-const coinTables = ["ledger", "inventory", "coin_visibility"];
+const coinTables = [
+  "ledger",
+  "inventory",
+  "coin_visibility",
+  "coin_login_effect_claims",
+];
 const feedTables = ["posts", "reactions", "mentions"];
 const normTables = ["norms", "series", "groups"];
 const skinTables = ["profile_skins"];
@@ -197,6 +206,13 @@ it.each(resetAreas)(
         inventory: [],
         duty: { session: 0, total: 0, today: 0 },
       });
+
+      const effect = await app.request("/api/coins/login-effect/claim", {
+        method: "POST",
+        headers: { cookie },
+      });
+      expect(effect.status).toBe(200);
+      expect(await effect.json()).toEqual({ effectId: null });
 
       const board = await app.request("/api/coins/board", {
         headers: { cookie },

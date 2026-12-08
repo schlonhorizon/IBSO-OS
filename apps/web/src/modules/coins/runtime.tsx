@@ -299,7 +299,7 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
     };
   }, [tafelnEnabled, queryClient]);
 
-  // 3. Einmaliger Login-Effekt beim nächsten Login
+  // 3. Effekt für die aktuelle Anmeldesitzung abholen
   useEffect(() => {
     if (typeof window === "undefined" || loginEffectCheckedRef.current) return;
     loginEffectCheckedRef.current = true;

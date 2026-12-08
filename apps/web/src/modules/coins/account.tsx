@@ -1,5 +1,7 @@
 import {
   coinRules,
+  type LoginEffectId,
+  loginEffectProducts,
   normalizeTafelDesign,
   normalizeTafelFormat,
 } from "@ibso/shared";
@@ -36,6 +38,11 @@ import {
   Panel,
   PanelHeader,
   PanelTitle,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   StatGrid,
   StatItem,
   Textarea,
@@ -48,6 +55,7 @@ import {
   equip,
   fetchAccount,
   type InventoryEntry,
+  selectLoginEffect,
   transfer,
   useCoinMutation,
 } from "./api";
@@ -263,8 +271,15 @@ function InventoryRow({
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {entry.active && <Badge variant="valid">Angelegt</Badge>}
-        {item.kind === "confetti" && (
+        {entry.active && (
+          <Badge variant="valid">
+            {entry.loginEffectMode === "permanent" ? "Aktiv" : "Angelegt"}
+          </Badge>
+        )}
+        {entry.loginEffectMode === "permanent" && (
+          <Badge variant="neutral">Dauerhaft</Badge>
+        )}
+        {entry.loginEffectMode === "once" && (
           <Badge variant={entry.usedAt ? "neutral" : "accent"}>
             {entry.usedAt ? "Verwendet" : "Für nächsten Login"}
           </Badge>
@@ -415,21 +430,71 @@ function InventoryRow({
   );
 }
 
+function ActiveLoginEffectField({
+  entries,
+}: {
+  entries: Account["inventory"];
+}) {
+  const id = useId();
+  const select = useCoinMutation(selectLoginEffect);
+  const effects = entries.filter(
+    (entry) =>
+      entry.loginEffectMode === "permanent" &&
+      entry.usedAt === null &&
+      Object.hasOwn(loginEffectProducts, entry.item.id),
+  );
+  const current = effects.find((entry) => entry.active)?.item.id ?? "none";
+
+  return (
+    <div className="mt-4">
+      <Field
+        label="Aktiver Login-Effekt"
+        htmlFor={id}
+        hint={
+          effects.length
+            ? "Einmalige Effekte haben beim Login Vorrang."
+            : "Dauerhaft gekaufte Effekte stehen hier zur Auswahl."
+        }
+        error={select.error?.message}
+      >
+        <Select
+          value={current}
+          disabled={select.isPending}
+          onValueChange={(value) =>
+            select.mutate(value === "none" ? null : (value as LoginEffectId))
+          }
+        >
+          <SelectTrigger id={id}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">Keiner</SelectItem>
+            {effects.map(({ item }) => (
+              <SelectItem key={item.id} value={item.id}>
+                {item.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+    </div>
+  );
+}
+
 export function CoinBalancePanel({ data }: { data: Account }) {
   return (
     <Panel accent="orange" className="p-4 sm:p-6">
       <PanelHeader>
         <PanelTitle>Münzkonto</PanelTitle>
-        <Badge
-          variant="accent"
-          className="max-w-full whitespace-normal text-left leading-tight"
-        >
+        <Badge variant="accent" className="max-w-full text-left leading-tight">
           <Award
             className="mr-1 h-3.5 w-3.5 shrink-0"
             strokeWidth={2.25}
             aria-hidden="true"
           />
-          {data.title}
+          <span className="min-w-0 wrap-anywhere whitespace-normal">
+            {data.title}
+          </span>
         </Badge>
       </PanelHeader>
       <StatGrid columns={2}>
@@ -447,6 +512,7 @@ export function CoinBalancePanel({ data }: { data: Account }) {
       <p className="mt-3 font-mono text-xs text-fg-dim">
         {nextTitleInfo(data.earned)}
       </p>
+      {data.isOwn && <ActiveLoginEffectField entries={data.inventory} />}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="default" asChild>
           <Link to="/shop">

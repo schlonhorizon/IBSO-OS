@@ -1,7 +1,9 @@
 import {
   cleanTafelText,
+  coinRules,
   defaultPersonalValues,
   defaultTafelDesign,
+  type LoginEffectMode,
   normalizeTafelDesign,
   normalizeTafelFormat,
   type PersonalField,
@@ -94,6 +96,7 @@ const kindLabels: Record<ShopKind, string> = {
   download: "Grafik-Download",
   print: "Druckvorlage",
   confetti: "Login-Effekt",
+  "login-effect": "Login-Effekt",
   spotlight: "Tafel · 24 h",
 };
 
@@ -107,7 +110,7 @@ function matchesFilter(item: ShopItem, filter: ShopFilter): boolean {
     );
   }
   if (filter === "effect") {
-    return item.kind === "confetti" || item.kind === "spotlight";
+    return item.kind === "login-effect" || item.kind === "spotlight";
   }
   return item.kind === filter;
 }
@@ -263,7 +266,7 @@ function ShopPreview({
   const Icon =
     item.kind === "print"
       ? Printer
-      : item.kind === "confetti" || item.kind === "name-style"
+      : item.kind === "login-effect" || item.kind === "name-style"
         ? Sparkles
         : item.kind === "frame"
           ? Frame
@@ -468,13 +471,13 @@ function ShopCard({
     : (justBoughtTafel?.design ?? defaultTafelDesign);
 
   const buy = useCoinMutation(
-    () =>
-      purchase(
-        item.id,
-        item.kind === "spotlight" ? text : undefined,
-        item.personal ? personalValues : undefined,
-        item.kind === "spotlight" ? defaultTafelDesign : undefined,
-      ),
+    (loginEffectMode?: LoginEffectMode) =>
+      purchase(item.id, {
+        text: item.kind === "spotlight" ? text.trim() : undefined,
+        personalization: item.personal ? personalValues : undefined,
+        design: item.kind === "spotlight" ? defaultTafelDesign : undefined,
+        loginEffectMode,
+      }),
     (created) => {
       const boughtText = cleanTafelText(text);
       setText("");
@@ -544,7 +547,9 @@ function ShopCard({
             {item.description}
           </CardDescription>
         </div>
-        <Badge variant="accent">{item.price} Coins</Badge>
+        {item.kind !== "login-effect" && (
+          <Badge variant="accent">{item.price} Coins</Badge>
+        )}
       </CardHeader>
 
       <CardContent className="my-4 space-y-2">
@@ -607,7 +612,7 @@ function ShopCard({
         className="mt-auto"
         onSubmit={(event) => {
           event.preventDefault();
-          buy.mutate();
+          if (item.kind !== "login-effect") buy.mutate(undefined);
         }}
       >
         <CardFooter className="flex-col items-stretch gap-2 pt-0">
@@ -637,26 +642,54 @@ function ShopCard({
               }
             />
           )}
-          <Button
-            type="submit"
-            disabled={item.owned || buy.isPending}
-            variant={item.owned ? "ghost" : canAfford ? "primary" : "default"}
-          >
-            {item.owned ? (
-              <>
-                <Check
-                  className="h-4 w-4"
-                  strokeWidth={2.5}
-                  aria-hidden="true"
-                />
-                Im Inventar
-              </>
-            ) : buy.isPending ? (
-              "Wird verbucht …"
-            ) : (
-              "Kaufen"
-            )}
-          </Button>
+          {item.kind === "login-effect" ? (
+            <>
+              {item.owned ? (
+                <Badge variant="neutral">Einmalig im Inventar</Badge>
+              ) : (
+                <Button
+                  type="button"
+                  disabled={buy.isPending}
+                  onClick={() => buy.mutate("once")}
+                >
+                  Einmalig kaufen · {coinRules.prices.loginEffect.once} Coins
+                </Button>
+              )}
+              {item.ownsPermanentEffect ? (
+                <Badge variant="valid">Dauerhaft im Inventar</Badge>
+              ) : (
+                <Button
+                  type="button"
+                  disabled={buy.isPending}
+                  onClick={() => buy.mutate("permanent")}
+                >
+                  Dauerhaft kaufen · {coinRules.prices.loginEffect.permanent}{" "}
+                  Coins
+                </Button>
+              )}
+            </>
+          ) : (
+            <Button
+              type="submit"
+              disabled={item.owned || buy.isPending}
+              variant={item.owned ? "ghost" : canAfford ? "primary" : "default"}
+            >
+              {item.owned ? (
+                <>
+                  <Check
+                    className="h-4 w-4"
+                    strokeWidth={2.5}
+                    aria-hidden="true"
+                  />
+                  Im Inventar
+                </>
+              ) : buy.isPending ? (
+                "Wird verbucht …"
+              ) : (
+                "Kaufen"
+              )}
+            </Button>
+          )}
           {item.owned && isPersonalizedDownload && (
             <Button
               size="sm"
