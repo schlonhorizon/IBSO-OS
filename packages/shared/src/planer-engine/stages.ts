@@ -23,6 +23,7 @@ export interface StageDefinition {
   somersloops: number;
   powerMw: PowerRange;
   limit?: number;
+  fixedActivity?: number;
   bottlenecks: TransportBottleneck[];
 }
 
@@ -31,7 +32,7 @@ interface Link {
   ratePerMinute: number;
 }
 
-type Transport = Partial<Record<"belt" | "pipe", Link>>;
+export type Transport = Partial<Record<"belt" | "pipe", Link>>;
 
 export function getTransport(
   modifiers: PlanModifiers,

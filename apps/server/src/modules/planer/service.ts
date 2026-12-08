@@ -1,4 +1,8 @@
-import type { ProgressChange, ProgressSource } from "@ibso/shared/planer";
+import {
+  type ProgressChange,
+  type ProgressSource,
+  upgradePlanInput,
+} from "@ibso/shared/planer";
 import { desc, eq } from "drizzle-orm";
 import type { AppDatabase } from "../../db/client.ts";
 import { profiles } from "../../db/schema.ts";
@@ -52,10 +56,11 @@ export function listPlans(db: AppDatabase) {
 }
 
 export function readPlan(db: AppDatabase, id: number) {
-  return db
+  const plan = db
     .select({ ...planFields, input: plans.input, progress: plans.progress })
     .from(plans)
     .innerJoin(profiles, eq(plans.createdBy, profiles.id))
     .where(eq(plans.id, id))
     .get();
+  return plan && { ...plan, input: upgradePlanInput(plan.input) };
 }

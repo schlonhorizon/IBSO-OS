@@ -8,8 +8,10 @@ import {
   getTransport,
   recipeRates,
   type StageDefinition,
+  type Transport,
 } from "./stages.ts";
 import type {
+  ExtractionSource,
   MissingUnlock,
   PlanRequest,
   Rates,
@@ -29,6 +31,93 @@ export function isAutomated(recipe: GameRecipe): recipe is AutomatedRecipe {
 export const extractedItems = new Set(
   Object.values(gameData.extraction).flatMap(({ resources }) => resources),
 );
+
+export function isValidExtractionSource(source: ExtractionSource): boolean {
+  const { itemId, extractorId, purity, clock, count, satellitesPerWell } =
+    source;
+  const extractor = Object.hasOwn(gameData.extraction, extractorId)
+    ? gameData.extraction[extractorId]
+    : undefined;
+  if (!extractor?.resources.includes(itemId)) return false;
+  const machine = gameData.machines[extractor.clockFrom ?? extractorId];
+  return (
+    Object.hasOwn(extractor.ratesPerMinute, purity) &&
+    Number.isFinite(clock) &&
+    clock >= machine.minClock &&
+    clock <= machine.maxClock &&
+    Number.isSafeInteger(count) &&
+    count > 0 &&
+    (satellitesPerWell === undefined ||
+      (extractor.kind === "wellExtractor" &&
+        Number.isSafeInteger(satellitesPerWell) &&
+        satellitesPerWell > 0))
+  );
+}
+
+function fixedExtraction(
+  source: ExtractionSource,
+  sourceIndex: number,
+  buildings: ReadonlySet<string>,
+  links: Transport,
+  missing: MissingUnlock[],
+): StageDefinition | undefined {
+  const { itemId, extractorId, purity, clock, count } = source;
+  if (!isValidExtractionSource(source)) {
+    throw new RangeError(`Ungültige Förderquelle für ${itemId}.`);
+  }
+  const extractor = gameData.extraction[extractorId];
+  const machineId = extractor.clockFrom ?? extractorId;
+  const locked = [...new Set([extractorId, machineId])].filter(
+    (id) => !buildings.has(id),
+  );
+  if (locked.length) {
+    for (const buildingId of locked)
+      missing.push({ kind: "building", itemId, buildingId });
+    return undefined;
+  }
+
+  const machine = gameData.machines[machineId];
+  const rate = extractor.ratesPerMinute[purity] ?? 0;
+  const satellites =
+    extractor.kind === "wellExtractor"
+      ? (source.satellitesPerWell ?? 4)
+      : undefined;
+  const stage = configureStage(
+    {
+      identity: {
+        kind: "extraction",
+        itemId,
+        extractorId,
+        sourceIndex,
+        ...(satellites !== undefined && {
+          satellitesPerWell: { [purity]: satellites },
+        }),
+      },
+      machineId,
+      inputs: {},
+      outputs: { [itemId]: rate * (satellites ?? 1) },
+      primaryItemId: itemId,
+    },
+    machine,
+    { min: machine.basePowerMw, max: machine.basePowerMw },
+    { stages: { [itemId]: { clock } } },
+    links,
+    count,
+    { [itemId]: rate },
+  );
+  // Each connection caps its own usable throughput. The configured machines
+  // still run at the selected clock, including when there is surplus.
+  const capacity = stage.bottlenecks[0]?.capacityPerMinute ?? Infinity;
+  const usableRate = Math.min(rate, capacity / clock) * (satellites ?? 1);
+  return {
+    ...stage,
+    outputs: { [itemId]: usableRate },
+    maxClock: clock,
+    limit: count * clock,
+    fixedActivity: count * clock,
+    bottlenecks: stage.bottlenecks.map((issue) => ({ ...issue, sourceIndex })),
+  };
+}
 
 function wellRates(extractor: GameExtractor, satellites: WellSatellites) {
   let total = 0;
@@ -88,6 +177,16 @@ export function collectStages(request: PlanRequest, targets: Rates) {
   const missing: MissingUnlock[] = [];
   const stages = new Map<string, StageDefinition>();
   const required = new Set(Object.keys(targets).sort());
+  for (const [index, source] of (request.sources ?? []).entries()) {
+    const stage = fixedExtraction(
+      source,
+      index,
+      buildings,
+      links,
+      explicitMissing,
+    );
+    if (stage) stages.set(`source:${index}`, stage);
+  }
 
   function addRecipe(
     itemId: string,
@@ -144,6 +243,7 @@ export function collectStages(request: PlanRequest, targets: Rates) {
   }
 
   function addExtraction(itemId: string): boolean {
+    if (request.sources !== undefined) return extractedItems.has(itemId);
     const source = modifiers.sources?.[itemId];
     const options = Object.entries(gameData.extraction).filter(
       ([, extractor]) => extractor.resources.includes(itemId),
