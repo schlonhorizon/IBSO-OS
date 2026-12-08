@@ -95,24 +95,15 @@ describe("Fabrikplaner-API", () => {
       ["POST", "plans"],
       ["GET", "plans/1"],
       ["DELETE", "plans/1"],
+      ["POST", "progress/import"],
     ]) {
       const response = await app.request(`/api/planer/${suffix}`, { method });
       expect(response.status, `${method} ${suffix}`).toBe(403);
+      expect(response.headers.has("www-authenticate"), `${method} ${suffix}`).toBe(false);
       expect(await response.json()).toMatchObject({
         error: { code: "session_required" },
       });
     }
-  });
-
-  it("verlangt für den Spielstandimport eine Profilsitzung ohne Browser-Passwort-Challenge", async () => {
-    const response = await app.request("/api/planer/progress/import", {
-      method: "POST",
-    });
-    expect(response.status).toBe(401);
-    expect(response.headers.has("www-authenticate")).toBe(false);
-    expect(await response.json()).toMatchObject({
-      error: { code: "session_required" },
-    });
   });
 
   it("übernimmt Spielstände als Mitglied, erhält manuelle Extras und gleicht sie auf Wunsch ab", async () => {
