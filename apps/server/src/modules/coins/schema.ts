@@ -1,4 +1,9 @@
-import type { CoinEntryKind, ShopKind } from "@ibso/shared";
+import type {
+  CoinEntryKind,
+  PersonalField,
+  PersonalValues,
+  ShopKind,
+} from "@ibso/shared";
 import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { profiles } from "../../db/schema.ts";
@@ -33,6 +38,7 @@ export const shopItems = sqliteTable("shop_items", {
   price: integer("price").notNull(),
   kind: text("kind").$type<ShopKind>().notNull(),
   value: text("value"),
+  personal: text("personal", { mode: "json" }).$type<PersonalField[] | null>(),
 });
 
 export const inventory = sqliteTable(
@@ -51,6 +57,9 @@ export const inventory = sqliteTable(
       .references(() => ledger.id),
     active: integer("active", { mode: "boolean" }).notNull().default(false),
     text: text("text"),
+    personalization: text("personalization", {
+      mode: "json",
+    }).$type<PersonalValues | null>(),
     expiresAt: text("expires_at"),
     usedAt: text("used_at"),
     purchasedAt: text("purchased_at").notNull().default(utcNow),

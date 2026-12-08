@@ -1,5 +1,6 @@
 import type { AppType } from "@ibso/server";
 import {
+  type PersonalValues,
   type SessionProfile,
   teamMemberSchema,
   teamNormSchema,
@@ -66,11 +67,20 @@ export type ShopData = Awaited<ReturnType<typeof fetchShop>>;
 export type ShopItem = ShopData["items"][number];
 export type Board = Awaited<ReturnType<typeof fetchBoard>>;
 
-export async function purchase(itemId: string, text?: string) {
+export async function purchase(
+  itemId: string,
+  text?: string,
+  personalization?: PersonalValues,
+) {
   const trimmed = text?.trim();
+  const payload: { text?: string; personalization?: PersonalValues } = {};
+  if (trimmed) payload.text = trimmed;
+  if (personalization && Object.keys(personalization).length > 0) {
+    payload.personalization = personalization;
+  }
   const response = await coins.shop[":itemId"].$post({
     param: { itemId },
-    json: trimmed ? { text: trimmed } : {},
+    json: payload,
   });
   if (!response.ok) {
     throw new Error(

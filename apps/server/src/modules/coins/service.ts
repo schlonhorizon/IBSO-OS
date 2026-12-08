@@ -4,7 +4,10 @@ import {
   matchMentionProfile,
   type NameColor,
   nameColors,
+  type PersonalField,
+  type PersonalValues,
   type ProfileFrame,
+  personalTextMaxLength,
   profileFrames,
   titleForEarned,
 } from "@ibso/shared";
@@ -352,6 +355,54 @@ export function adjustCoins(
   );
 }
 
+function resolvePersonalization(
+  fields: readonly PersonalField[] | null,
+  input?: PersonalValues,
+): PersonalValues | null {
+  if (!fields || fields.length === 0) return null;
+  const result: PersonalValues = {};
+  for (const field of fields) {
+    const raw = input?.[field.key];
+    if (field.type === "boolean") {
+      if (raw !== undefined && typeof raw !== "boolean") {
+        throw new CoinError(
+          400,
+          "invalid_input",
+          `Ungültige Angabe für „${field.label}“.`,
+        );
+      }
+      result[field.key] = raw === undefined ? Boolean(field.defaultValue) : raw;
+      continue;
+    }
+    if (raw !== undefined && typeof raw !== "string") {
+      throw new CoinError(
+        400,
+        "invalid_input",
+        `Ungültige Angabe für „${field.label}“.`,
+      );
+    }
+    const limit = Math.min(
+      field.maxLength ?? personalTextMaxLength,
+      personalTextMaxLength,
+    );
+    if (raw === undefined) {
+      result[field.key] = String(field.defaultValue);
+      continue;
+    }
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: Entfernt Steuerzeichen aus freien Nutzereingaben
+    const cleaned = raw.replace(/[\u0000-\u001F\u007F]+/g, " ").trim();
+    if (cleaned.length > limit) {
+      throw new CoinError(
+        400,
+        "invalid_input",
+        `„${field.label}“ darf höchstens ${limit} Zeichen lang sein.`,
+      );
+    }
+    result[field.key] = cleaned || String(field.defaultValue);
+  }
+  return result;
+}
+
 function readInventory(db: LedgerReader, profileId: number) {
   return db
     .select({ entry: inventory, item: shopItems })
@@ -362,12 +413,21 @@ function readInventory(db: LedgerReader, profileId: number) {
     .all()
     .map(
       ({
-        entry: { id, active, text, expiresAt, usedAt, purchasedAt },
+        entry: {
+          id,
+          active,
+          text,
+          personalization,
+          expiresAt,
+          usedAt,
+          purchasedAt,
+        },
         item,
       }) => ({
         id,
         active,
         text,
+        personalization,
         expiresAt,
         usedAt,
         purchasedAt,
@@ -387,18 +447,36 @@ function stillOwned(
 
 export function readShop(db: AppDatabase, profileId: number) {
   const now = new Date().toISOString();
-  const owned = new Set(
-    readInventory(db, profileId)
-      .filter((entry) => stillOwned(entry, now))
-      .map(({ item }) => item.id),
-  );
+  const ownedEntries = new Map<string, PersonalValues | null>();
+  for (const entry of readInventory(db, profileId)) {
+    if (stillOwned(entry, now) && !ownedEntries.has(entry.item.id)) {
+      ownedEntries.set(entry.item.id, entry.personalization);
+    }
+  }
   const items = db
     .select()
     .from(shopItems)
     .orderBy(asc(shopItems.price), asc(shopItems.id))
     .all()
-    .map((item) => ({ ...item, owned: owned.has(item.id) }));
-  return { items, balance: readTotals(db, profileId).balance };
+    .map((item) => ({
+      ...item,
+      owned: ownedEntries.has(item.id),
+      ownedPersonalization: ownedEntries.get(item.id) ?? null,
+    }));
+  const sum = readTotals(db, profileId);
+  const buyerRow = db
+    .select({ name: profiles.name })
+    .from(profiles)
+    .where(eq(profiles.id, profileId))
+    .get();
+  return {
+    items,
+    balance: sum.balance,
+    buyer: {
+      name: buyerRow?.name ?? "",
+      title: titleForEarned(sum.earned),
+    },
+  };
 }
 
 function isProfileFrame(value: string | null): value is ProfileFrame {
@@ -512,6 +590,7 @@ export function purchaseItem(
   profileId: number,
   itemId: string,
   text?: string,
+  personalization?: PersonalValues,
 ) {
   return db.transaction(
     (tx) => {
@@ -544,6 +623,10 @@ export function purchaseItem(
           "Bitte gib einen Text für deine Tafel ein.",
         );
       }
+      const savedPersonalization = resolvePersonalization(
+        item.personal,
+        personalization,
+      );
       checkFunds(tx, profileId, item.price);
       const ledgerId = book(tx, {
         profileId,
@@ -564,6 +647,7 @@ export function purchaseItem(
           itemId,
           ledgerId,
           text: expiresAt ? text : null,
+          personalization: savedPersonalization,
           purchasedAt,
           expiresAt,
         })

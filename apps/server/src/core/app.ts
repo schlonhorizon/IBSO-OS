@@ -51,6 +51,7 @@ export function createApp({
       secureHeaders({
         contentSecurityPolicy: {
           defaultSrc: ["'self'"],
+          imgSrc: ["'self'", "blob:"],
           scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
           objectSrc: ["'none'"],

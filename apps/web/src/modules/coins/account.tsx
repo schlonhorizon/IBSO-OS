@@ -5,6 +5,7 @@ import {
   Award,
   Download,
   ExternalLink,
+  Eye,
   Printer,
   ShieldCheck,
   ShoppingBag,
@@ -16,6 +17,12 @@ import { Link, useLocation } from "react-router";
 import {
   Badge,
   Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
   EmptyState,
   ErrorState,
   Field,
@@ -39,6 +46,12 @@ import {
   transfer,
   useCoinMutation,
 } from "./api";
+import {
+  downloadPersonalizedPng,
+  PersonalizedGraphicSvg,
+  resolveGraphicTemplate,
+} from "./graphics";
+import { resolvePersonalText } from "./print";
 import { assetUrl } from "./shop";
 
 const dateFormat = new Intl.DateTimeFormat("de-DE", {
@@ -140,13 +153,69 @@ function CoinForm({ slug, admin = false }: { slug: string; admin?: boolean }) {
   );
 }
 
-function InventoryRow({ entry, own }: { entry: InventoryEntry; own: boolean }) {
+function InventoryRow({
+  entry,
+  own,
+  buyerName,
+  buyerTitle,
+}: {
+  entry: InventoryEntry;
+  own: boolean;
+  buyerName: string;
+  buyerTitle: string;
+}) {
   const { item } = entry;
   const toggle = useCoinMutation(() => equip(entry.id));
+  const toast = useOptionalToast();
+  const [downloading, setDownloading] = useState(false);
+  const template =
+    item.kind === "download"
+      ? resolveGraphicTemplate(item.id, item.value)
+      : null;
+  const isPersonalizedDownload = Boolean(
+    item.kind === "download" && item.personal && template,
+  );
   const asset = item.kind === "download" ? assetUrl(item.value) : null;
   const cosmetic = item.kind === "frame" || item.kind === "name-color";
   const expired =
     entry.expiresAt !== null && Date.parse(entry.expiresAt) <= Date.now();
+  const savedTextLines =
+    item.personal
+      ?.filter((field) => field.type === "text")
+      .map((field) => ({
+        key: field.key,
+        label: field.label,
+        value: resolvePersonalText(
+          entry.personalization,
+          item.personal,
+          field.key,
+          String(field.defaultValue),
+        ),
+      })) ?? [];
+
+  async function handleDownloadPng() {
+    if (!template || downloading) return;
+    setDownloading(true);
+    try {
+      await downloadPersonalizedPng({
+        template,
+        buyerName,
+        buyerTitle,
+        personalization: entry.personalization,
+      });
+    } catch (error) {
+      toast?.toast({
+        title: "Download fehlgeschlagen",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Die PNG-Datei konnte nicht erzeugt werden.",
+        variant: "danger",
+      });
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -157,6 +226,14 @@ function InventoryRow({ entry, own }: { entry: InventoryEntry; own: boolean }) {
             „{entry.text}“
           </p>
         )}
+        {savedTextLines.map((line) => (
+          <p
+            key={line.key}
+            className="min-w-0 wrap-anywhere font-mono text-xs text-fg-dim"
+          >
+            {line.label}: „{line.value}“
+          </p>
+        ))}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {entry.active && <Badge variant="valid">Angelegt</Badge>}
@@ -187,7 +264,54 @@ function InventoryRow({ entry, own }: { entry: InventoryEntry; own: boolean }) {
             {entry.active ? "Ablegen" : "Anlegen"}
           </Button>
         )}
-        {own && asset && (
+        {own && isPersonalizedDownload && template && (
+          <>
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button size="sm" variant="default" type="button">
+                  <Eye
+                    className="h-3.5 w-3.5"
+                    strokeWidth={2.25}
+                    aria-hidden="true"
+                  />
+                  Ansehen
+                </Button>
+              </DialogTrigger>
+              <DialogContent size="lg">
+                <DialogHeader>
+                  <DialogTitle>{item.name}</DialogTitle>
+                  <DialogDescription>
+                    Persönliche Grafik für {buyerName} ({buyerTitle}).
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="coin-graphic-dialog-frame">
+                  <PersonalizedGraphicSvg
+                    template={template}
+                    buyerName={buyerName}
+                    buyerTitle={buyerTitle}
+                    personalization={entry.personalization}
+                    className="coin-graphic-dialog-svg"
+                  />
+                </div>
+              </DialogContent>
+            </Dialog>
+            <Button
+              size="sm"
+              variant="ghost"
+              type="button"
+              disabled={downloading}
+              onClick={() => void handleDownloadPng()}
+            >
+              <Download
+                className="h-3.5 w-3.5"
+                strokeWidth={2.25}
+                aria-hidden="true"
+              />
+              {downloading ? "PNG wird erzeugt …" : "Als PNG herunterladen"}
+            </Button>
+          </>
+        )}
+        {own && !isPersonalizedDownload && asset && (
           <>
             <Button size="sm" variant="default" asChild>
               <a href={asset} target="_blank" rel="noopener noreferrer">
@@ -367,7 +491,13 @@ export function CoinAccount({ slug }: { slug: string }) {
         {data.inventory.length ? (
           <ul className="divide-y divide-line-soft">
             {data.inventory.map((entry) => (
-              <InventoryRow key={entry.id} entry={entry} own={data.isOwn} />
+              <InventoryRow
+                key={entry.id}
+                entry={entry}
+                own={data.isOwn}
+                buyerName={data.name}
+                buyerTitle={data.title}
+              />
             ))}
           </ul>
         ) : (

@@ -1,6 +1,25 @@
-import { coinRules } from "@ibso/shared";
+import {
+  coinRules,
+  type PersonalField,
+  personalTextMaxLength,
+} from "@ibso/shared";
 import type { AppDatabase } from "../../db/client.ts";
 import { shopItems } from "./schema.ts";
+
+const downloadPersonalFields: PersonalField[] = [
+  {
+    key: "includeName",
+    label: "Meinen Namen aufdrucken",
+    type: "boolean",
+    defaultValue: true,
+  },
+  {
+    key: "includeTitle",
+    label: "Aktuellen Amtstitel aufdrucken",
+    type: "boolean",
+    defaultValue: true,
+  },
+];
 
 const catalog = [
   {
@@ -10,6 +29,7 @@ const catalog = [
     price: coinRules.prices.bronze,
     kind: "frame",
     value: "bronze",
+    personal: null,
   },
   {
     id: "silver",
@@ -18,6 +38,7 @@ const catalog = [
     price: coinRules.prices.silver,
     kind: "frame",
     value: "silver",
+    personal: null,
   },
   {
     id: "gold",
@@ -26,6 +47,7 @@ const catalog = [
     price: coinRules.prices.gold,
     kind: "frame",
     value: "gold",
+    personal: null,
   },
   {
     id: "neon",
@@ -34,6 +56,7 @@ const catalog = [
     price: coinRules.prices.neon,
     kind: "frame",
     value: "neon",
+    personal: null,
   },
   {
     id: "hazard",
@@ -42,46 +65,52 @@ const catalog = [
     price: coinRules.prices.hazard,
     kind: "frame",
     value: "hazard",
+    personal: null,
   },
   {
     id: "inspection",
     name: "Prüfplakette IBSO 1101",
-    description: "Offizielle Sticker-Grafik als PNG.",
+    description: "Persönliche Sticker-Grafik als PNG.",
     price: coinRules.prices.inspection,
     kind: "download",
     value: "pruefplakette.png",
+    personal: downloadPersonalFields,
   },
   {
     id: "mug",
     name: "IBSO-Diensttasse",
-    description: "Tassen-Mockup als JPEG.",
+    description: "Persönliche Tassen-Grafik als PNG.",
     price: coinRules.prices.mug,
     kind: "download",
     value: "diensttasse.jpg",
+    personal: downloadPersonalFields,
   },
   {
     id: "shirt",
     name: "IBSO-Dienstshirt",
-    description: "T-Shirt-Mockup als JPEG.",
+    description: "Persönliche T-Shirt-Grafik als PNG.",
     price: coinRules.prices.shirt,
     kind: "download",
     value: "dienstshirt.jpg",
+    personal: downloadPersonalFields,
   },
   {
     id: "mobile",
     name: "Blaupause fürs Handy",
-    description: "IBSO-Hintergrund im Hochformat.",
+    description: "Persönlicher IBSO-Hintergrund im Hochformat als PNG.",
     price: coinRules.prices.mobile,
     kind: "download",
     value: "blaupause-handy.png",
+    personal: downloadPersonalFields,
   },
   {
     id: "desktop",
     name: "Fachwerk für den Desktop",
-    description: "IBSO-Hintergrund im Querformat.",
+    description: "Persönlicher IBSO-Hintergrund im Querformat als PNG.",
     price: coinRules.prices.desktop,
     kind: "download",
     value: "fachwerk-desktop.png",
+    personal: downloadPersonalFields,
   },
   {
     id: "sick-note",
@@ -90,6 +119,16 @@ const catalog = [
     price: coinRules.prices["sick-note"],
     kind: "print",
     value: "sick-note",
+    personal: [
+      {
+        key: "reason",
+        label: "Begründung",
+        type: "text",
+        defaultValue: "Rudolf schmilzt, bitte um Freistellung.",
+        maxLength: personalTextMaxLength,
+        placeholder: "Rudolf schmilzt, bitte um Freistellung.",
+      },
+    ],
   },
   {
     id: "parking-permit",
@@ -98,6 +137,16 @@ const catalog = [
     price: coinRules.prices["parking-permit"],
     kind: "print",
     value: "parking-permit",
+    personal: [
+      {
+        key: "vehicle",
+        label: "Fahrzeug",
+        type: "text",
+        defaultValue: "Werks-LKW · Schlepper · Explorermobil",
+        maxLength: personalTextMaxLength,
+        placeholder: "z. B. Werks-LKW · Schlepper · Explorermobil",
+      },
+    ],
   },
   {
     id: "confetti",
@@ -105,6 +154,7 @@ const catalog = [
     description: "Einmalige Konfettifreigabe für den nächsten Login.",
     price: coinRules.prices.confetti,
     kind: "confetti",
+    personal: null,
   },
   {
     id: "name-blue",
@@ -113,6 +163,7 @@ const catalog = [
     price: coinRules.prices["name-blue"],
     kind: "name-color",
     value: "blue",
+    personal: null,
   },
   {
     id: "name-orange",
@@ -121,6 +172,7 @@ const catalog = [
     price: coinRules.prices["name-orange"],
     kind: "name-color",
     value: "orange",
+    personal: null,
   },
   {
     id: "name-green",
@@ -129,6 +181,7 @@ const catalog = [
     price: coinRules.prices["name-green"],
     kind: "name-color",
     value: "green",
+    personal: null,
   },
   {
     id: "employee",
@@ -137,6 +190,16 @@ const catalog = [
     price: coinRules.prices.employee,
     kind: "print",
     value: "employee",
+    personal: [
+      {
+        key: "award",
+        label: "Auszeichnung",
+        type: "text",
+        defaultValue: "Amtliche Auszeichnung der Intergalaktischen Münzstelle",
+        maxLength: personalTextMaxLength,
+        placeholder: "z. B. Meister der Förderband-Symmetrie",
+      },
+    ],
   },
   {
     id: "spotlight",
@@ -144,6 +207,7 @@ const catalog = [
     description: "Dein Text auf einer IBSO-Tafel für 24 Stunden.",
     price: coinRules.prices.spotlight,
     kind: "spotlight",
+    personal: null,
   },
 ] as const satisfies readonly (typeof shopItems.$inferInsert)[];
 
@@ -159,6 +223,7 @@ export function seedCatalog(db: AppDatabase) {
           set: {
             ...details,
             value: "value" in details ? details.value : null,
+            personal: details.personal,
           },
         })
         .run();

@@ -96,6 +96,57 @@
   font-weight: 700;
 }
 
+.coin-personal-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-thin) solid var(--line-soft);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.coin-personal-check:has(:focus-visible) {
+  outline: var(--border-mid) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.coin-personal-checkbox {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--orange);
+  cursor: pointer;
+}
+
+.coin-print-mini-preview {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-1);
+  aspect-ratio: 16 / 9;
+  padding: var(--space-2);
+  border: var(--border-mid) solid var(--strong);
+  background: var(--surface-2);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.coin-graphic-dialog-frame {
+  display: grid;
+  place-items: center;
+  border: var(--border-thin) solid var(--line-soft);
+  background: var(--bg);
+  padding: var(--space-2);
+}
+
+.coin-graphic-dialog-svg {
+  max-height: 65vh;
+  width: 100%;
+  height: auto;
+}
+
 /* ---------- Aktive 24-h-Tafel unter der Kopfleiste ---------- */
 .coin-spotlight-strip {
   border-bottom: var(--border) solid var(--orange);

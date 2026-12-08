@@ -15,6 +15,7 @@ import { type Account, type Board, coinKeys, type ShopData } from "./api";
 import { dutyElapsed } from "./balance-control";
 import { BoardPage } from "./board";
 import { CoinFeedAction } from "./feed-action";
+import { buildPersonalizedSvg, escapeSvgText } from "./graphics";
 import { PrintDocumentPage } from "./print";
 import { applyCosmeticsToDom } from "./runtime";
 import { assetUrl, ShopPage } from "./shop";
@@ -58,6 +59,7 @@ const SAMPLE_ACCOUNT: Account = {
       id: 10,
       active: true,
       text: null,
+      personalization: null,
       expiresAt: null,
       usedAt: null,
       purchasedAt: "2026-12-07T13:00:00.000Z",
@@ -68,12 +70,14 @@ const SAMPLE_ACCOUNT: Account = {
         price: 45,
         kind: "frame",
         value: "gold",
+        personal: null,
       },
     },
     {
       id: 11,
       active: false,
       text: null,
+      personalization: null,
       expiresAt: null,
       usedAt: null,
       purchasedAt: "2026-12-07T14:00:00.000Z",
@@ -84,12 +88,23 @@ const SAMPLE_ACCOUNT: Account = {
         price: 75,
         kind: "print",
         value: "employee",
+        personal: [
+          {
+            key: "award",
+            label: "Auszeichnung",
+            type: "text",
+            defaultValue:
+              "Amtliche Auszeichnung der Intergalaktischen Münzstelle",
+            maxLength: 80,
+          },
+        ],
       },
     },
     {
       id: 12,
       active: false,
       text: null,
+      personalization: null,
       expiresAt: null,
       usedAt: null,
       purchasedAt: "2026-12-07T14:05:00.000Z",
@@ -100,12 +115,22 @@ const SAMPLE_ACCOUNT: Account = {
         price: 10,
         kind: "print",
         value: "sick-note",
+        personal: [
+          {
+            key: "reason",
+            label: "Begründung",
+            type: "text",
+            defaultValue: "Rudolf schmilzt, bitte um Freistellung.",
+            maxLength: 80,
+          },
+        ],
       },
     },
     {
       id: 13,
       active: false,
       text: null,
+      personalization: null,
       expiresAt: null,
       usedAt: null,
       purchasedAt: "2026-12-07T14:10:00.000Z",
@@ -116,6 +141,15 @@ const SAMPLE_ACCOUNT: Account = {
         price: 18,
         kind: "print",
         value: "parking-permit",
+        personal: [
+          {
+            key: "vehicle",
+            label: "Fahrzeug",
+            type: "text",
+            defaultValue: "Werks-LKW · Schlepper · Explorermobil",
+            maxLength: 80,
+          },
+        ],
       },
     },
   ],
@@ -125,6 +159,10 @@ const SAMPLE_ACCOUNT: Account = {
 
 const SAMPLE_SHOP: ShopData = {
   balance: 140,
+  buyer: {
+    name: "Tom",
+    title: "Oberrevisor für Normenertrag",
+  },
   items: [
     {
       id: "bronze",
@@ -133,7 +171,9 @@ const SAMPLE_SHOP: ShopData = {
       price: 12,
       kind: "frame",
       value: "bronze",
+      personal: null,
       owned: false,
+      ownedPersonalization: null,
     },
     {
       id: "inspection",
@@ -142,7 +182,9 @@ const SAMPLE_SHOP: ShopData = {
       price: 8,
       kind: "download",
       value: "pruefplakette.png",
+      personal: null,
       owned: true,
+      ownedPersonalization: null,
     },
     {
       id: "spotlight",
@@ -151,7 +193,9 @@ const SAMPLE_SHOP: ShopData = {
       price: 100,
       kind: "spotlight",
       value: null,
+      personal: null,
       owned: false,
+      ownedPersonalization: null,
     },
   ],
 };
@@ -354,6 +398,293 @@ describe("Web-Modul Coins & Shop", () => {
         ?.hasAttribute("data-coin-frame"),
     ).toBe(false);
   });
+
+  it("erzeugt alle 5 SVG-Grafikvorlagen mit Namen, Amtstitel und sauberer XML-Maskierung", () => {
+    expect(escapeSvgText(`<script>"A&B"</script>'x'\n`)).toBe(
+      "&lt;script&gt;&quot;A&amp;B&quot;&lt;/script&gt;&#39;x&#39; ",
+    );
+
+    for (const template of [
+      "inspection",
+      "mug",
+      "shirt",
+      "mobile",
+      "desktop",
+    ] as const) {
+      const personalized = buildPersonalizedSvg({
+        template,
+        buyerName: `Tom <"Chef"> & Co`,
+        buyerTitle: "Oberrevisor für Normenertrag",
+        personalization: { includeName: true, includeTitle: true },
+      });
+      expect(personalized).toContain("TOM &lt;&quot;CHEF&quot;&gt; &amp; CO");
+      expect(personalized).toContain("OBERREVISOR FÜR NORMENERTRAG");
+      expect(personalized).not.toContain("<script");
+      expect(personalized).not.toContain(`<"Chef">`);
+
+      const neutral = buildPersonalizedSvg({
+        template,
+        buyerName: "Tom",
+        buyerTitle: "Oberrevisor für Normenertrag",
+        personalization: { includeName: false, includeTitle: false },
+      });
+      expect(neutral).not.toContain(">TOM<");
+      expect(neutral).not.toContain("OBERREVISOR FÜR NORMENERTRAG");
+    }
+  });
+
+  it("zeigt persönliche Vorschau, Felder und gespeicherte Texte in Shop, Druckseite und Inventar", () => {
+    const customShop: ShopData = {
+      balance: 140,
+      buyer: { name: "Tom", title: "Oberrevisor für Normenertrag" },
+      items: [
+        {
+          id: "mug",
+          name: "IBSO-Diensttasse",
+          description: "Persönliche Tassen-Grafik als PNG.",
+          price: 20,
+          kind: "download",
+          value: "diensttasse.jpg",
+          personal: [
+            {
+              key: "includeName",
+              label: "Meinen Namen aufdrucken",
+              type: "boolean",
+              defaultValue: true,
+            },
+            {
+              key: "includeTitle",
+              label: "Aktuellen Amtstitel aufdrucken",
+              type: "boolean",
+              defaultValue: true,
+            },
+          ],
+          owned: false,
+          ownedPersonalization: null,
+        },
+        {
+          id: "sick-note",
+          name: "Krankmeldung für Rudolf",
+          description: "Vordruck.",
+          price: 10,
+          kind: "print",
+          value: "sick-note",
+          personal: [
+            {
+              key: "reason",
+              label: "Begründung",
+              type: "text",
+              defaultValue: "Rudolf schmilzt, bitte um Freistellung.",
+              maxLength: 80,
+            },
+          ],
+          owned: false,
+          ownedPersonalization: null,
+        },
+      ],
+    };
+
+    const customAccount: Account = {
+      ...SAMPLE_ACCOUNT,
+      inventory: [
+        {
+          id: 20,
+          active: false,
+          text: null,
+          personalization: { includeName: true, includeTitle: true },
+          expiresAt: null,
+          usedAt: null,
+          purchasedAt: "2026-12-08T01:00:00.000Z",
+          item: customShop.items[0] as Account["inventory"][number]["item"],
+        },
+        {
+          id: 21,
+          active: false,
+          text: null,
+          personalization: {
+            reason: `<script>alert("x")</script> & Schneesturm`,
+          },
+          expiresAt: null,
+          usedAt: null,
+          purchasedAt: "2026-12-08T01:01:00.000Z",
+          item: customShop.items[1] as Account["inventory"][number]["item"],
+        },
+        {
+          id: 22,
+          active: false,
+          text: null,
+          personalization: { vehicle: "Cyber-Wagen 3000" },
+          expiresAt: null,
+          usedAt: null,
+          purchasedAt: "2026-12-08T01:02:00.000Z",
+          item: SAMPLE_ACCOUNT.inventory[3]
+            ?.item as Account["inventory"][number]["item"],
+        },
+        {
+          id: 23,
+          active: false,
+          text: null,
+          personalization: { award: "Meister der Förderband-Symmetrie" },
+          expiresAt: null,
+          usedAt: null,
+          purchasedAt: "2026-12-08T01:03:00.000Z",
+          item: SAMPLE_ACCOUNT.inventory[1]
+            ?.item as Account["inventory"][number]["item"],
+        },
+      ],
+    };
+
+    const client = makeClient();
+    client.setQueryData(coinKeys.shop, customShop);
+    client.setQueryData(coinKeys.account("tom"), customAccount);
+
+    const shopHtml = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/shop"]}>
+        <QueryClientProvider client={client}>
+          <ToastProvider>
+            <ShopPage />
+          </ToastProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    expect(shopHtml).toContain("Persönlich");
+    expect(shopHtml).toContain("TOM");
+    expect(shopHtml).toContain("OBERREVISOR FÜR NORMENERTRAG");
+    expect(shopHtml).toContain("Meinen Namen aufdrucken");
+    expect(shopHtml).toContain("Begründung");
+    expect(shopHtml).toContain("Vorschau vergrößern");
+
+    const accountHtml = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/profil/tom"]}>
+        <QueryClientProvider client={client}>
+          <ToastProvider>
+            <CoinAccount slug="tom" />
+          </ToastProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    expect(accountHtml).toContain("Als PNG herunterladen");
+    expect(accountHtml).toContain("Cyber-Wagen 3000");
+
+    const renderPrint = (itemId: string) =>
+      renderToStaticMarkup(
+        <MemoryRouter initialEntries={[`/shop/druck/${itemId}`]}>
+          <QueryClientProvider client={client}>
+            <Routes>
+              <Route
+                path="/shop/druck/:itemId"
+                element={<PrintDocumentPage />}
+              />
+            </Routes>
+          </QueryClientProvider>
+        </MemoryRouter>,
+      );
+
+    const sickHtml = renderPrint("sick-note");
+    expect(sickHtml).toContain(
+      "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; Schneesturm",
+    );
+    expect(sickHtml).not.toContain("<script>alert");
+
+    const parkingHtml = renderPrint("parking-permit");
+    expect(parkingHtml).toContain("Cyber-Wagen 3000");
+
+    const employeeHtml = renderPrint("employee");
+    expect(employeeHtml).toContain("Meister der Förderband-Symmetrie");
+  });
+});
+
+it("interpoliert Dienstzeit nur bis zum nächsten Serverimpuls", () => {
+  const pulse = {
+    elapsed: 45000,
+    dailyLimitReached: false,
+    receivedAt: 100000,
+  };
+  expect(dutyElapsed(pulse, 99000)).toBe(45000);
+  expect(dutyElapsed(pulse, 105000)).toBe(50000);
+  expect(dutyElapsed(pulse, 180000)).toBe(60000);
+});
+
+it("öffnet im Feed den Dialog „Coins schicken“ und setzt die feste Schreibweise ein", async () => {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  const onDraft = vi.fn();
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+
+  try {
+    await act(async () => {
+      root.render(
+        <CoinFeedAction
+          profiles={[
+            {
+              id: 1,
+              slug: "tom",
+              name: "Tom",
+              photo: "/team/tom.jpg",
+              isAdmin: false,
+              isFun: false,
+            },
+            {
+              id: 2,
+              slug: "grill",
+              name: "Grill",
+              photo: "/team/grill.jpg",
+              isAdmin: false,
+              isFun: false,
+            },
+          ]}
+          currentProfileId={1}
+          preferredSlug="grill"
+          onDraft={onDraft}
+        />,
+      );
+    });
+
+    const trigger = Array.from(container.querySelectorAll("button")).find(
+      (btn) => btn.textContent === "Coins schicken",
+    );
+    expect(trigger).toBeDefined();
+
+    await act(async () => {
+      trigger?.click();
+    });
+
+    const amountInput = document.body.querySelector<HTMLInputElement>(
+      'input[type="number"]',
+    );
+    expect(amountInput).not.toBeNull();
+
+    const submitBtn = Array.from(document.body.querySelectorAll("button")).find(
+      (btn) => btn.textContent === "In Beitrag einsetzen",
+    );
+    expect(submitBtn?.disabled).toBe(true);
+
+    await act(async () => {
+      if (!amountInput) return;
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set;
+      setter?.call(amountInput, "20");
+      amountInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    expect(submitBtn?.disabled).toBe(false);
+
+    await act(async () => {
+      submitBtn?.click();
+    });
+
+    expect(onDraft).toHaveBeenCalledWith("@grill +20 Coins");
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+  }
 });
 
 it("interpoliert Dienstzeit nur bis zum nächsten Serverimpuls", () => {
