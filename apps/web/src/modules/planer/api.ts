@@ -1,5 +1,10 @@
 import type { AppType } from "@ibso/server";
-import type { PlanInput, Progress, ProgressChange } from "@ibso/shared/planer";
+import type {
+  PlanInput,
+  Progress,
+  ProgressChange,
+  SaveImport,
+} from "@ibso/shared/planer";
 import { hc } from "hono/client";
 
 const api = hc<AppType>("/").api.planer;
@@ -25,7 +30,20 @@ export function messageFor(error: unknown) {
 export async function fetchProgress(signal: AbortSignal) {
   const response = await api.progress.$get(undefined, { init: { signal } });
   if (!response.ok) throw await readError(response);
-  return (await response.json()).entries;
+  return response.json();
+}
+
+export type GroupProgress = Awaited<ReturnType<typeof fetchProgress>>;
+export type LastUpload = NonNullable<GroupProgress["lastUpload"]>;
+
+export async function uploadSave(input: SaveImport) {
+  const response = await api.progress.import.$post({ json: input });
+  if (response.status === 409) {
+    const { lastUpload } = await response.json();
+    return { status: "older" as const, lastUpload };
+  }
+  if (response.status !== 200) throw await readError(response);
+  return { status: "imported" as const, progress: await response.json() };
 }
 
 export async function updateProgress(change: ProgressChange) {

@@ -67,6 +67,31 @@ export const progressChangeSchema = z
   );
 export type ProgressChange = z.infer<typeof progressChangeSchema>;
 
+const saveTier = z.int().min(0).max(9);
+const saveGameIds = z.array(gameId).max(1024);
+export const saveSnapshotSchema = z
+  .strictObject({
+    sessionName: z.string().trim().min(1).max(256),
+    playDurationSeconds: z.int().min(0).max(0x7fffffff),
+    saveDateTime: z.iso.datetime(),
+    phase: gameId.refine((id) => progressCatalog.phase.includes(id)).nullable(),
+    highestPurchasedTier: saveTier,
+    highestAvailableTier: saveTier,
+    hubMilestones: saveGameIds,
+    mamNodes: saveGameIds,
+    alternateRecipes: saveGameIds,
+    hardDriveSchematics: saveGameIds,
+  })
+  .refine((save) => save.highestAvailableTier >= save.highestPurchasedTier);
+export type SaveSnapshot = z.infer<typeof saveSnapshotSchema>;
+
+export const saveImportSchema = z.strictObject({
+  snapshot: saveSnapshotSchema,
+  reconcile: z.boolean(),
+  confirmedUploadId: z.int().positive().optional(),
+});
+export type SaveImport = z.infer<typeof saveImportSchema>;
+
 export interface ProgressEntry {
   category: ProgressCategory;
   gameId: string | null;
