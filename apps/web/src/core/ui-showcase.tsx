@@ -7,9 +7,10 @@ import {
   Plus,
   ShieldAlert,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   Avatar,
   Badge,
@@ -23,6 +24,7 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  clampParticleCount,
   Dialog,
   DialogClose,
   DialogContent,
@@ -47,6 +49,8 @@ import {
   Panel,
   PanelHeader,
   PanelTitle,
+  ParticleCanvas,
+  type ParticleScene,
   PinPad,
   type PinPadStatus,
   SegmentedControl,
@@ -173,6 +177,90 @@ export function UiShowcase() {
   const [pinStatus, setPinStatus] = useState<PinPadStatus>("idle");
   const [headingOpen, setHeadingOpen] = useState(true);
   const [barOpen, setBarOpen] = useState(true);
+  const [particleRunId, setParticleRunId] = useState(1);
+  const [particleRunning, setParticleRunning] = useState(false);
+
+  const createShowcaseParticleScene = useCallback((): ParticleScene => {
+    interface Spark {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      size: number;
+      angle: number;
+      spin: number;
+      colorIndex: number;
+    }
+    let sparks: Spark[] = [];
+
+    return {
+      init(env) {
+        const count = clampParticleCount(48, env.maxParticles);
+        sparks = Array.from({ length: count }, (_, index) => ({
+          x: ((index + 0.5) / count) * env.width,
+          y: -12 - (index % 7) * 24,
+          vx: ((index % 5) - 2) * 14,
+          vy: 56 + (index % 6) * 18,
+          size: 6 + (index % 4) * 2,
+          angle: index * 0.6,
+          spin: (index % 2 === 0 ? 1 : -1) * (2.2 + (index % 4) * 0.7),
+          colorIndex: index % 5,
+        }));
+      },
+      step(dt, _elapsedMs, env) {
+        for (const spark of sparks) {
+          spark.x += spark.vx * dt;
+          spark.y += spark.vy * dt;
+          spark.angle += spark.spin * dt;
+          if (spark.y > env.height + 16) {
+            spark.y = -12;
+          }
+        }
+      },
+      draw(ctx, env) {
+        const colors = [
+          env.palette.orange,
+          env.palette.neon,
+          env.palette.blue,
+          env.palette.white,
+          env.palette.success,
+        ];
+        for (const spark of sparks) {
+          ctx.save();
+          ctx.translate(spark.x, spark.y);
+          ctx.rotate(spark.angle);
+          ctx.fillStyle = colors[spark.colorIndex] ?? env.palette.orange;
+          ctx.fillRect(
+            -spark.size / 2,
+            -spark.size / 2,
+            spark.size,
+            spark.size * 1.4,
+          );
+          ctx.restore();
+        }
+      },
+      drawReduced(ctx, env) {
+        const colors = [
+          env.palette.orange,
+          env.palette.neon,
+          env.palette.blue,
+          env.palette.white,
+          env.palette.success,
+        ];
+        const count = Math.min(20, sparks.length);
+        for (let i = 0; i < count; i++) {
+          const x = ((i + 0.5) / count) * env.width;
+          const y = env.height * (0.25 + ((i * 37) % 50) / 100);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate((i % 6) * 0.45);
+          ctx.fillStyle = colors[i % colors.length] ?? env.palette.orange;
+          ctx.fillRect(-5, -7, 10, 14);
+          ctx.restore();
+        }
+      },
+    };
+  }, []);
 
   async function handleCopySampleCode() {
     const sampleCode = "IBSO-104";
@@ -1130,6 +1218,61 @@ export function UiShowcase() {
             </StatGrid>
           </Panel>
         </div>
+      </section>
+
+      {/* 12 · Partikel-Engine */}
+      <section aria-label="Partikel-Engine">
+        <SectionHeading
+          index="12"
+          title="Partikel-Engine"
+          subtitle="Canvas-Überlagerung ohne Mausfang · Token-Farben · automatisches Ende nach 5 s"
+        />
+        <Panel className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setParticleRunId((id) => id + 1);
+                  setParticleRunning(true);
+                }}
+              >
+                <Sparkles className="h-4 w-4" strokeWidth={2.25} />
+                Vorschau starten (5 s)
+              </Button>
+              <Badge variant={particleRunning ? "valid" : "neutral"} fixedWidth>
+                {particleRunning ? "Läuft" : "Bereit"}
+              </Badge>
+            </div>
+            <p className="font-mono text-xs uppercase text-fg-faint">
+              MAX 200 PARTIKEL · DPR ≤ 2 · POINTER-EVENTS: NONE
+            </p>
+          </div>
+          <div
+            data-theme="dark"
+            className="relative h-56 overflow-hidden border-[length:var(--border)] border-line bg-black p-4 text-white"
+          >
+            {particleRunning && (
+              <ParticleCanvas
+                key={particleRunId}
+                mode="contained"
+                durationMs={5000}
+                createScene={createShowcaseParticleScene}
+                onComplete={() => setParticleRunning(false)}
+              />
+            )}
+            <div className="relative z-1 flex h-full flex-col justify-between">
+              <p className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-neon">
+                CANVAS-TESTFELD · UI/PARTICLES
+              </p>
+              <p className="max-w-lg text-sm text-fg-dim">
+                Pausiert bei verstecktem Tab, räumt beim Unmount alle Listener
+                und Animation-Frames auf und zeigt bei „Bewegung reduzieren“ ein
+                ruhiges Standbild.
+              </p>
+            </div>
+          </div>
+        </Panel>
       </section>
     </div>
   );
