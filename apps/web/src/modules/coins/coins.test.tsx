@@ -509,6 +509,25 @@ describe("Web-Modul Coins & Shop", () => {
     );
   });
 
+  it("hält beim Neon-Flackern mindestens 4.5:1 Kontrast im hellen Theme", () => {
+    const css = readFileSync(resolve(__dirname, "coins.css"), "utf8");
+    const keyframes =
+      css.match(
+        /@keyframes\s+coin-name-neon\s*\{((?:[^{}]*\{[^{}]*\})+)\s*\}/,
+      )?.[1] ?? "";
+    const opacities = Array.from(
+      keyframes.matchAll(/\bopacity:\s*([^;}]+)/g),
+      ([, value]) => Number(value),
+    );
+
+    // tokens.css (light): --accent-text #a84300, --surface-2 #e2e1db.
+    // Blend each sRGB channel as opacity * text + (1 - opacity) * background.
+    // Linearize the blended channels, then compute Y = 0.2126 R + 0.7152 G + 0.0722 B.
+    // Solving (Y_background + 0.05) / (Y_blended + 0.05) = 4.5 gives opacity ≈ 0.9821.
+    expect(opacities.length).toBeGreaterThan(0);
+    expect(Math.min(...opacities)).toBeGreaterThanOrEqual(0.9821);
+  });
+
   it("erzeugt alle 5 SVG-Grafikvorlagen mit Namen, Wohlstandsstufe und sauberer XML-Maskierung", () => {
     expect(escapeSvgText(`<script>"A&B"</script>'x'\n`)).toBe(
       "&lt;script&gt;&quot;A&amp;B&quot;&lt;/script&gt;&#39;x&#39; ",
