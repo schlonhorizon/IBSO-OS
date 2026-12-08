@@ -39,11 +39,13 @@ export const coinRules = {
   maxAdjustment: 100_000,
   maxTransfer: 10_000,
   titles: [
-    { minimum: 0, name: "Anwärter der Münzstelle" },
-    { minimum: 30, name: "Registraturassistent" },
-    { minimum: 100, name: "Sachbearbeiter der Münzstelle" },
-    { minimum: 250, name: "Oberrevisor für Normenertrag" },
-    { minimum: 500, name: "Leitung der Intergalaktischen Münzstelle" },
+    { minimum: 0, name: "Obdachlos" },
+    { minimum: 10, name: "Armer Schlucker" },
+    { minimum: 30, name: "Geringverdiener" },
+    { minimum: 100, name: "Mittelstand" },
+    { minimum: 250, name: "Mittelstand nach Merz'scher Definition" },
+    { minimum: 600, name: "Kann sich eine RTX 5090 leisten" },
+    { minimum: 1500, name: "Bill-Gates-Level" },
   ],
 } as const;
 

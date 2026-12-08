@@ -15,7 +15,7 @@ const downloadPersonalFields: PersonalField[] = [
   },
   {
     key: "includeTitle",
-    label: "Aktuellen Amtstitel aufdrucken",
+    label: "Aktuelle Wohlstandsstufe aufdrucken",
     type: "boolean",
     defaultValue: true,
   },
@@ -186,7 +186,7 @@ const catalog = [
   {
     id: "employee",
     name: "Mitarbeiter des Monats",
-    description: "Persönliches Zertifikat mit Amtstitel und Normenzahl.",
+    description: "Persönliches Zertifikat mit Wohlstandsstufe und Normenzahl.",
     price: coinRules.prices.employee,
     kind: "print",
     value: "employee",
