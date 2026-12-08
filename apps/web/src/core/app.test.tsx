@@ -60,7 +60,7 @@ describe("App & Shell", () => {
     expect(html).toContain("MAINFRAME IBSO-01");
     expect(html).toContain('data-slot="tafel-control"');
     expect(html).toContain(
-      "© 2026 IBSO™ – Intergalaktische Baustandard Organisation. Alle Rechte vorbehalten. Nur zum Spaß, nicht öffentlich.",
+      "© 2026 IBSO™ – Intergalaktische Baustandard Organisation. Alle Rechte vorbehalten.",
     );
     expect(html).toContain('href="/ui"');
     expect(html).not.toContain("Massage-2(A-B)b");
