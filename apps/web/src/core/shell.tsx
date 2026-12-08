@@ -34,6 +34,7 @@ import {
 import { AppLauncher } from "./app-launcher";
 import { ErrorBoundary } from "./error-boundary";
 import { MainframeStatus } from "./mainframe-status";
+import { ProfileTabsProvider } from "./profile-tabs";
 import { TafelSlotProvider } from "./tafel-slot";
 import { useTheme } from "./theme";
 
@@ -832,14 +833,16 @@ export function Shell({
 
   return (
     <TafelSlotProvider>
-      {providers.reduceRight<ReactNode>(
-        (acc, { id, Provider }) => (
-          <Provider key={id} availableRoutes={resolvedRoutes}>
-            {acc}
-          </Provider>
-        ),
-        shellTree,
-      )}
+      <ProfileTabsProvider>
+        {providers.reduceRight<ReactNode>(
+          (acc, { id, Provider }) => (
+            <Provider key={id} availableRoutes={resolvedRoutes}>
+              {acc}
+            </Provider>
+          ),
+          shellTree,
+        )}
+      </ProfileTabsProvider>
     </TafelSlotProvider>
   );
 }

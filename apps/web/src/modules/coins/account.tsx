@@ -394,6 +394,138 @@ function InventoryRow({
   );
 }
 
+export function CoinBalancePanel({ data }: { data: Account }) {
+  return (
+    <Panel accent="orange" className="p-4 sm:p-6">
+      <PanelHeader>
+        <PanelTitle>Münzkonto</PanelTitle>
+        <Badge
+          variant="accent"
+          className="max-w-full whitespace-normal text-left leading-tight"
+        >
+          <Award
+            className="mr-1 h-3.5 w-3.5 shrink-0"
+            strokeWidth={2.25}
+            aria-hidden="true"
+          />
+          {data.title}
+        </Badge>
+      </PanelHeader>
+      <StatGrid columns={2}>
+        <StatItem
+          label="Guthaben"
+          value={`${data.balance} Coins`}
+          variant="mono"
+        />
+        <StatItem
+          label="Verdient"
+          value={`${data.earned} Coins`}
+          variant="mono"
+        />
+      </StatGrid>
+      <p className="mt-3 font-mono text-xs text-fg-dim">
+        {nextTitleInfo(data.earned)}
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button variant="default" asChild>
+          <Link to="/shop">
+            <ShoppingBag
+              className="h-4 w-4"
+              strokeWidth={2.25}
+              aria-hidden="true"
+            />
+            IBSO-Shop
+          </Link>
+        </Button>
+        <Button variant="default" asChild>
+          <Link to="/muenztafel">
+            <Trophy className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
+            Rangliste
+          </Link>
+        </Button>
+      </div>
+    </Panel>
+  );
+}
+
+export function CoinTransferPanel({
+  slug,
+  data,
+}: {
+  slug: string;
+  data: Account;
+}) {
+  if (data.isOwn && !data.canAdjust) return null;
+  return (
+    <Panel className="p-4 sm:p-6">
+      <PanelHeader>
+        <PanelTitle>Buchung veranlassen</PanelTitle>
+      </PanelHeader>
+      <div className="grid gap-6 md:grid-cols-2">
+        {!data.isOwn && <CoinForm key={slug} slug={slug} />}
+        {data.canAdjust && <CoinForm key={`admin-${slug}`} slug={slug} admin />}
+      </div>
+    </Panel>
+  );
+}
+
+export function CoinStatementPanel({
+  entries,
+}: {
+  entries: NonNullable<Account["statement"]>;
+}) {
+  return (
+    <Panel className="p-4 sm:p-6">
+      <PanelHeader>
+        <PanelTitle>Kontoauszug</PanelTitle>
+        <span className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-fg-faint">
+          {entries.length} {entries.length === 1 ? "Buchung" : "Buchungen"}
+        </span>
+      </PanelHeader>
+      <Statement entries={entries} />
+    </Panel>
+  );
+}
+
+export function CoinInventoryPanel({ data }: { data: Account }) {
+  return (
+    <Panel className="p-4 sm:p-6">
+      <PanelHeader>
+        <PanelTitle>Inventar</PanelTitle>
+        <span className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-fg-faint">
+          {data.inventory.length}{" "}
+          {data.inventory.length === 1 ? "Artikel" : "Artikel"}
+        </span>
+      </PanelHeader>
+      {data.inventory.length ? (
+        <ul className="divide-y divide-line-soft">
+          {data.inventory.map((entry) => (
+            <InventoryRow
+              key={entry.id}
+              entry={entry}
+              own={data.isOwn}
+              buyerName={data.name}
+              buyerTitle={data.title}
+            />
+          ))}
+        </ul>
+      ) : (
+        <EmptyState
+          title="Inventar leer"
+          description="Im IBSO-Shop warten Rahmen, Namensfarben, Druckvorlagen und Grafiken."
+          action={
+            data.isOwn ? (
+              <Button variant="primary" asChild>
+                <Link to="/shop">Zum IBSO-Shop</Link>
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
+    </Panel>
+  );
+}
+
 export function CoinAccount({ slug }: { slug: string }) {
   const account = useQuery({
     queryKey: coinKeys.account(slug),
@@ -435,121 +567,10 @@ export function CoinAccount({ slug }: { slug: string }) {
       aria-label={`Münzkonto von ${data.name}`}
       className="mt-8 space-y-4"
     >
-      <Panel accent="orange" className="p-4 sm:p-6">
-        <PanelHeader>
-          <PanelTitle>Münzkonto</PanelTitle>
-          <Badge
-            variant="accent"
-            className="max-w-full whitespace-normal text-left leading-tight"
-          >
-            <Award
-              className="mr-1 h-3.5 w-3.5 shrink-0"
-              strokeWidth={2.25}
-              aria-hidden="true"
-            />
-            {data.title}
-          </Badge>
-        </PanelHeader>
-        <StatGrid columns={2}>
-          <StatItem
-            label="Guthaben"
-            value={`${data.balance} Coins`}
-            variant="mono"
-          />
-          <StatItem
-            label="Verdient"
-            value={`${data.earned} Coins`}
-            variant="mono"
-          />
-        </StatGrid>
-        <p className="mt-3 font-mono text-xs text-fg-dim">
-          {nextTitleInfo(data.earned)}
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button variant="default" asChild>
-            <Link to="/shop">
-              <ShoppingBag
-                className="h-4 w-4"
-                strokeWidth={2.25}
-                aria-hidden="true"
-              />
-              IBSO-Shop
-            </Link>
-          </Button>
-          <Button variant="default" asChild>
-            <Link to="/muenztafel">
-              <Trophy
-                className="h-4 w-4"
-                strokeWidth={2.25}
-                aria-hidden="true"
-              />
-              Rangliste
-            </Link>
-          </Button>
-        </div>
-      </Panel>
-
-      {(!data.isOwn || data.canAdjust) && (
-        <Panel className="p-4 sm:p-6">
-          <PanelHeader>
-            <PanelTitle>Buchung veranlassen</PanelTitle>
-          </PanelHeader>
-          <div className="grid gap-6 md:grid-cols-2">
-            {!data.isOwn && <CoinForm key={slug} slug={slug} />}
-            {data.canAdjust && (
-              <CoinForm key={`admin-${slug}`} slug={slug} admin />
-            )}
-          </div>
-        </Panel>
-      )}
-
-      {data.statement && (
-        <Panel className="p-4 sm:p-6">
-          <PanelHeader>
-            <PanelTitle>Kontoauszug</PanelTitle>
-            <span className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-fg-faint">
-              {data.statement.length}{" "}
-              {data.statement.length === 1 ? "Buchung" : "Buchungen"}
-            </span>
-          </PanelHeader>
-          <Statement entries={data.statement} />
-        </Panel>
-      )}
-
-      <Panel className="p-4 sm:p-6">
-        <PanelHeader>
-          <PanelTitle>Inventar</PanelTitle>
-          <span className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-fg-faint">
-            {data.inventory.length}{" "}
-            {data.inventory.length === 1 ? "Artikel" : "Artikel"}
-          </span>
-        </PanelHeader>
-        {data.inventory.length ? (
-          <ul className="divide-y divide-line-soft">
-            {data.inventory.map((entry) => (
-              <InventoryRow
-                key={entry.id}
-                entry={entry}
-                own={data.isOwn}
-                buyerName={data.name}
-                buyerTitle={data.title}
-              />
-            ))}
-          </ul>
-        ) : (
-          <EmptyState
-            title="Inventar leer"
-            description="Im IBSO-Shop warten Rahmen, Namensfarben, Druckvorlagen und Grafiken."
-            action={
-              data.isOwn ? (
-                <Button variant="primary" asChild>
-                  <Link to="/shop">Zum IBSO-Shop</Link>
-                </Button>
-              ) : undefined
-            }
-          />
-        )}
-      </Panel>
+      <CoinBalancePanel data={data} />
+      <CoinTransferPanel slug={slug} data={data} />
+      {data.statement && <CoinStatementPanel entries={data.statement} />}
+      <CoinInventoryPanel data={data} />
     </section>
   );
 }

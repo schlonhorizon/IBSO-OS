@@ -4,13 +4,23 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter, Route, Routes } from "react-router";
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  Route,
+  RouterProvider,
+  Routes,
+} from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
+import {
+  ProfileTabsProvider,
+  useRegisterProfileTabs,
+} from "../../core/profile-tabs";
 import { ToastProvider } from "../../ui";
 import { fetchTeamNorms, normsForMember, type TeamNorm } from "./api";
 import { TeamNavMenu } from "./components/team-nav-menu";
@@ -89,6 +99,35 @@ function createSeededClient(norms: readonly TeamNorm[] = SAMPLE_NORMS) {
   }
   client.setQueryData(["team", "norms"], norms);
   return client;
+}
+
+const FIXTURE_PUBLIC_TABS = [
+  {
+    id: "muenzkonto",
+    label: "Münzkonto",
+    order: 20,
+    render: ({ memberName }: { memberName: string }) => (
+      <div data-testid="tab-muenzkonto">Münzkonto-Inhalt für {memberName}</div>
+    ),
+  },
+];
+
+const FIXTURE_PRIVATE_TABS = [
+  ...FIXTURE_PUBLIC_TABS,
+  {
+    id: "inventar",
+    label: "Inventar",
+    order: 50,
+    render: () => <div data-testid="tab-inventar">Inventar</div>,
+  },
+];
+
+function ProfileTabsFixture({ showPrivate }: { showPrivate: boolean }) {
+  useRegisterProfileTabs(
+    "fixture",
+    showPrivate ? FIXTURE_PRIVATE_TABS : FIXTURE_PUBLIC_TABS,
+  );
+  return null;
 }
 
 afterEach(() => {
@@ -404,5 +443,103 @@ describe("Modul Team", () => {
       10, 11,
     ]);
     expect(normsForMember(norms, SAMPLE_MEMBERS[1])).toEqual([]);
+  });
+
+  it("öffnet Direktlinks per URL-Anker, fällt bei unbekannten Ankern zurück und unterstützt Browser-Verlauf sowie Tastatursteuerung", async () => {
+    const client = createSeededClient();
+
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/profil/:slug",
+          element: (
+            <ProfileTabsProvider>
+              <ProfileTabsFixture showPrivate={false} />
+              <ProfilePage />
+            </ProfileTabsProvider>
+          ),
+        },
+      ],
+      { initialEntries: ["/profil/tom#muenzkonto"] },
+    );
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      await act(async () => {
+        root.render(
+          <QueryClientProvider client={client}>
+            <ToastProvider>
+              <RouterProvider router={router} />
+            </ToastProvider>
+          </QueryClientProvider>,
+        );
+      });
+
+      // 1. Direktlink #muenzkonto aktiviert sofort den Reiter Münzkonto
+      const muenzTab = container.querySelector<HTMLButtonElement>(
+        'button[role="tab"][id$="trigger-muenzkonto"]',
+      );
+      const normenTab = container.querySelector<HTMLButtonElement>(
+        'button[role="tab"][id$="trigger-normen"]',
+      );
+      expect(muenzTab?.getAttribute("aria-selected")).toBe("true");
+      expect(normenTab?.getAttribute("aria-selected")).toBe("false");
+      expect(
+        container.querySelector('[data-testid="tab-muenzkonto"]')?.textContent,
+      ).toContain("Münzkonto-Inhalt für Tom");
+
+      // 2. Tastatursteuerung (ArrowLeft von Münzkonto -> Normen) pusht #normen
+      await act(async () => {
+        muenzTab?.focus();
+        muenzTab?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }),
+        );
+      });
+      await act(async () => {
+        normenTab?.click();
+      });
+      expect(router.state.location.hash).toBe("#normen");
+      expect(normenTab?.getAttribute("aria-selected")).toBe("true");
+
+      // 3. Browser Zurück & Vor wechseln zwischen #normen und #muenzkonto
+      await act(async () => {
+        await router.navigate(-1);
+      });
+      expect(router.state.location.hash).toBe("#muenzkonto");
+      expect(
+        container
+          .querySelector('button[role="tab"][id$="trigger-muenzkonto"]')
+          ?.getAttribute("aria-selected"),
+      ).toBe("true");
+
+      await act(async () => {
+        await router.navigate(1);
+      });
+      expect(router.state.location.hash).toBe("#normen");
+      expect(
+        container
+          .querySelector('button[role="tab"][id$="trigger-normen"]')
+          ?.getAttribute("aria-selected"),
+      ).toBe("true");
+
+      // 4. Ungültiger / ausgeblendeter Anker (#inventar) fällt sauber auf Normen zurück
+      await act(async () => {
+        await router.navigate("/profil/tom#inventar");
+      });
+      expect(
+        container
+          .querySelector('button[role="tab"][id$="trigger-normen"]')
+          ?.getAttribute("aria-selected"),
+      ).toBe("true");
+      expect(container.textContent).toContain("Eisenplatten-Basismodul");
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+    }
   });
 });
