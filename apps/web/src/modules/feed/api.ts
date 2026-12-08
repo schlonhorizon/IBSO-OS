@@ -219,6 +219,9 @@ export function useCreateFeedPostMutation() {
     mutationFn: (input: CreateFeedPostInput) => createFeedPost(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: feedKeys.all });
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("ibso:feed-post-created"));
+      }
     },
   });
 }

@@ -3,15 +3,18 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import type { SessionProfile } from "@ibso/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { sessionQueryKey } from "../../core/auth/gate";
 import { ToastProvider } from "../../ui";
 import { CoinAccount } from "./account";
 import { type Account, type Board, coinKeys, type ShopData } from "./api";
 import { dutyElapsed } from "./balance-control";
 import { BoardPage } from "./board";
+import { CoinFeedAction } from "./feed-action";
 import { PrintDocumentPage } from "./print";
 import { applyCosmeticsToDom } from "./runtime";
 import { assetUrl, ShopPage } from "./shop";
@@ -362,4 +365,86 @@ it("interpoliert Dienstzeit nur bis zum nächsten Serverimpuls", () => {
   expect(dutyElapsed(pulse, 99000)).toBe(45000);
   expect(dutyElapsed(pulse, 105000)).toBe(50000);
   expect(dutyElapsed(pulse, 180000)).toBe(60000);
+});
+
+it("öffnet im Feed den Dialog „Coins schicken“ und setzt die feste Schreibweise ein", async () => {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  const onDraft = vi.fn();
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+
+  try {
+    await act(async () => {
+      root.render(
+        <CoinFeedAction
+          profiles={[
+            {
+              id: 1,
+              slug: "tom",
+              name: "Tom",
+              photo: "/team/tom.jpg",
+              isAdmin: false,
+              isFun: false,
+            },
+            {
+              id: 2,
+              slug: "grill",
+              name: "Grill",
+              photo: "/team/grill.jpg",
+              isAdmin: false,
+              isFun: false,
+            },
+          ]}
+          currentProfileId={1}
+          preferredSlug="grill"
+          onDraft={onDraft}
+        />,
+      );
+    });
+
+    const trigger = Array.from(container.querySelectorAll("button")).find(
+      (btn) => btn.textContent === "Coins schicken",
+    );
+    expect(trigger).toBeDefined();
+
+    await act(async () => {
+      trigger?.click();
+    });
+
+    const amountInput = document.body.querySelector<HTMLInputElement>(
+      'input[type="number"]',
+    );
+    expect(amountInput).not.toBeNull();
+
+    const submitBtn = Array.from(document.body.querySelectorAll("button")).find(
+      (btn) => btn.textContent === "In Beitrag einsetzen",
+    );
+    expect(submitBtn?.disabled).toBe(true);
+
+    await act(async () => {
+      if (!amountInput) return;
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set;
+      setter?.call(amountInput, "20");
+      amountInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    expect(submitBtn?.disabled).toBe(false);
+
+    await act(async () => {
+      submitBtn?.click();
+    });
+
+    expect(onDraft).toHaveBeenCalledWith("@grill +20 Coins");
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+  }
 });

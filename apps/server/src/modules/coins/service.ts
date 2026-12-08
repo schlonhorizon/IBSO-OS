@@ -265,7 +265,7 @@ export function processPostTransfer(event: StoredEvent, db: AppDatabase) {
     event.subjectId === null
   )
     return;
-  const command = /^@([^@+\n]+?)\s+\+(\S+)\s+Coins$/iu.exec(body.trim());
+  const command = /^@([^@+\n]+?)\s+\+(\S+)\s+Coins?$/iu.exec(body.trim());
   if (!command) return;
   const [, handle, rawAmount] = command;
   if (!handle || !rawAmount) return;

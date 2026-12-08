@@ -303,6 +303,17 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
     return () => observer.disconnect();
   }, [cosmetics, location.pathname]);
 
+  // 5. Kontostand nach neuen Feed-Beiträgen aktualisieren
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPostCreated = () => {
+      void queryClient.invalidateQueries({ queryKey: coinKeys.all });
+    };
+    window.addEventListener("ibso:feed-post-created", onPostCreated);
+    return () =>
+      window.removeEventListener("ibso:feed-post-created", onPostCreated);
+  }, [queryClient]);
+
   const value = useMemo<CoinsContextValue>(
     () => ({ board: boardQuery.data, tafelnEnabled, progress, visible }),
     [boardQuery.data, tafelnEnabled, progress, visible],
