@@ -119,6 +119,8 @@ Regeln:
 
 `core/events.ts` bindet `emit(type, { actorId, subjectType, subjectId, data })` an die Datenbank. Modul-Routen greifen über `c.var.emit` darauf zu. Das Ereignis wird gespeichert, danach ruft der Server die Abonnenten aus den Modul-Manifesten im selben Prozess auf.
 
+Vor einem Spielstand-Reset sichert der Kern die Datenbank mit `createBackup`. Das Ereignis `admin.reset_requested` hält den Bereich und den Sicherungspfad fest. Seine Abonnenten laufen synchron mit dem Protokolleintrag in einer SQLite-Transaktion. Coins und Feed reagieren jeweils auf ihren eigenen Bereich sowie auf `all`, Normen ausschließlich auf `norms`. Den Startsaldo legt `coinRules.startingBalance` fest.
+
 Fehlgeschlagene Anmeldungen werden mit `auth.failed` erfasst. Wenn der Versuch keinem Profil zugeordnet werden kann, bleibt `actorId` leer.
 
 Namensschema: `<objekt>.<verb>` in englischer Kleinschreibung, z. B. `norm.created`, `norm.updated`, `norm.deleted`, `series.created`, `profile.updated`, `session.started`, `tafel.viewed`. Neue Typen werden in `packages/shared/src/events.ts` als Union-Typ gepflegt.

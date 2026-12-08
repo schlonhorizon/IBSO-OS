@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { dirname, resolve } from "node:path";
 import { zValidator } from "@hono/zod-validator";
 import {
   createProfileSchema,
@@ -6,6 +7,7 @@ import {
   pinLoginSchema,
   profilePhotoMaxBytes,
   profilePhotoSize,
+  resetRequestSchema,
   rudolfSlug,
 } from "@ibso/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
@@ -15,6 +17,7 @@ import sharp from "sharp";
 import type { AppDatabase } from "../../db/client.ts";
 import { profilePhotos, profiles, sessions } from "../../db/schema.ts";
 import type { AppEnv } from "../app.ts";
+import { createBackup } from "../backups.ts";
 import { attemptLogin, changePin } from "./login.ts";
 import { clearedLock, hashPin, setStartPin } from "./pins.ts";
 import {
@@ -268,6 +271,33 @@ export function adminAuthRoutes(db: AppDatabase) {
       }
       await next();
     })
+    .post(
+      "/reset",
+      limitJsonBody,
+      zValidator("json", resetRequestSchema, (result, c) => {
+        if (!result.success)
+          return c.json(
+            authError(
+              "invalid_reset",
+              "Bereich oder Bestätigungswort ungültig.",
+            ),
+            400,
+          );
+      }),
+      async (c) => {
+        const { area } = c.req.valid("json");
+        const backupPath = createBackup(
+          db.$client,
+          dirname(resolve(db.$client.name)),
+        );
+        await c.var.emit("admin.reset_requested", {
+          actorId: c.var.profile.id,
+          subjectType: "reset",
+          data: { area, backupPath },
+        });
+        return c.json({ backupPath });
+      },
+    )
     .post(
       "/profiles",
       bodyLimit({

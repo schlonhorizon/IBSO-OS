@@ -12,10 +12,16 @@ export interface ServerModule {
   subscriptions: Readonly<
     Partial<
       Record<
-        EventType,
+        Exclude<EventType, "admin.reset_requested">,
         (event: StoredEvent, db: AppDatabase) => void | Promise<void>
       >
-    >
+    > & {
+      // Reset handlers must finish inside the synchronous SQLite transaction.
+      "admin.reset_requested"?: (
+        event: StoredEvent,
+        db: AppDatabase,
+      ) => undefined;
+    }
   >;
   seed?: (db: AppDatabase) => void;
 }

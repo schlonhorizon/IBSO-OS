@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const coinRules = {
+  startingBalance: 0,
   reward: {
     norm: 30,
     reply: 3,

@@ -1,6 +1,7 @@
 import type { ServerModule } from "../../modules.ts";
 import { seedCatalog } from "./catalog.ts";
 import { router } from "./routes.ts";
+import { inventory, ledger, visibility } from "./schema.ts";
 import { rewardForEvent } from "./service.ts";
 
 export { router };
@@ -8,6 +9,13 @@ export { router };
 export const manifest = {
   id: "coins",
   subscriptions: {
+    "admin.reset_requested"(event, db) {
+      if (event.data.area !== "coins" && event.data.area !== "all") return;
+      db.delete(inventory).run();
+      db.delete(ledger).run();
+      db.delete(visibility).run();
+    },
+
     "norm.created": rewardForEvent,
     "feed.post_created": rewardForEvent,
     "feed.reacted": rewardForEvent,
