@@ -705,22 +705,6 @@ it("öffnet im Feed den Dialog „Coins schicken“ und setzt die feste Schreibw
   }
 });
 
-it("interpoliert Dienstzeit nur bis zum nächsten Serverimpuls", () => {
-  const pulse = {
-    elapsed: 45000,
-    dailyLimitReached: false,
-    receivedAt: 100000,
-  };
-  expect(dutyElapsed(pulse, 99000)).toBe(45000);
-  expect(dutyElapsed(pulse, 105000)).toBe(50000);
-  expect(dutyElapsed(pulse, 180000)).toBe(60000);
-});
-
-it("öffnet im Feed den Dialog „Coins schicken“ und setzt die feste Schreibweise ein", async () => {
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
-  const onDraft = vi.fn();
 it("aktualisiert die Live-Vorschau im Gestaltungsdialog und blockiert leere Texte", async () => {
   (
     globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -733,53 +717,6 @@ it("aktualisiert die Live-Vorschau im Gestaltungsdialog und blockiert leere Text
   try {
     await act(async () => {
       root.render(
-        <CoinFeedAction
-          profiles={[
-            {
-              id: 1,
-              slug: "tom",
-              name: "Tom",
-              photo: "/team/tom.jpg",
-              isAdmin: false,
-              isFun: false,
-            },
-            {
-              id: 2,
-              slug: "grill",
-              name: "Grill",
-              photo: "/team/grill.jpg",
-              isAdmin: false,
-              isFun: false,
-            },
-          ]}
-          currentProfileId={1}
-          preferredSlug="grill"
-          onDraft={onDraft}
-        />,
-      );
-    });
-
-    const trigger = Array.from(container.querySelectorAll("button")).find(
-      (btn) => btn.textContent === "Coins schicken",
-    );
-    expect(trigger).toBeDefined();
-
-    await act(async () => {
-      trigger?.click();
-    });
-
-    const amountInput = document.body.querySelector<HTMLInputElement>(
-      'input[type="number"]',
-    );
-    expect(amountInput).not.toBeNull();
-
-    const submitBtn = Array.from(document.body.querySelectorAll("button")).find(
-      (btn) => btn.textContent === "In Beitrag einsetzen",
-    );
-    expect(submitBtn?.disabled).toBe(true);
-
-    await act(async () => {
-      if (!amountInput) return;
         <QueryClientProvider client={client}>
           <ToastProvider>
             <TafelEditorDialog
@@ -835,17 +772,6 @@ it("aktualisiert die Live-Vorschau im Gestaltungsdialog und blockiert leere Text
         HTMLInputElement.prototype,
         "value",
       )?.set;
-      setter?.call(amountInput, "20");
-      amountInput.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-
-    expect(submitBtn?.disabled).toBe(false);
-
-    await act(async () => {
-      submitBtn?.click();
-    });
-
-    expect(onDraft).toHaveBeenCalledWith("@grill +20 Coins");
       setter?.call(input, "   ");
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
