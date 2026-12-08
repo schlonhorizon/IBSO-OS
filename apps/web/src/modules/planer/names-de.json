@@ -492,6 +492,7 @@
     "Build_Pipeline_NoIndicator_C": "Pipeline Mk.1 (Glatt)",
     "Build_QuantumEncoder_C": "Quantenkodierer",
     "Build_SmelterMk1_C": "Schmelzofen",
+    "Build_TradingPost_C": "HUB",
     "Build_WaterPump_C": "Wasserextraktor"
   }
 }
