@@ -151,7 +151,7 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
   ).toBeVisible();
   await expect(page.getByText("Live-Daten-Tafel")).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Grill", exact: true }),
+    page.getByRole("link", { name: "Grill", exact: true }).first(),
   ).toBeVisible();
 
   // 8. Druckseite Zertifikat „Mitarbeiter des Monats“ prüfen
