@@ -99,7 +99,10 @@ describe("Fabrikplaner-API", () => {
     ]) {
       const response = await app.request(`/api/planer/${suffix}`, { method });
       expect(response.status, `${method} ${suffix}`).toBe(403);
-      expect(response.headers.has("www-authenticate"), `${method} ${suffix}`).toBe(false);
+      expect(
+        response.headers.has("www-authenticate"),
+        `${method} ${suffix}`,
+      ).toBe(false);
       expect(await response.json()).toMatchObject({
         error: { code: "session_required" },
       });
