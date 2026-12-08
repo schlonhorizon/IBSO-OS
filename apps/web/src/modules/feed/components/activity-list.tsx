@@ -41,6 +41,12 @@ function categoryBadgeVariant(category: FeedActivityCategory): BadgeVariant {
   }
 }
 
+function formatDeletePreview(item: FeedActivityItem): string {
+  const actorName = item.actor?.name ?? "IBSO-System";
+  const text = `${actorName} ${item.summary}`;
+  return text.length > 90 ? `${text.slice(0, 89)}…` : text;
+}
+
 export interface ActivityListProps {
   items: readonly FeedActivityItem[];
   isAdmin?: boolean;
@@ -154,17 +160,18 @@ export function ActivityList({ items, isAdmin = false }: ActivityListProps) {
                       {isAdmin && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <button
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="icon"
                               aria-label="Meldungsmenü"
-                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center border-[length:var(--border-mid)] border-transparent bg-transparent text-fg-faint fx-transition-fast hover:border-line hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link data-[state=open]:border-line data-[state=open]:text-fg"
                             >
                               <MoreVertical
                                 className="h-4 w-4"
                                 strokeWidth={2.25}
                                 aria-hidden="true"
                               />
-                            </button>
+                            </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="min-w-44">
                             <DropdownMenuItem
@@ -205,8 +212,9 @@ export function ActivityList({ items, isAdmin = false }: ActivityListProps) {
             </p>
             <DialogTitle>Meldung löschen?</DialogTitle>
             <DialogDescription className="wrap-anywhere">
-              Diese automatische Meldung endgültig aus dem Ereignisprotokoll
-              entfernen?
+              {deleteTarget
+                ? `„${formatDeletePreview(deleteTarget)}“ endgültig aus dem Ereignisprotokoll entfernen?`
+                : "Diese automatische Meldung endgültig aus dem Ereignisprotokoll entfernen?"}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

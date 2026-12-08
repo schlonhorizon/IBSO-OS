@@ -179,22 +179,15 @@ export const router = new Hono<AppEnv>()
     const limit = rawLimit ? parsePositiveInt(rawLimit) : 50;
     return c.json(listFeedActivity(c.var.db, Number.isNaN(limit) ? 50 : limit));
   })
-  .delete("/activity/:id", async (c) => {
+  .delete("/activity/:id", (c) => {
     try {
       const id = parsePositiveInt(c.req.param("id"));
-      const deleted = deleteFeedActivity(c.var.db, id, c.var.profile);
-      await c.var.emit("feed.activity_deleted", {
-        actorId: c.var.profile.id,
-        subjectType: "event",
-        subjectId: deleted.id,
-        data: {
-          eventId: deleted.id,
-          deletedType: deleted.type,
-          deletedActorId: deleted.actorId,
-          deletedSubjectType: deleted.subjectType,
-          deletedSubjectId: deleted.subjectId,
-        },
-      });
+      const deleted = deleteFeedActivity(
+        c.var.db,
+        id,
+        c.var.profile,
+        c.var.emit,
+      );
       return c.json({ ok: true as const, id: deleted.id });
     } catch (error) {
       return handleError(c, error);

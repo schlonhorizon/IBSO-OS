@@ -647,4 +647,80 @@ describe("Feed-API (/api/feed)", () => {
       },
     });
   });
+
+  it("vermeidet ID-Wiederverwendung beim Löschen der höchsten Ereignis-ID und rollt bei Audit-Fehler zurück", async () => {
+    const app = createTestApp();
+    const schlon = await createAuthenticatedClient(app, "schlon");
+
+    const highestEvent = database.db
+      .insert(events)
+      .values({
+        type: "norm.created",
+        actorId: 1,
+        subjectType: "norm",
+        subjectId: 99,
+        data: { ibsoId: "IBSO 9901", number: 9901, title: "Höchste ID" },
+        createdAt: "2026-12-07T11:00:00.000Z",
+      })
+      .returning()
+      .get();
+
+    // (a) Löschen der höchsten Ereignis-ID: Audit-Eintrag bekommt eine neue, größere ID
+    const deleteRes = await schlon.client.api.feed.activity[":id"].$delete({
+      param: { id: String(highestEvent.id) },
+    });
+    expect(deleteRes.status).toBe(200);
+
+    const auditEvents = database.db
+      .select()
+      .from(events)
+      .where(eq(events.type, "feed.activity_deleted"))
+      .all();
+    expect(auditEvents).toHaveLength(1);
+    expect(auditEvents[0]?.subjectId).toBe(highestEvent.id);
+    expect(auditEvents[0]?.id).not.toBe(highestEvent.id);
+    expect(auditEvents[0]?.id).toBeGreaterThan(highestEvent.id);
+
+    // (b) Erzwungener Audit-Schreibfehler lässt die Meldung unversehrt
+    const protectedEvent = database.db
+      .insert(events)
+      .values({
+        type: "norm.created",
+        actorId: 1,
+        subjectType: "norm",
+        subjectId: 100,
+        data: { ibsoId: "IBSO 9902", number: 9902, title: "Atomar" },
+        createdAt: "2026-12-07T11:05:00.000Z",
+      })
+      .returning()
+      .get();
+
+    database.db.$client.exec(`
+      CREATE TRIGGER block_feed_audit_insert
+      BEFORE INSERT ON events
+      WHEN NEW.type = 'feed.activity_deleted'
+      BEGIN
+        SELECT RAISE(ABORT, 'audit_write_failed');
+      END;
+    `);
+
+    try {
+      const failedRes = await schlon.client.api.feed.activity[":id"].$delete({
+        param: { id: String(protectedEvent.id) },
+      });
+      expect(failedRes.status).toBe(500);
+    } finally {
+      database.db.$client.exec(
+        "DROP TRIGGER IF EXISTS block_feed_audit_insert;",
+      );
+    }
+
+    const stillPresent = database.db
+      .select()
+      .from(events)
+      .where(eq(events.id, protectedEvent.id))
+      .get();
+    expect(stillPresent).toBeDefined();
+    expect(stillPresent?.id).toBe(protectedEvent.id);
+  });
 });
