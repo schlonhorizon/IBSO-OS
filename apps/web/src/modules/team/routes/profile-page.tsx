@@ -1,5 +1,5 @@
 import { ArrowLeft, BookOpen, Pencil } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
   type ProfileTabContribution,
@@ -74,7 +74,12 @@ export function ProfilePage() {
   const navigate = useNavigate();
   const switcherId = useId();
   const [editOpen, setEditOpen] = useState(false);
+  const pendingHashRef = useRef<string | null>(null);
   const registeredTabs = useProfileTabs();
+
+  useEffect(() => {
+    pendingHashRef.current = null;
+  });
 
   const memberQuery = useTeamMember(slug);
   const membersQuery = useTeamMembers();
@@ -218,10 +223,19 @@ export function ProfilePage() {
 
   function handleTabChange(nextTabId: string) {
     if (nextTabId === activeTabId) return;
+    const targetHash = `#${nextTabId}`;
+    if (
+      location.hash === targetHash ||
+      pendingHashRef.current === targetHash ||
+      (typeof window !== "undefined" && window.location.hash === targetHash)
+    ) {
+      return;
+    }
+    pendingHashRef.current = targetHash;
     navigate({
       pathname: location.pathname,
       search: location.search,
-      hash: `#${nextTabId}`,
+      hash: targetHash,
     });
   }
 

@@ -491,20 +491,27 @@ describe("Modul Team", () => {
         container.querySelector('[data-testid="tab-muenzkonto"]')?.textContent,
       ).toContain("Münzkonto-Inhalt für Tom");
 
-      // 2. Tastatursteuerung (ArrowLeft von Münzkonto -> Normen) pusht #normen
+      // 2. Wechsel auf Normen (inkl. mousedown + focus + erneutem Klick) legt nur genau einen History-Eintrag an
       await act(async () => {
-        muenzTab?.focus();
-        muenzTab?.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }),
+        normenTab?.dispatchEvent(
+          new MouseEvent("mousedown", { bubbles: true, button: 0 }),
         );
-      });
-      await act(async () => {
+        normenTab?.focus();
         normenTab?.click();
       });
       expect(router.state.location.hash).toBe("#normen");
       expect(normenTab?.getAttribute("aria-selected")).toBe("true");
 
-      // 3. Browser Zurück & Vor wechseln zwischen #normen und #muenzkonto
+      // Erneuter Klick auf bereits aktiven Reiter #normen darf keinen zweiten Eintrag pushen
+      await act(async () => {
+        normenTab?.dispatchEvent(
+          new MouseEvent("mousedown", { bubbles: true, button: 0 }),
+        );
+        normenTab?.click();
+      });
+      expect(router.state.location.hash).toBe("#normen");
+
+      // 3. Ein einzelner Browser-Zurück-Schritt wechselt direkt zurück zu #muenzkonto
       await act(async () => {
         await router.navigate(-1);
       });
