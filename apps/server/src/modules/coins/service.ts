@@ -4,7 +4,9 @@ import {
   type FeedNotice,
   matchMentionProfile,
   type NameColor,
+  type NameStyle,
   nameColors,
+  nameStyles,
   normalizeTafelDesign,
   normalizeTafelFormat,
   type PersonalField,
@@ -31,7 +33,8 @@ type LedgerWriter = Pick<AppDatabase, "insert">;
 
 export type ActiveCosmetic =
   | { slug: string; kind: "frame"; value: ProfileFrame }
-  | { slug: string; kind: "name-color"; value: NameColor };
+  | { slug: string; kind: "name-color"; value: NameColor }
+  | { slug: string; kind: "name-style"; value: NameStyle };
 
 export class CoinError extends Error {
   readonly status: 400 | 403 | 404 | 409;
@@ -515,6 +518,10 @@ function isNameColor(value: string | null): value is NameColor {
   return value !== null && (nameColors as readonly string[]).includes(value);
 }
 
+function isNameStyle(value: string | null): value is NameStyle {
+  return value !== null && (nameStyles as readonly string[]).includes(value);
+}
+
 export function readAccount(
   db: AppDatabase,
   slug: string,
@@ -564,6 +571,7 @@ export function readAccount(
   const items = readInventory(db, profile.id);
   let frame: ProfileFrame | null = null;
   let nameColor: NameColor | null = null;
+  let nameStyle: NameStyle | null = null;
   for (const entry of items) {
     if (!entry.active) continue;
     if (entry.item.kind === "frame" && isProfileFrame(entry.item.value)) {
@@ -573,6 +581,11 @@ export function readAccount(
       isNameColor(entry.item.value)
     ) {
       nameColor = entry.item.value;
+    } else if (
+      entry.item.kind === "name-style" &&
+      isNameStyle(entry.item.value)
+    ) {
+      nameStyle = entry.item.value;
     }
   }
   return {
@@ -582,6 +595,7 @@ export function readAccount(
     title: titleForEarned(sum.earned),
     frame,
     nameColor,
+    nameStyle,
     statement,
     inventory: items,
     isOwn,
@@ -589,15 +603,17 @@ export function readAccount(
   };
 }
 
-function isCosmetic(kind: string): kind is "frame" | "name-color" {
-  return kind === "frame" || kind === "name-color";
+function isCosmetic(
+  kind: string,
+): kind is "frame" | "name-color" | "name-style" {
+  return kind === "frame" || kind === "name-color" || kind === "name-style";
 }
 
 function setEquipped(
   db: Pick<AppDatabase, "update" | "select">,
   profileId: number,
   entryId: number,
-  kind: "frame" | "name-color",
+  kind: "frame" | "name-color" | "name-style",
   active: boolean,
 ) {
   if (active) {
@@ -879,6 +895,8 @@ export function readBoard(db: AppDatabase, nowMs = Date.now()) {
       cosmetics.push({ slug, kind: "frame", value });
     } else if (kind === "name-color" && isNameColor(value)) {
       cosmetics.push({ slug, kind: "name-color", value });
+    } else if (kind === "name-style" && isNameStyle(value)) {
+      cosmetics.push({ slug, kind: "name-style", value });
     }
   }
 

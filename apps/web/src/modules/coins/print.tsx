@@ -223,7 +223,10 @@ export function EmployeeCertificateSheet({
   today,
   award = "Amtliche Auszeichnung der Intergalaktischen Münzstelle",
 }: {
-  account: Pick<Account, "name" | "title" | "nameColor" | "earned" | "balance">;
+  account: Pick<
+    Account,
+    "name" | "title" | "nameColor" | "nameStyle" | "earned" | "balance"
+  >;
   personnelNumber: string;
   roleTitle: string;
   normCount: number;
@@ -251,7 +254,10 @@ export function EmployeeCertificateSheet({
         </p>
         <p
           className="wrap-anywhere text-3xl font-black font-wider uppercase sm:text-5xl"
-          data-coin-name-color={account.nameColor ?? undefined}
+          data-coin-name-style={account.nameStyle ?? undefined}
+          data-coin-name-color={
+            account.nameStyle ? undefined : (account.nameColor ?? undefined)
+          }
         >
           {account.name}
         </p>

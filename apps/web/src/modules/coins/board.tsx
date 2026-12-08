@@ -41,11 +41,13 @@ const dateFormat = new Intl.DateTimeFormat("de-DE", {
 function cosmeticMap(cosmetics: Board["cosmetics"]) {
   const frames = new Map<string, string>();
   const colors = new Map<string, string>();
+  const styles = new Map<string, string>();
   for (const item of cosmetics) {
     if (item.kind === "frame") frames.set(item.slug, item.value);
     if (item.kind === "name-color") colors.set(item.slug, item.value);
+    if (item.kind === "name-style") styles.set(item.slug, item.value);
   }
-  return { frames, colors };
+  return { frames, colors, styles };
 }
 
 export function BoardPage() {
@@ -168,7 +170,10 @@ export function BoardPage() {
               <ol className="divide-y divide-line-soft">
                 {sortedRanking.map((entry, index) => {
                   const frame = cosmetics?.frames.get(entry.slug);
-                  const nameColor = cosmetics?.colors.get(entry.slug);
+                  const nameStyle = cosmetics?.styles.get(entry.slug);
+                  const nameColor = nameStyle
+                    ? undefined
+                    : cosmetics?.colors.get(entry.slug);
                   return (
                     <li
                       key={entry.slug}
@@ -189,6 +194,7 @@ export function BoardPage() {
                           <Link
                             to={`/profil/${encodeURIComponent(entry.slug)}#muenzkonto`}
                             className="block wrap-anywhere font-extrabold font-wide uppercase text-fg hover:text-link"
+                            data-coin-name-style={nameStyle}
                             data-coin-name-color={nameColor}
                           >
                             {entry.name}

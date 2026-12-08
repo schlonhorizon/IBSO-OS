@@ -14,6 +14,189 @@
   color: var(--success);
 }
 
+/* ---------- Animierte Namensstile (alle >= 4,5:1 Kontrast in Hell & Dunkel) ---------- */
+:where(:root),
+:where([data-theme="dark"]) {
+  --coin-gold-base: var(--frame-gold);
+  --coin-gold-shine: var(--neon);
+}
+
+:where([data-theme="light"]) {
+  --coin-gold-base: color-mix(in srgb, var(--frame-gold) 35%, var(--strong));
+  --coin-gold-shine: color-mix(in srgb, var(--accent-text) 75%, var(--strong));
+}
+
+[data-coin-name-style="marquee"] {
+  background-image: linear-gradient(
+    90deg,
+    var(--accent-text),
+    var(--link),
+    var(--strong),
+    var(--accent-text)
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  animation: coin-name-marquee 4s linear infinite;
+}
+
+[data-coin-name-style="neon"] {
+  color: var(--accent-text);
+  text-shadow: var(--text-glow);
+  animation: coin-name-neon 3.6s steps(1, end) infinite;
+}
+
+[data-coin-name-style="gold"] {
+  background-image: linear-gradient(
+    110deg,
+    var(--coin-gold-base) 0%,
+    var(--coin-gold-base) 38%,
+    var(--coin-gold-shine) 50%,
+    var(--coin-gold-base) 62%,
+    var(--coin-gold-base) 100%
+  );
+  background-size: 220% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  animation: coin-name-gold 3.2s var(--ease) infinite;
+}
+
+[data-coin-name-style="festive"] {
+  color: var(--success);
+  animation: coin-name-festive 2.8s steps(1, end) infinite;
+}
+
+[data-coin-name-style="glitch"] {
+  display: inline-block;
+  color: var(--strong);
+  animation: coin-name-glitch 3.5s steps(1, end) infinite;
+}
+
+@keyframes coin-name-marquee {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+@keyframes coin-name-neon {
+  0%,
+  18%,
+  22%,
+  62%,
+  66%,
+  100% {
+    opacity: 1;
+    text-shadow: var(--text-glow);
+  }
+  19%,
+  64% {
+    opacity: 0.86;
+    text-shadow: none;
+  }
+  21% {
+    opacity: 0.92;
+    text-shadow: var(--text-glow);
+  }
+}
+
+@keyframes coin-name-gold {
+  0% {
+    background-position: 200% 0;
+  }
+  65%,
+  100% {
+    background-position: -20% 0;
+  }
+}
+
+@keyframes coin-name-festive {
+  0%,
+  24% {
+    color: var(--danger);
+  }
+  25%,
+  49% {
+    color: var(--success);
+  }
+  50%,
+  74% {
+    color: var(--accent-text);
+  }
+  75%,
+  100% {
+    color: var(--link);
+  }
+}
+
+@keyframes coin-name-glitch {
+  0%,
+  86%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    text-shadow: none;
+  }
+  88% {
+    transform: translate3d(1px, 0, 0);
+    text-shadow:
+      calc(var(--border-mid) * -1) 0 0 var(--link),
+      var(--border-mid) 0 0 var(--danger);
+  }
+  91% {
+    transform: translate3d(-1px, 0, 0);
+    text-shadow:
+      var(--border-mid) 0 0 var(--link),
+      calc(var(--border-mid) * -1) 0 0 var(--accent-text);
+  }
+  94% {
+    transform: translate3d(0, 0, 0);
+    text-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-coin-name-style] {
+    animation: none;
+    transform: none;
+    text-shadow: none;
+  }
+
+  [data-coin-name-style="marquee"] {
+    background-image: none;
+    background-clip: border-box;
+    -webkit-background-clip: border-box;
+    color: var(--accent-text);
+  }
+
+  [data-coin-name-style="neon"] {
+    opacity: 1;
+    color: var(--accent-text);
+  }
+
+  [data-coin-name-style="gold"] {
+    background-image: none;
+    background-clip: border-box;
+    -webkit-background-clip: border-box;
+    color: var(--coin-gold-base);
+  }
+
+  [data-coin-name-style="festive"] {
+    color: var(--success);
+  }
+
+  [data-coin-name-style="glitch"] {
+    color: var(--strong);
+  }
+}
+
 /* ---------- Profilfoto-Rahmen ---------- */
 [data-coin-frame="bronze"] {
   border-color: var(--frame-bronze);

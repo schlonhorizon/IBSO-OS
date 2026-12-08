@@ -184,6 +184,56 @@ const catalog = [
     personal: null,
   },
   {
+    id: "style-marquee",
+    name: "Namensstil Lauflicht",
+    description:
+      "Lässt deinen Namen im Profil und Feed als wandernden Farbverlauf aufleuchten.",
+    price: coinRules.prices["style-marquee"],
+    kind: "name-style",
+    value: "marquee",
+    personal: null,
+  },
+  {
+    id: "style-neon",
+    name: "Namensstil Neon-Flackern",
+    description:
+      "Verleiht deinem Namen im Profil und Feed ein dezentes Leuchtröhren-Flackern.",
+    price: coinRules.prices["style-neon"],
+    kind: "name-style",
+    value: "neon",
+    personal: null,
+  },
+  {
+    id: "style-gold",
+    name: "Namensstil Gold-Glanz",
+    description:
+      "Zieht einen wandernden Glanzstreifen über deinen Namen im Profil und Feed.",
+    price: coinRules.prices["style-gold"],
+    kind: "name-style",
+    value: "gold",
+    personal: null,
+  },
+  {
+    id: "style-festive",
+    name: "Namensstil Lichterketten-Blinken",
+    description:
+      "Wechselt deinen Namen im Profil und Feed behördlich-festlich zwischen Lichtfarben.",
+    price: coinRules.prices["style-festive"],
+    kind: "name-style",
+    value: "festive",
+    personal: null,
+  },
+  {
+    id: "style-glitch",
+    name: "Namensstil Glitch",
+    description:
+      "Versetzt kurz und dezent die Farbkanäle deines Namens ohne Versatz im Satzbild.",
+    price: coinRules.prices["style-glitch"],
+    kind: "name-style",
+    value: "glitch",
+    personal: null,
+  },
+  {
     id: "employee",
     name: "Mitarbeiter des Monats",
     description: "Persönliches Zertifikat mit Wohlstandsstufe und Normenzahl.",
