@@ -8,6 +8,11 @@
       "types": "./src/index.ts",
       "development": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./gamedata": {
+      "types": "./src/gamedata/index.ts",
+      "development": "./src/gamedata/index.ts",
+      "default": "./dist/gamedata/index.js"
     }
   },
   "files": [
