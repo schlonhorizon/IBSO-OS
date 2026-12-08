@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
   buildLaufbandItems,
@@ -59,13 +59,45 @@ function LaufbandChip({
 }
 
 export function TafelLaufband() {
-  const { enabled, reducedMotion, data, availableRoutes, copyBlueprint } =
-    useTafeln();
+  const {
+    enabled,
+    reducedMotion,
+    data,
+    contributions,
+    availableRoutes,
+    copyBlueprint,
+  } = useTafeln();
+  const [expiryTick, setExpiryTick] = useState(0);
 
-  const items = useMemo(
-    () => buildLaufbandItems(buildTafelnByFormat(data, { availableRoutes })),
-    [data, availableRoutes],
-  );
+  useEffect(() => {
+    void expiryTick;
+    const now = Date.now();
+    let nextExpiry: number | null = null;
+    for (const item of contributions) {
+      if (item.kind !== "custom") continue;
+      const ms = Date.parse(item.expiresAt);
+      if (Number.isFinite(ms) && ms > now) {
+        if (nextExpiry === null || ms < nextExpiry) {
+          nextExpiry = ms;
+        }
+      }
+    }
+    if (nextExpiry === null) return;
+    const delay = Math.max(0, Math.min(nextExpiry - now + 50, 2_147_000_000));
+    const timer = setTimeout(() => setExpiryTick((t) => t + 1), delay);
+    return () => clearTimeout(timer);
+  }, [contributions, expiryTick]);
+
+  const items = useMemo(() => {
+    void expiryTick;
+    return buildLaufbandItems(
+      buildTafelnByFormat(data, {
+        now: new Date(),
+        availableRoutes,
+        contributions,
+      }),
+    );
+  }, [data, availableRoutes, contributions, expiryTick]);
 
   if (!enabled || items.length === 0) {
     return null;

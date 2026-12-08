@@ -1,3 +1,83 @@
+import type { TafelCustomIcon } from "@ibso/shared";
+import {
+  Bell,
+  Crown,
+  Flame,
+  Megaphone,
+  Rocket,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Trophy,
+  Wrench,
+  Zap,
+} from "lucide-react";
+
+export function CustomTafelSymbol({
+  icon,
+  className,
+}: {
+  icon: TafelCustomIcon;
+  className?: string;
+}) {
+  switch (icon) {
+    case "megaphone":
+      return (
+        <Megaphone
+          className={className}
+          strokeWidth={2.25}
+          aria-hidden="true"
+        />
+      );
+    case "star":
+      return (
+        <Star className={className} strokeWidth={2.25} aria-hidden="true" />
+      );
+    case "trophy":
+      return (
+        <Trophy className={className} strokeWidth={2.25} aria-hidden="true" />
+      );
+    case "zap":
+      return (
+        <Zap className={className} strokeWidth={2.25} aria-hidden="true" />
+      );
+    case "wrench":
+      return (
+        <Wrench className={className} strokeWidth={2.25} aria-hidden="true" />
+      );
+    case "flame":
+      return (
+        <Flame className={className} strokeWidth={2.25} aria-hidden="true" />
+      );
+    case "rocket":
+      return (
+        <Rocket className={className} strokeWidth={2.25} aria-hidden="true" />
+      );
+    case "crown":
+      return (
+        <Crown className={className} strokeWidth={2.25} aria-hidden="true" />
+      );
+    case "bell":
+      return (
+        <Bell className={className} strokeWidth={2.25} aria-hidden="true" />
+      );
+    case "sparkles":
+      return (
+        <Sparkles className={className} strokeWidth={2.25} aria-hidden="true" />
+      );
+    case "shield":
+      return (
+        <ShieldCheck
+          className={className}
+          strokeWidth={2.25}
+          aria-hidden="true"
+        />
+      );
+    case "none":
+      return null;
+  }
+}
+
 export function TruckPictogram() {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

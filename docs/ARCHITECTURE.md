@@ -241,3 +241,7 @@ Siehe Bauplan im Backlog-Dokument. Kurz: letzter Export → Import auf `ibso-nex
 ### Überweisungen im Feed
 
 Der Feed stellt über den Kern einen Aktions-Slot für Beitragsentwürfe bereit. Der Coins-Provider belegt ihn mit der Empfänger- und Betragsauswahl. Ein eigenständiger Beitrag oder eine Antwort in der Form `@Tom +20 Coins` löst die Überweisung aus. Der Abonnent von `feed.post_created` erhält den Text nur bei der Zustellung. Beitrag, Ereignis, Buchungen und Ergebnishinweis werden in derselben SQLite-Transaktion gespeichert. Der Feed liest den Hinweis aus dem Erstellungsereignis, auch wenn der Text später bearbeitet wird.
+
+### Erweiterungspunkt im Tafeln-Modul
+
+Die Shell umschließt alle Modul-Provider mit `TafelSlotProvider` (`apps/web/src/core/tafel-slot.tsx`). Andere Module melden dort über `useRegisterTafelContributions(sourceId, entries)` reine Tafel-Daten an (z. B. gekaufte 24-h-Tafeln im Format `s`/`m`/`l` und die Münztafel-Rangliste als Daten-Tafel), ohne dass Importe zwischen `tafeln` und anderen Modulen entstehen. Das Tafeln-Modul liest alle Beiträge über `useTafelContributions()` aus und bleibt allein für Darstellung, 12-s-Wechsel, Ablaufprüfung und Ein/Aus-Schalter zuständig. Über denselben Kern-Slot registriert `tafeln` seine Karten-Vorschau (`<TafelPreview>`), damit Gestaltungsdialoge anderer Module die echte Tafel-Vorschau mit `--tafel-*`-Tokens nutzen können.

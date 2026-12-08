@@ -3,12 +3,7 @@ import { Coins, ShoppingBag, Trophy } from "lucide-react";
 import type { WebModule } from "../../modules";
 import { BoardPage } from "./board";
 import { PrintDocumentPage } from "./print";
-import {
-  CoinHeaderControl,
-  CoinSpotlightStrip,
-  CoinsProvider,
-  ProfileCoinsSlot,
-} from "./runtime";
+import { CoinHeaderControl, CoinsProvider, ProfileCoinsSlot } from "./runtime";
 import { ShopPage } from "./shop";
 
 export const manifest: WebModule = {
@@ -28,7 +23,6 @@ export const manifest: WebModule = {
     Provider: CoinsProvider,
     headerControl: CoinHeaderControl,
     headerControlAlwaysVisible: true,
-    belowHeader: CoinSpotlightStrip,
     belowMain: ProfileCoinsSlot,
   },
 };

@@ -52,3 +52,138 @@ export interface TafelDataSnapshot {
   series: readonly TafelSeries[] | null;
   profiles: readonly TafelProfile[] | null;
 }
+
+export const tafelFormats = ["s", "m", "l"] as const;
+export type TafelFormat = (typeof tafelFormats)[number];
+
+export const tafelTextMaxLength = 60;
+
+export const tafelCustomColors = [
+  "orange",
+  "neon",
+  "green",
+  "yellow",
+  "blue",
+  "blueprint",
+  "alert",
+  "dusk",
+  "paper",
+  "pink",
+] as const;
+export type TafelCustomColor = (typeof tafelCustomColors)[number];
+
+export const tafelCustomPatterns = [
+  "solid",
+  "stripes",
+  "grid",
+  "dots",
+  "scanlines",
+  "truss",
+] as const;
+export type TafelCustomPattern = (typeof tafelCustomPatterns)[number];
+
+export const tafelCustomIcons = [
+  "megaphone",
+  "star",
+  "trophy",
+  "zap",
+  "wrench",
+  "flame",
+  "rocket",
+  "crown",
+  "bell",
+  "sparkles",
+  "shield",
+  "none",
+] as const;
+export type TafelCustomIcon = (typeof tafelCustomIcons)[number];
+
+export const tafelDesignSchema = z.object({
+  color: z.enum(tafelCustomColors),
+  pattern: z.enum(tafelCustomPatterns),
+  icon: z.enum(tafelCustomIcons),
+});
+export type TafelDesign = z.infer<typeof tafelDesignSchema>;
+
+export const defaultTafelDesign: TafelDesign = {
+  color: "orange",
+  pattern: "stripes",
+  icon: "megaphone",
+};
+
+export function normalizeTafelFormat(value: unknown): TafelFormat {
+  if (value === "s" || value === "m" || value === "l") {
+    return value;
+  }
+  return "m";
+}
+
+export function normalizeTafelDesign(value: unknown): TafelDesign {
+  if (!value || typeof value !== "object") {
+    return { ...defaultTafelDesign };
+  }
+  const raw = value as Record<string, unknown>;
+  const color = (tafelCustomColors as readonly string[]).includes(
+    String(raw.color ?? ""),
+  )
+    ? (raw.color as TafelCustomColor)
+    : defaultTafelDesign.color;
+  const pattern = (tafelCustomPatterns as readonly string[]).includes(
+    String(raw.pattern ?? ""),
+  )
+    ? (raw.pattern as TafelCustomPattern)
+    : defaultTafelDesign.pattern;
+  const icon = (tafelCustomIcons as readonly string[]).includes(
+    String(raw.icon ?? ""),
+  )
+    ? (raw.icon as TafelCustomIcon)
+    : defaultTafelDesign.icon;
+  return { color, pattern, icon };
+}
+
+export function cleanTafelText(value: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: Entfernt Steuerzeichen aus freien Nutzereingaben
+  return value.replace(/[\u0000-\u001F\u007F]+/g, " ").trim();
+}
+
+export const tafelTextSchema = z
+  .string({ error: "Bitte gib einen Text für deine Tafel ein." })
+  .transform(cleanTafelText)
+  .pipe(
+    z
+      .string()
+      .min(1, "Bitte gib einen Text für deine Tafel ein.")
+      .max(
+        tafelTextMaxLength,
+        `Der Tafeltext darf höchstens ${tafelTextMaxLength} Zeichen lang sein.`,
+      ),
+  );
+
+export interface ContributedRankingRow {
+  rank: number;
+  name: string;
+  value: string;
+  slug?: string;
+}
+
+export type ContributedTafel =
+  | {
+      kind: "custom";
+      id: string;
+      format: TafelFormat;
+      text: string;
+      buyerName: string;
+      buyerSlug?: string;
+      design: TafelDesign;
+      expiresAt: string;
+      href?: string;
+    }
+  | {
+      kind: "ranking";
+      id: string;
+      format: TafelFormat;
+      kicker: string;
+      title: string;
+      rows: readonly ContributedRankingRow[];
+      href?: string;
+    };

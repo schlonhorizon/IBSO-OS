@@ -1,4 +1,8 @@
-import { coinRules } from "@ibso/shared";
+import {
+  coinRules,
+  normalizeTafelDesign,
+  normalizeTafelFormat,
+} from "@ibso/shared";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRightLeft,
@@ -6,6 +10,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  Palette,
   Printer,
   ShieldCheck,
   ShoppingBag,
@@ -53,6 +58,7 @@ import {
 } from "./graphics";
 import { resolvePersonalText } from "./print";
 import { assetUrl } from "./shop";
+import { TafelEditorDialog } from "./tafel-editor";
 
 const dateFormat = new Intl.DateTimeFormat("de-DE", {
   dateStyle: "medium",
@@ -168,6 +174,7 @@ function InventoryRow({
   const toggle = useCoinMutation(() => equip(entry.id));
   const toast = useOptionalToast();
   const [downloading, setDownloading] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
   const template =
     item.kind === "download"
       ? resolveGraphicTemplate(item.id, item.value)
@@ -335,6 +342,21 @@ function InventoryRow({
             </Button>
           </>
         )}
+        {own && item.kind === "spotlight" && !expired && (
+          <Button
+            size="sm"
+            variant="primary"
+            type="button"
+            onClick={() => setEditorOpen(true)}
+          >
+            <Palette
+              className="h-3.5 w-3.5"
+              strokeWidth={2.25}
+              aria-hidden="true"
+            />
+            Tafel gestalten
+          </Button>
+        )}
         {own && item.kind === "print" && (
           <Button size="sm" variant="default" asChild>
             <Link
@@ -356,6 +378,18 @@ function InventoryRow({
         <p className="w-full text-sm text-danger" role="alert">
           {toggle.error.message}
         </p>
+      )}
+      {own && item.kind === "spotlight" && !expired && (
+        <TafelEditorDialog
+          open={editorOpen}
+          onOpenChange={setEditorOpen}
+          entryId={entry.id}
+          format={normalizeTafelFormat(item.value)}
+          buyerName={buyerName}
+          initialText={entry.text ?? ""}
+          initialDesign={normalizeTafelDesign(entry.personalization)}
+          expiresAt={entry.expiresAt}
+        />
       )}
     </li>
   );

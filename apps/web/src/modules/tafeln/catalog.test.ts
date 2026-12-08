@@ -1,4 +1,4 @@
-import type { TafelDataSnapshot } from "@ibso/shared";
+import type { ContributedTafel, TafelDataSnapshot } from "@ibso/shared";
 import { describe, expect, it, vi } from "vitest";
 import { EMPTY_TAFEL_DATA, fetchTafelData } from "./api";
 import {
@@ -454,5 +454,72 @@ describe("Tafeln-Katalog & Daten-Tafeln", () => {
         },
       ]),
     ).toBeNull();
+  });
+
+  it("mischt beigesteuerte 24-h-Tafeln (S/M/L) und Ranglisten-Daten-Tafeln ein und blendet abgelaufene aus", () => {
+    const contributions: ContributedTafel[] = [
+      {
+        kind: "custom",
+        id: "coins:tafel:1",
+        format: "s",
+        text: "Kleine Durchsage",
+        buyerName: "Tom",
+        design: { color: "green", pattern: "stripes", icon: "star" },
+        expiresAt: "2026-12-08T12:00:00.000Z",
+        href: "/muenztafel",
+      },
+      {
+        kind: "custom",
+        id: "coins:tafel:2",
+        format: "m",
+        text: "Abgelaufene M-Tafel",
+        buyerName: "Grill",
+        design: { color: "alert", pattern: "dots", icon: "flame" },
+        expiresAt: "2026-12-07T11:59:59.000Z",
+        href: "/muenztafel",
+      },
+      {
+        kind: "ranking",
+        id: "coins:rangliste",
+        format: "l",
+        kicker: "Münztafel",
+        title: "Coin-Rangliste",
+        rows: [
+          { rank: 1, name: "Grill", value: "90 Coins", slug: "grill" },
+          { rank: 2, name: "Tom", value: "30 Coins", slug: "tom" },
+        ],
+        href: "/muenztafel",
+      },
+    ];
+
+    const catalog = buildTafelnByFormat(EMPTY_TAFEL_DATA, {
+      now: SAMPLE_DATE,
+      availableRoutes: new Set(["/", "/ui", "/muenztafel"]),
+      contributions,
+    });
+
+    expect(catalog.s[0]?.id).toBe("contrib:coins:tafel:1");
+    expect(
+      catalog.m.some((entry) => entry.id === "contrib:coins:tafel:2"),
+    ).toBe(false);
+    expect(catalog.l[0]?.id).toBe("contrib:coins:rangliste");
+
+    const laufband = buildLaufbandItems(catalog);
+    expect(laufband.map((item) => item.id).slice(0, 2)).toEqual([
+      "contrib:coins:tafel:1",
+      "contrib:coins:rangliste",
+    ]);
+    expect(laufband[1]?.text).toContain("#1 Grill (90 Coins)");
+    expect(laufband[1]?.text).toContain("#2 Tom (30 Coins)");
+
+    // Nach Ablauf der 24 Stunden verschwindet auch die S-Tafel.
+    const expiredCatalog = buildTafelnByFormat(EMPTY_TAFEL_DATA, {
+      now: new Date("2026-12-08T12:00:01.000Z"),
+      availableRoutes: new Set(["/", "/ui", "/muenztafel"]),
+      contributions,
+    });
+    expect(
+      expiredCatalog.s.some((entry) => entry.id === "contrib:coins:tafel:1"),
+    ).toBe(false);
   });
 });

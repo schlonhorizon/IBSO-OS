@@ -1,6 +1,12 @@
-import { coinRules, type SessionProfile } from "@ibso/shared";
+import {
+  type ContributedTafel,
+  coinRules,
+  normalizeTafelDesign,
+  normalizeTafelFormat,
+  type SessionProfile,
+} from "@ibso/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, Megaphone, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -10,9 +16,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useLocation, useMatch } from "react-router";
+import { useLocation, useMatch } from "react-router";
 import { sessionQueryKey } from "../../core/auth/gate";
 import { FeedActionContext } from "../../core/feed-action";
+import { useRegisterTafelContributions } from "../../core/tafel-slot";
 import { Button } from "../../ui";
 import { CoinAccount } from "./account";
 import {
@@ -314,6 +321,49 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("ibso:feed-post-created", onPostCreated);
   }, [queryClient]);
 
+  // 6. Eigene 24-h-Tafeln und Rangliste über den Kern-Slot an das Tafeln-Modul melden
+  const contributedTafeln = useMemo<readonly ContributedTafel[]>(() => {
+    const board = boardQuery.data;
+    if (!board) return [];
+    const list: ContributedTafel[] = [];
+
+    for (const spotlight of board.spotlights) {
+      if (!spotlight.text || !spotlight.expiresAt) continue;
+      list.push({
+        kind: "custom",
+        id: `coins:tafel:${spotlight.id}`,
+        format: normalizeTafelFormat(spotlight.format),
+        text: spotlight.text,
+        buyerName: spotlight.name,
+        buyerSlug: spotlight.slug,
+        design: normalizeTafelDesign(spotlight.design),
+        expiresAt: spotlight.expiresAt,
+        href: "/muenztafel",
+      });
+    }
+
+    if (board.ranking.length > 0) {
+      list.push({
+        kind: "ranking",
+        id: "coins:rangliste",
+        format: "l",
+        kicker: "Münztafel",
+        title: "Coin-Rangliste",
+        rows: board.ranking.slice(0, 5).map((entry, index) => ({
+          rank: index + 1,
+          name: entry.name,
+          value: `${entry.earned} Coins`,
+          slug: entry.slug,
+        })),
+        href: "/muenztafel",
+      });
+    }
+
+    return list;
+  }, [boardQuery.data]);
+
+  useRegisterTafelContributions("coins", contributedTafeln);
+
   const value = useMemo<CoinsContextValue>(
     () => ({ board: boardQuery.data, tafelnEnabled, progress, visible }),
     [boardQuery.data, tafelnEnabled, progress, visible],
@@ -328,50 +378,6 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
         <ConfettiCelebration onDismiss={() => setShowConfetti(false)} />
       )}
     </CoinsContext.Provider>
-  );
-}
-
-export function CoinSpotlightStrip() {
-  const { board, tafelnEnabled } = useContext(CoinsContext);
-  const spotlight = board?.spotlights[0];
-
-  if (!tafelnEnabled || !spotlight?.text) {
-    return null;
-  }
-
-  return (
-    <aside
-      className="coin-spotlight-strip"
-      aria-label="Gebuchte IBSO-Tafel"
-      data-coin-own-render=""
-    >
-      <div className="coin-spotlight-strip__inner">
-        <div className="flex min-w-0 items-center gap-2 font-mono text-xs">
-          <Megaphone
-            className="h-4 w-4 shrink-0 text-orange"
-            strokeWidth={2.25}
-            aria-hidden="true"
-          />
-          <span className="shrink-0 font-bold uppercase tracking-[0.08em] text-neon">
-            {spotlight.name}:
-          </span>
-          <span className="min-w-0 wrap-anywhere font-sans text-sm font-bold text-white">
-            {spotlight.text}
-          </span>
-        </div>
-        <Link
-          to="/muenztafel"
-          className="inline-flex shrink-0 items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-[0.08em] text-neon hover:text-white"
-        >
-          <Award
-            className="h-3.5 w-3.5"
-            strokeWidth={2.25}
-            aria-hidden="true"
-          />
-          <span>Münztafel</span>
-        </Link>
-      </div>
-    </aside>
   );
 }
 

@@ -95,6 +95,13 @@
   --tafel-stripe-dark: rgb(0 0 0 / 0.035);
   --tafel-scanline: rgb(255 102 0 / 0.09);
   --tafel-outline-pink: #b8327f;
+  --tafel-pattern-light: rgb(255 255 255 / 0.12);
+  --tafel-pattern-light-strong: rgb(255 255 255 / 0.14);
+  --tafel-pattern-dark: rgb(0 0 0 / 0.08);
+  --tafel-pattern-dark-strong: rgb(0 0 0 / 0.14);
+  --tafel-pattern-ink: var(--tafel-pattern-light);
+  --tafel-rank-row-bg: rgb(255 255 255 / 0.06);
+  --tafel-rank-row-border: rgb(255 194 122 / 0.28);
 
   /* Leuchteffekte & Filter */
   --tafel-glow-green: 0 0 18px rgb(134 223 152 / 0.45);
@@ -163,6 +170,12 @@
   --tafel-icon-steel-h: 120px;
   --tafel-icon-belt-h: 94px;
   --tafel-icon-compact: 96px;
+  --tafel-custom-icon-s: 28px;
+  --tafel-custom-icon-m: 32px;
+  --tafel-custom-icon-l: 48px;
+  --tafel-rank-trophy: 20px;
+  --tafel-preview-w: 242px;
+  --tafel-preview-l-h: 320px;
 
   /* Dauern & Verzögerungen */
   --tafel-dur-flicker: 0.45s;
@@ -181,6 +194,7 @@
   --tafel-dur-pink: 2.6s;
   --tafel-dur-dots: 2.4s;
   --tafel-dur-blueprint: 4.5s;
+  --tafel-dur-truss: 6s;
   --tafel-dur-gradient: 9s;
   --tafel-dur-dusk: 8s;
   --tafel-delay-glare-0: 0s;
@@ -979,6 +993,368 @@ button.tafel:hover {
   animation: tafel-pan-y var(--tafel-dur-dusk) ease-in-out infinite alternate;
 }
 
+/* ---------- Gestaltete 24-h-Tafeln (alle Kombinationen >= 4,5:1 Kontrast) ---------- */
+.tafel--custom-orange {
+  background: var(--tafel-bg-orange);
+  color: var(--tafel-ink-dark);
+  box-shadow: var(--tafel-glow-orange);
+  --tafel-pattern-ink: var(--tafel-pattern-light-strong);
+}
+
+.tafel--custom-neon {
+  background: var(--tafel-bg-neon);
+  color: var(--tafel-bg-paper);
+  border: var(--tafel-border-mid) solid var(--tafel-neon);
+  box-shadow: var(--tafel-glow-neon);
+  --tafel-pattern-ink: var(--tafel-pattern-light);
+}
+
+.tafel--custom-neon .tafel__bar {
+  background: var(--tafel-bar-accent);
+}
+
+.tafel--custom-green {
+  background: var(--tafel-bg-green);
+  color: var(--tafel-ink-dark);
+  box-shadow: var(--tafel-glow-green);
+  --tafel-pattern-ink: var(--tafel-pattern-dark);
+}
+
+.tafel--custom-yellow {
+  background: var(--tafel-bg-yellow);
+  color: var(--tafel-ink-dark);
+  box-shadow: var(--tafel-glow-yellow);
+  --tafel-pattern-ink: var(--tafel-pattern-dark);
+}
+
+.tafel--custom-blue {
+  background: var(--tafel-bg-accent);
+  color: var(--tafel-ink-dark);
+  box-shadow: var(--tafel-glow-accent);
+  --tafel-pattern-ink: var(--tafel-pattern-light-strong);
+}
+
+.tafel--custom-blueprint {
+  background: var(--tafel-bg-blueprint);
+  color: var(--tafel-ink-light);
+  box-shadow: var(--tafel-glow-blueprint);
+  --tafel-pattern-ink: var(--tafel-pattern-light);
+}
+
+.tafel--custom-alert {
+  background: var(--tafel-bg-alert);
+  color: var(--tafel-ink-light);
+  box-shadow: var(--tafel-glow-alert);
+  --tafel-pattern-ink: var(--tafel-pattern-dark-strong);
+}
+
+.tafel--custom-dusk {
+  background: var(--tafel-bg-dusk);
+  color: var(--tafel-ink-light);
+  border: var(--tafel-border-mid) solid var(--tafel-neon);
+  box-shadow: var(--tafel-glow-dusk);
+  --tafel-pattern-ink: var(--tafel-pattern-light);
+}
+
+.tafel--custom-paper {
+  background: var(--tafel-bg-paper);
+  color: var(--tafel-ink-dark);
+  border: var(--tafel-border-strong) dashed var(--tafel-ink-dark);
+  --tafel-pattern-ink: var(--tafel-pattern-dark);
+}
+
+.tafel--custom-paper .tafel__bar {
+  background: var(--tafel-bar-accent);
+}
+
+.tafel--custom-pink {
+  background: var(--tafel-bg-pink);
+  color: var(--tafel-ink-dark);
+  box-shadow: var(--tafel-glow-pink);
+  --tafel-pattern-ink: var(--tafel-pattern-dark);
+}
+
+/* Muster für gestaltete Tafeln */
+.tafel-pattern--solid::before {
+  background: none;
+  animation: none;
+}
+
+.tafel-pattern--stripes::before {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--tafel-pattern-ink) 0 18px,
+    transparent 18px 36px
+  );
+  animation: tafel-drift-44 var(--tafel-dur-stripes) linear infinite;
+}
+
+.tafel-pattern--grid::before {
+  background:
+    linear-gradient(var(--tafel-pattern-ink) 1px, transparent 1px) 0 0 / 20px
+    20px,
+    linear-gradient(90deg, var(--tafel-pattern-ink) 1px, transparent 1px) 0 0 /
+    20px 20px;
+  animation: tafel-drift-diag-20 var(--tafel-dur-blueprint) linear infinite;
+}
+
+.tafel-pattern--dots::before {
+  background:
+    radial-gradient(var(--tafel-pattern-ink) 2px, transparent 2.5px) 0 0 / 18px
+    18px;
+  animation: tafel-rise-18 var(--tafel-dur-dots) linear infinite;
+}
+
+.tafel-pattern--scanlines::before {
+  background: repeating-linear-gradient(
+    0deg,
+    var(--tafel-pattern-ink) 0 2px,
+    transparent 2px 4px
+  );
+  animation: tafel-scan var(--tafel-dur-scan) linear infinite;
+}
+
+.tafel-pattern--truss::before {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      var(--tafel-pattern-ink) 0 2px,
+      transparent 2px 26px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      var(--tafel-pattern-ink) 0 2px,
+      transparent 2px 26px
+    );
+  animation: tafel-drift-diag-26 var(--tafel-dur-truss) linear infinite;
+}
+
+/* Inhalt der gestalteten 24-h-Tafel */
+.tafel__custom-row {
+  display: flex;
+  align-items: center;
+  gap: var(--tafel-space-md);
+  min-width: 0;
+}
+
+.tafel__custom-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tafel__custom-icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.tafel__custom-icon--s {
+  width: var(--tafel-custom-icon-s);
+  height: var(--tafel-custom-icon-s);
+}
+
+.tafel__custom-icon--m {
+  width: var(--tafel-custom-icon-m);
+  height: var(--tafel-custom-icon-m);
+}
+
+.tafel__custom-icon--l {
+  width: var(--tafel-custom-icon-l);
+  height: var(--tafel-custom-icon-l);
+}
+
+.tafel__custom-text {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+}
+
+.tafel__custom-text--s {
+  font-size: 0.9375rem;
+  line-height: 1.18;
+  -webkit-line-clamp: 3;
+}
+
+.tafel__custom-text--m {
+  font-size: 1.1875rem;
+  line-height: 1.18;
+  -webkit-line-clamp: 4;
+}
+
+.tafel__custom-text--l {
+  font-size: 1.4375rem;
+  line-height: 1.16;
+  -webkit-line-clamp: 5;
+}
+
+.tafel__custom-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tafel-space-sm);
+  padding-top: var(--tafel-space-xs);
+  border-top: var(--tafel-border-mid) solid currentColor;
+  width: 100%;
+}
+
+.tafel__custom-meta--center {
+  justify-content: center;
+}
+
+/* ---------- Daten-Tafel Rangliste (Münztafel) ---------- */
+.tafel--ranking {
+  gap: var(--tafel-space-sm);
+  padding: var(--tafel-space-card);
+}
+
+.tafel-ranking__trophy {
+  flex: none;
+  width: var(--tafel-rank-trophy);
+  height: var(--tafel-rank-trophy);
+  color: var(--tafel-neon);
+}
+
+.tafel-ranking__title {
+  font-family: var(--font);
+  font-weight: 900;
+  font-stretch: 120%;
+  font-size: 1.1875rem;
+  line-height: 1.05;
+  text-transform: uppercase;
+  color: var(--tafel-bg-paper);
+}
+
+.tafel-ranking__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tafel-space-xs);
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tafel-ranking__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--tafel-space-xs);
+  padding: var(--tafel-space-3xs) var(--tafel-space-sm);
+  background: var(--tafel-rank-row-bg);
+  border-left: var(--tafel-border-mid) solid var(--tafel-rank-row-border);
+  font-size: 0.8125rem;
+  line-height: 1.15;
+}
+
+.tafel-ranking__rank {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--tafel-neon);
+}
+
+.tafel-ranking__name {
+  font-weight: 800;
+  color: var(--tafel-bg-paper);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tafel-ranking__value {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 0.75rem;
+  color: var(--tafel-neon);
+  white-space: nowrap;
+}
+
+/* ---------- Live-Vorschau im Gestaltungsdialog & Farb-/Muster-Kacheln ---------- */
+.tafel-preview-shell {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: var(--tafel-space-md);
+  background: var(--tafel-mast-steel);
+  border: var(--tafel-border-mid) solid var(--tafel-mast-edge);
+}
+
+.tafel-preview-stage {
+  position: relative;
+  width: min(100%, var(--tafel-preview-w));
+  overflow: hidden;
+}
+
+.tafel-preview-stage--s {
+  height: var(--tafel-slot-s-h);
+}
+
+.tafel-preview-stage--m {
+  height: var(--tafel-slot-m-h);
+}
+
+.tafel-preview-stage--l {
+  height: var(--tafel-preview-l-h);
+}
+
+.tafel-swatch--orange {
+  background: var(--tafel-bg-orange);
+  color: var(--tafel-ink-dark);
+}
+
+.tafel-swatch--neon {
+  background: var(--tafel-bg-neon);
+  color: var(--tafel-bg-paper);
+}
+
+.tafel-swatch--green {
+  background: var(--tafel-bg-green);
+  color: var(--tafel-ink-dark);
+}
+
+.tafel-swatch--yellow {
+  background: var(--tafel-bg-yellow);
+  color: var(--tafel-ink-dark);
+}
+
+.tafel-swatch--blue {
+  background: var(--tafel-bg-accent);
+  color: var(--tafel-ink-dark);
+}
+
+.tafel-swatch--blueprint {
+  background: var(--tafel-bg-blueprint);
+  color: var(--tafel-ink-light);
+}
+
+.tafel-swatch--alert {
+  background: var(--tafel-bg-alert);
+  color: var(--tafel-ink-light);
+}
+
+.tafel-swatch--dusk {
+  background: var(--tafel-bg-dusk);
+  color: var(--tafel-ink-light);
+}
+
+.tafel-swatch--paper {
+  background: var(--tafel-bg-paper);
+  color: var(--tafel-ink-dark);
+}
+
+.tafel-swatch--pink {
+  background: var(--tafel-bg-pink);
+  color: var(--tafel-ink-dark);
+}
+
 /* ---------- Handy & schmale Fenster: Laufband unter dem Kopf ---------- */
 .tafel-laufband {
   display: block;
@@ -1233,6 +1609,7 @@ button.tafel-laufband__chip:hover {
 /* ---------- Bewegung reduzieren: keine Wechsel, kein Flackern, kein Laufband-Scrollen ---------- */
 @media (prefers-reduced-motion: reduce) {
   .tafel::before,
+  .tafel.tafel--custom::before,
   .tafel__glare,
   .tafel__flash,
   .tafel-laufband__track {

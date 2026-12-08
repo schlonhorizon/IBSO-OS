@@ -29,14 +29,26 @@ function hasBlockingDialog(): boolean {
 }
 
 export function TafelEinblendung() {
-  const { enabled, isWide, reducedMotion, data, availableRoutes } = useTafeln();
+  const {
+    enabled,
+    isWide,
+    reducedMotion,
+    data,
+    contributions,
+    availableRoutes,
+  } = useTafeln();
   const [open, setOpen] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<TafelEntry | null>(null);
   const triggeredRef = useRef(false);
 
   const catalog = useMemo(
-    () => buildTafelnByFormat(data, { availableRoutes }),
-    [data, availableRoutes],
+    () =>
+      buildTafelnByFormat(data, {
+        now: new Date(),
+        availableRoutes,
+        contributions,
+      }),
+    [data, availableRoutes, contributions],
   );
   const catalogRef = useRef(catalog);
   catalogRef.current = catalog;

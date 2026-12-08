@@ -1,7 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
-import { Award, Megaphone, ShoppingBag, Trophy } from "lucide-react";
+import {
+  normalizeTafelDesign,
+  normalizeTafelFormat,
+  type SessionProfile,
+} from "@ibso/shared";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Award, Megaphone, Palette, ShoppingBag, Trophy } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
+import { sessionQueryKey } from "../../core/auth/gate";
+import { TafelPreview } from "../../core/tafel-slot";
 import {
   Avatar,
   Badge,
@@ -17,6 +24,7 @@ import {
   StatItem,
 } from "../../ui";
 import { type Board, coinKeys, fetchBoard } from "./api";
+import { TafelEditorDialog, tafelFormatLabel } from "./tafel-editor";
 
 type SortMode = "earned" | "balance";
 
@@ -42,6 +50,9 @@ function cosmeticMap(cosmetics: Board["cosmetics"]) {
 
 export function BoardPage() {
   const [sortBy, setSortBy] = useState<SortMode>("earned");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const profile =
+    useQueryClient().getQueryData<SessionProfile>(sessionQueryKey);
   const board = useQuery({
     queryKey: coinKeys.board,
     queryFn: fetchBoard,
@@ -225,40 +236,80 @@ export function BoardPage() {
 
             {board.data.spotlights.length ? (
               <div className="grid gap-4 md:grid-cols-2">
-                {board.data.spotlights.map((spotlight) => (
-                  <article
-                    key={spotlight.id}
-                    className="border-[length:var(--border)] border-orange bg-bg p-4 fx-shadow-hard-accent"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs font-bold uppercase tracking-[0.08em] text-accent">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Award
-                          className="h-3.5 w-3.5"
-                          strokeWidth={2.25}
-                          aria-hidden="true"
-                        />
-                        Durchsage von{" "}
-                        <Link
-                          to={`/profil/${encodeURIComponent(spotlight.slug)}`}
-                          className="underline"
-                        >
-                          {spotlight.name}
-                        </Link>
-                      </span>
-                      {spotlight.expiresAt && (
-                        <time
-                          dateTime={spotlight.expiresAt}
-                          className="text-fg-dim"
-                        >
-                          Bis {dateFormat.format(new Date(spotlight.expiresAt))}
-                        </time>
+                {board.data.spotlights.map((spotlight) => {
+                  const format = normalizeTafelFormat(spotlight.format);
+                  const design = normalizeTafelDesign(spotlight.design);
+                  const isOwn = profile?.slug === spotlight.slug;
+                  return (
+                    <article
+                      key={spotlight.id}
+                      className="space-y-3 border-[length:var(--border)] border-orange bg-bg p-4 fx-shadow-hard-accent"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs font-bold uppercase tracking-[0.08em] text-accent">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Award
+                            className="h-3.5 w-3.5"
+                            strokeWidth={2.25}
+                            aria-hidden="true"
+                          />
+                          <Link
+                            to={`/profil/${encodeURIComponent(spotlight.slug)}`}
+                            className="underline"
+                          >
+                            {spotlight.name}
+                          </Link>
+                          <span>· {tafelFormatLabel(format)}</span>
+                        </span>
+                        {spotlight.expiresAt && (
+                          <time
+                            dateTime={spotlight.expiresAt}
+                            className="text-fg-dim"
+                          >
+                            Bis{" "}
+                            {dateFormat.format(new Date(spotlight.expiresAt))}
+                          </time>
+                        )}
+                      </div>
+                      <TafelPreview
+                        format={format}
+                        text={spotlight.text ?? ""}
+                        buyerName={spotlight.name}
+                        design={design}
+                      />
+                      {isOwn && (
+                        <div className="flex justify-end">
+                          <Button
+                            size="sm"
+                            variant="default"
+                            type="button"
+                            onClick={() => setEditingId(spotlight.id)}
+                          >
+                            <Palette
+                              className="h-3.5 w-3.5"
+                              strokeWidth={2.25}
+                              aria-hidden="true"
+                            />
+                            Tafel gestalten
+                          </Button>
+                        </div>
                       )}
-                    </div>
-                    <p className="mt-3 wrap-anywhere text-lg font-black font-wide uppercase leading-snug text-fg">
-                      {spotlight.text}
-                    </p>
-                  </article>
-                ))}
+                      {isOwn && editingId === spotlight.id && (
+                        <TafelEditorDialog
+                          open
+                          onOpenChange={(next) => {
+                            if (!next) setEditingId(null);
+                          }}
+                          entryId={spotlight.id}
+                          format={format}
+                          buyerName={spotlight.name}
+                          initialText={spotlight.text ?? ""}
+                          initialDesign={design}
+                          expiresAt={spotlight.expiresAt}
+                        />
+                      )}
+                    </article>
+                  );
+                })}
               </div>
             ) : (
               <EmptyState
