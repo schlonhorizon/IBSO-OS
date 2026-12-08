@@ -246,11 +246,11 @@ function skinRoutes(db: AppDatabase) {
             403,
           );
         }
-        await c.var.emit("profile.updated", {
+        await c.var.emit("profile.skin_changed", {
           actorId: profile.id,
           subjectType: "profile",
           subjectId: profile.id,
-          data: { field: "skin", skin },
+          data: { skin },
         });
         return c.json({
           selected: skin,

@@ -17,11 +17,13 @@ import {
   type PurchaseInput,
   personalTextMaxLength,
   profileFrames,
+  skinProducts,
   type TafelDesign,
   tafelTextMaxLength,
   titleForEarned,
 } from "@ibso/shared";
 import { and, asc, desc, eq, gt, gte, sql } from "drizzle-orm";
+import { listUnlockedSkins, unlockSkin } from "../../core/skins.ts";
 import type { AppDatabase } from "../../db/client.ts";
 import {
   events,
@@ -425,6 +427,11 @@ function loginEffectId(item: typeof shopItems.$inferSelect) {
   return item.kind === "login-effect" ? item.id : null;
 }
 
+function skinProductId(item: typeof shopItems.$inferSelect) {
+  if (item.kind !== "skin") return undefined;
+  return skinProducts.find(({ id }) => id === item.value)?.id;
+}
+
 function readInventory(db: LedgerReader, profileId: number) {
   return db
     .select({ entry: inventory, item: shopItems })
@@ -490,6 +497,7 @@ export function readShop(
     }
   >();
   const permanentEffects = new Set<string>();
+  const unlockedSkins = new Set(listUnlockedSkins(db, profileId));
   for (const entry of readInventory(db, profileId)) {
     if (!stillOwned(entry, now)) continue;
     const itemId = loginEffectId(entry.item) ?? entry.item.id;
@@ -512,14 +520,16 @@ export function readShop(
     .filter(
       (item) =>
         item.kind !== "confetti" &&
+        (item.kind !== "skin" || skinProductId(item) !== undefined) &&
         (item.kind !== "login-effect" ||
           Object.hasOwn(loginEffectProducts, item.id)),
     )
     .map((item) => {
       const owned = ownedEntries.get(item.id);
+      const skinId = skinProductId(item);
       return {
         ...item,
-        owned: Boolean(owned),
+        owned: skinId ? unlockedSkins.has(skinId) : Boolean(owned),
         ownsPermanentEffect: permanentEffects.has(item.id),
         ownedEntryId: owned?.id ?? null,
         ownedText: owned?.text ?? null,
@@ -720,9 +730,11 @@ export function purchaseItem(
         .from(shopItems)
         .where(eq(shopItems.id, itemId))
         .get();
+      const skinId = item && skinProductId(item);
       if (
         !item ||
         item.kind === "confetti" ||
+        (item.kind === "skin" && !skinId) ||
         (item.kind === "login-effect" &&
           !Object.hasOwn(loginEffectProducts, item.id)) ||
         !Number.isSafeInteger(item.price) ||
@@ -742,6 +754,7 @@ export function purchaseItem(
       const price = mode ? coinRules.prices.loginEffect[mode] : item.price;
       const purchasedAt = new Date(nowMs).toISOString();
       if (
+        (skinId && listUnlockedSkins(tx, profileId).includes(skinId)) ||
         readInventory(tx, profileId).some(
           (entry) =>
             (loginEffectId(entry.item) ?? entry.item.id) === item.id &&
@@ -752,7 +765,9 @@ export function purchaseItem(
         throw new CoinError(
           409,
           "item_owned",
-          "Der Artikel befindet sich bereits im Inventar.",
+          skinId
+            ? "Dieser Skin ist bereits freigeschaltet."
+            : "Der Artikel befindet sich bereits im Inventar.",
         );
       }
       const cleanedText =
@@ -790,6 +805,7 @@ export function purchaseItem(
         .get();
       if (isCosmetic(item.kind))
         setEquipped(tx, profileId, id, item.kind, true);
+      if (skinId) unlockSkin(tx, profileId, skinId);
       return { id };
     },
     { behavior: "immediate" },

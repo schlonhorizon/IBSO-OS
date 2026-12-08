@@ -3,6 +3,7 @@ import {
   type LoginProfile,
   rudolfSlug,
   type SessionProfile,
+  skinProducts,
 } from "@ibso/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Moon, Sun } from "lucide-react";
@@ -30,6 +31,7 @@ import {
   updatePin,
 } from "../api";
 import { useTheme } from "../theme";
+import { WinterSkinSnow } from "./winter-skin-snow";
 
 export const loginProfilesQueryKey = ["login-profiles"];
 const lastProfileKey = "ibso.last-profile";
@@ -63,10 +65,11 @@ export function AccessFrame({
   return (
     <main
       data-skin={skin}
-      className="mx-auto flex min-h-dvh w-full max-w-[var(--auth-width)] flex-col justify-center gap-6 px-4 py-6 sm:px-6 sm:py-8"
+      className="auth-skin-frame mx-auto flex min-h-dvh w-full max-w-[var(--auth-width)] flex-col justify-center gap-6 px-4 py-6 sm:px-6 sm:py-8"
     >
-      <header className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 border-b-[length:var(--border)] border-neon pb-4">
-        <div className="flex items-center gap-2 font-mono text-sm font-bold text-fg-dim">
+      {skin === "winterdienst" && <WinterSkinSnow key={theme} />}
+      <header className="skin-titlebar grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 border-b-[length:var(--border)] border-neon pb-4">
+        <div className="flex items-center gap-2 font-mono text-sm font-bold text-[color:var(--skin-title-ink,var(--text-dim))]">
           <span className="bg-orange px-2 py-1 font-sans font-black font-wider text-on-orange">
             IBSO
           </span>
@@ -136,11 +139,11 @@ export function LoginScreen({
           <div className="grid items-start gap-6 md:grid-cols-[var(--auth-side-width)_minmax(0,1fr)] md:gap-8">
             <section
               aria-labelledby="profile-heading"
-              className="min-w-0 space-y-3"
+              className="auth-profile-picker min-w-0 space-y-3"
             >
               <h2
                 id="profile-heading"
-                className="font-mono text-xs font-bold uppercase tracking-widest text-fg-dim"
+                className="auth-profile-title font-mono text-xs font-bold uppercase tracking-widest text-[color:var(--skin-profile-ink,var(--text-dim))]"
               >
                 Profil auswählen
               </h2>
@@ -282,6 +285,7 @@ function LoginPin({
     >
       <PinPad
         autoFocus
+        inheritTheme={skinProducts.some(({ id }) => id === profile.skin)}
         ref={panel}
         label={`PIN für ${profile.name}`}
         value={pin}

@@ -10,6 +10,7 @@ export type EventType =
   | "planer.plan_deleted"
   | "profile.created"
   | "profile.updated"
+  | "profile.skin_changed"
   | "session.started"
   | "auth.failed"
   | "tafel.viewed"

@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
+import { ownSkinsQueryKey } from "../../core/api";
 import { sessionQueryKey } from "../../core/auth/gate";
 import { TafelPreview } from "../../core/tafel-slot";
 import {
@@ -76,7 +77,7 @@ import {
 } from "./print";
 import { TafelEditorDialog, tafelFormatLabel } from "./tafel-editor";
 
-type ShopFilter = "all" | "cosmetic" | "download" | "print" | "effect";
+type ShopFilter = "all" | "cosmetic" | "download" | "print" | "effect" | "skin";
 type ShopBuyer = ShopData["buyer"];
 
 const previewDate = new Intl.DateTimeFormat("de-DE", { dateStyle: "long" });
@@ -87,6 +88,7 @@ const filterOptions: ReadonlyArray<{ value: ShopFilter; label: string }> = [
   { value: "download", label: "Downloads" },
   { value: "print", label: "Drucksachen" },
   { value: "effect", label: "Effekte" },
+  { value: "skin", label: "Anmelde-Skins" },
 ];
 
 const kindLabels: Record<ShopKind, string> = {
@@ -97,6 +99,7 @@ const kindLabels: Record<ShopKind, string> = {
   print: "Druckvorlage",
   confetti: "Login-Effekt",
   "login-effect": "Login-Effekt",
+  skin: "Anmelde-Skin",
   spotlight: "Tafel · 24 h",
 };
 
@@ -178,6 +181,23 @@ function ShopPreview({
   spotlightText: string;
   spotlightDesign: TafelDesign;
 }) {
+  if (item.kind === "skin" && item.value) {
+    return (
+      <div className="skin-preview" data-skin={item.value} aria-hidden="true">
+        <div className="skin-preview-panel">
+          <div className="skin-titlebar">Anmeldung</div>
+          <div className="skin-preview-keys">
+            {[1, 2, 3, 4, 5, 6].map((key) => (
+              <span className="pinpad-keycap" key={key}>
+                {key}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (item.kind === "spotlight") {
     return (
       <TafelPreview
@@ -449,6 +469,7 @@ function ShopCard({
     design: TafelDesign;
   } | null>(null);
   const toast = useOptionalToast();
+  const queryClient = useQueryClient();
   const template =
     item.kind === "download"
       ? resolveGraphicTemplate(item.id, item.value)
@@ -479,6 +500,9 @@ function ShopCard({
         loginEffectMode,
       }),
     (created) => {
+      if (item.kind === "skin") {
+        void queryClient.invalidateQueries({ queryKey: ownSkinsQueryKey });
+      }
       const boughtText = cleanTafelText(text);
       setText("");
       toast?.toast({
@@ -681,7 +705,7 @@ function ShopCard({
                     strokeWidth={2.5}
                     aria-hidden="true"
                   />
-                  Im Inventar
+                  {item.kind === "skin" ? "Freigeschaltet" : "Im Inventar"}
                 </>
               ) : buy.isPending ? (
                 "Wird verbucht …"
@@ -689,6 +713,11 @@ function ShopCard({
                 "Kaufen"
               )}
             </Button>
+          )}
+          {item.owned && item.kind === "skin" && (
+            <p className="text-sm text-fg-dim">
+              Aktivierung im Profilmenü unter „Anmelde-Skin“.
+            </p>
           )}
           {item.owned && isPersonalizedDownload && (
             <Button

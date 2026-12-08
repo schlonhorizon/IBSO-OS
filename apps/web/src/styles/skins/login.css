@@ -1,0 +1,143 @@
+@layer components {
+  .skin-preview {
+    display: grid;
+    padding: var(--space-2);
+    border: var(--border-thin) solid var(--line);
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .skin-preview-panel {
+    width: min(100%, calc(var(--space-8) * 3));
+    justify-self: center;
+    border: var(--border) solid var(--line);
+    font: 700 var(--text-xs) / 1.5 var(--mono);
+  }
+
+  .skin-preview-keys {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--border);
+    padding: var(--space-1);
+  }
+
+  .skin-preview-keys .pinpad-keycap {
+    min-height: var(--space-3);
+    font-size: var(--text-sm);
+  }
+
+  :is([data-skin="amtsstube"], [data-skin="winterdienst"]) {
+    &.auth-skin-frame {
+      --skin-display-error: #ff9c9c;
+      --skin-display-success: #9cf0b7;
+
+      position: relative;
+      isolation: isolate;
+      color: var(--text);
+    }
+
+    &.auth-skin-frame::before {
+      position: fixed;
+      z-index: -2;
+      inset: 0;
+      background: var(--bg);
+      content: "";
+    }
+
+    & .skin-titlebar {
+      position: relative;
+      padding: var(--space-1) var(--space-2);
+      border: var(--border) solid var(--line);
+      background: var(--skin-title);
+      color: var(--skin-title-ink);
+      box-shadow: var(--skin-panel-shadow);
+    }
+
+    & .skin-titlebar button {
+      --text: var(--skin-title-ink);
+    }
+
+    & .skin-titlebar button:focus-visible {
+      outline-color: var(--skin-title-ink);
+    }
+
+    & :is(.pinpad, .skin-preview-panel) {
+      background: var(--surface);
+      box-shadow: var(--skin-panel-shadow);
+    }
+
+    & .pinpad-display {
+      background: var(--skin-display);
+    }
+
+    &
+      .pinpad:is([data-pin-status="error"], [data-pin-status="locked"])
+      .pinpad-display {
+      border-color: var(--skin-display-error);
+      color: var(--skin-display-error);
+    }
+
+    & .pinpad[data-pin-status="success"] .pinpad-display {
+      color: var(--skin-display-success);
+    }
+
+    & .pinpad-key {
+      background: var(--skin-relief-dark);
+    }
+
+    & .pinpad-keycap {
+      border-color: var(--skin-relief-dark);
+      border-top-color: var(--skin-relief-light);
+      border-left-color: var(--skin-relief-light);
+      background: var(--skin-key-face);
+    }
+
+    & .pinpad-key:not(:disabled):is(:hover, :focus-visible) .pinpad-keycap {
+      color: var(--skin-key-ink-hover);
+    }
+
+    &
+      .pinpad-key:not(:disabled):is(:active, [data-pressed="true"])
+      .pinpad-keycap {
+      color: var(--on-orange);
+    }
+
+    & .pinpad-truss {
+      background: var(--skin-relief-dark);
+    }
+  }
+
+  .winter-skin-snow {
+    position: fixed;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+    opacity: var(--winter-snow-opacity);
+  }
+
+  [data-skin="winterdienst"] .skin-titlebar {
+    padding-block-start: var(--space-2);
+  }
+
+  [data-skin="winterdienst"] .skin-titlebar::before {
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--space-1);
+    background: var(--winter-chain) 0 0 / var(--space-4) var(--space-1);
+    pointer-events: none;
+    content: "";
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .auth-skin-frame[data-skin="winterdienst"] .skin-titlebar::before {
+      animation: winter-chain-pulse var(--winter-chain-cycle) ease-in-out
+        infinite;
+    }
+  }
+
+  @keyframes winter-chain-pulse {
+    50% {
+      opacity: 0.62;
+    }
+  }
+}

@@ -8,12 +8,26 @@ export interface SkinInfo {
   description: string;
 }
 
+export const skinProducts = [
+  {
+    id: "amtsstube",
+    name: "Amtsstube",
+    description: "Anmeldefenster mit Reliefrahmen nach Dienststellenstandard.",
+  },
+  {
+    id: "winterdienst",
+    name: "Winterdienst",
+    description: "Anmeldebereich für Dienststellen mit Heizungsausfall.",
+  },
+] as const satisfies readonly SkinInfo[];
+
 export const skins = [
   {
     id: defaultSkinId,
     name: "Standard",
     description: "Der amtliche Regelfall. Keine besonderen Vorkommnisse.",
   },
+  ...skinProducts,
 ] as const satisfies readonly SkinInfo[];
 
 export type SkinId = string;

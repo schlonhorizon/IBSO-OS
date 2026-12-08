@@ -3,6 +3,7 @@ import {
   loginEffectProducts,
   type PersonalField,
   personalTextMaxLength,
+  skinProducts,
 } from "@ibso/shared";
 import type { AppDatabase } from "../../db/client.ts";
 import { shopItems } from "./schema.ts";
@@ -155,6 +156,13 @@ const catalog = [
     price: coinRules.prices.loginEffect.once,
     kind: "login-effect" as const,
     value: id,
+    personal: null,
+  })),
+  ...skinProducts.map((skin) => ({
+    ...skin,
+    price: coinRules.prices[skin.id],
+    kind: "skin" as const,
+    value: skin.id,
     personal: null,
   })),
   {
