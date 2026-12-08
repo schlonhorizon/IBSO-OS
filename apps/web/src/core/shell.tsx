@@ -33,6 +33,7 @@ import {
 import { AppLauncher } from "./app-launcher";
 import { ErrorBoundary } from "./error-boundary";
 import { MainframeStatus } from "./mainframe-status";
+import { TafelSlotProvider } from "./tafel-slot";
 import { useTheme } from "./theme";
 
 export const MAX_INLINE_NAV_ITEMS = 6;
@@ -826,12 +827,16 @@ export function Shell({
     </div>
   );
 
-  return providers.reduceRight<ReactNode>(
-    (acc, { id, Provider }) => (
-      <Provider key={id} availableRoutes={resolvedRoutes}>
-        {acc}
-      </Provider>
-    ),
-    shellTree,
+  return (
+    <TafelSlotProvider>
+      {providers.reduceRight<ReactNode>(
+        (acc, { id, Provider }) => (
+          <Provider key={id} availableRoutes={resolvedRoutes}>
+            {acc}
+          </Provider>
+        ),
+        shellTree,
+      )}
+    </TafelSlotProvider>
   );
 }

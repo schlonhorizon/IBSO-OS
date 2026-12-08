@@ -12,7 +12,8 @@ import {
   STATIC_FALLBACK_BY_FORMAT,
   selectTafelForSlot,
   type TafelEntry,
-  type TafelId,
+  type TafelEntryId,
+  type TafelFormat,
   type TafelSlotKey,
 } from "../catalog";
 import { useTafeln } from "../state";
@@ -25,7 +26,7 @@ interface SlotRuntime {
   step: number;
   cycle: number;
   due: number;
-  currentId: TafelId | null;
+  currentId: TafelEntryId | null;
   flickerKey: number;
 }
 
@@ -72,10 +73,13 @@ function findEntryForSlot(
   catalog: ReturnType<typeof buildTafelnByFormat>,
   key: TafelSlotKey,
   slot: SlotRuntime,
-  partnerId: TafelId | null,
+  partnerId: TafelEntryId | null,
+  nowMs: number,
 ): TafelEntry {
   const format = SLOT_FORMAT[key];
-  const list = catalog[format].filter(hasTafelEntryData);
+  const list = catalog[format].filter((entry) =>
+    hasTafelEntryData(entry, nowMs),
+  );
   if (slot.currentId !== null) {
     const match = list.find((entry) => entry.id === slot.currentId);
     if (match) {
@@ -88,22 +92,104 @@ function findEntryForSlot(
   );
 }
 
-export function TafelMasten() {
-  const { enabled, isWide, reducedMotion, data, availableRoutes } = useTafeln();
-  const [seriesSeed, setSeriesSeed] = useState(0);
+function hasExpiredCustomEntry(
+  catalog: ReturnType<typeof buildTafelnByFormat>,
+  nowMs: number,
+): boolean {
+  for (const format of ["s", "m", "l"] as const) {
+    for (const entry of catalog[format]) {
+      if ("kind" in entry && entry.kind === "custom") {
+        const expiresMs = Date.parse(entry.expiresAt);
+        if (!Number.isFinite(expiresMs) || expiresMs <= nowMs) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
 
-  const catalog = useMemo(
-    () =>
-      buildTafelnByFormat(data, {
-        availableRoutes,
-        pickSeriesIndex: (length) => (length > 0 ? seriesSeed % length : 0),
-      }),
-    [data, availableRoutes, seriesSeed],
-  );
+export function TafelMasten() {
+  const {
+    enabled,
+    isWide,
+    reducedMotion,
+    data,
+    contributions,
+    availableRoutes,
+  } = useTafeln();
+  const [seriesSeed, setSeriesSeed] = useState(0);
+  const [expiryTick, setExpiryTick] = useState(0);
+
+  const catalog = useMemo(() => {
+    void expiryTick;
+    return buildTafelnByFormat(data, {
+      now: new Date(),
+      availableRoutes,
+      contributions,
+      pickSeriesIndex: (length) => (length > 0 ? seriesSeed % length : 0),
+    });
+  }, [data, availableRoutes, contributions, seriesSeed, expiryTick]);
 
   const [slots, setSlots] = useState<SlotsState>(() =>
     createInitialSlots(Date.now(), catalog),
   );
+
+  const seenContribIdsRef = useRef<Set<string>>(
+    new Set(
+      [...catalog.s, ...catalog.m, ...catalog.l]
+        .filter((entry) => "kind" in entry)
+        .map((entry) => entry.id),
+    ),
+  );
+
+  useEffect(() => {
+    const newByFormat: Record<TafelFormat, TafelEntryId[]> = {
+      s: [],
+      m: [],
+      l: [],
+    };
+    for (const format of ["s", "m", "l"] as const) {
+      for (const entry of catalog[format]) {
+        if ("kind" in entry && !seenContribIdsRef.current.has(entry.id)) {
+          seenContribIdsRef.current.add(entry.id);
+          newByFormat[format].push(entry.id);
+        }
+      }
+    }
+
+    const formatsWithNew = (["s", "m", "l"] as const).filter(
+      (format) => newByFormat[format].length > 0,
+    );
+    if (formatsWithNew.length === 0) {
+      return;
+    }
+
+    setSlots((prev) => {
+      let changed = false;
+      const next: SlotsState = { ...prev };
+      for (const format of formatsWithNew) {
+        const leftKey = `left-${format}` as TafelSlotKey;
+        const rightKey = `right-${format}` as TafelSlotKey;
+        for (const newId of newByFormat[format]) {
+          if (
+            next[leftKey].currentId === newId ||
+            next[rightKey].currentId === newId
+          ) {
+            continue;
+          }
+          if (!next[leftKey].currentId?.startsWith("contrib:")) {
+            next[leftKey] = { ...next[leftKey], currentId: newId };
+            changed = true;
+          } else if (!next[rightKey].currentId?.startsWith("contrib:")) {
+            next[rightKey] = { ...next[rightKey], currentId: newId };
+            changed = true;
+          }
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [catalog]);
 
   const flickerTimersRef = useRef<
     Partial<Record<TafelSlotKey, ReturnType<typeof setTimeout>>>
@@ -147,18 +233,60 @@ export function TafelMasten() {
 
     const timer = setInterval(() => {
       const now = Date.now();
+      const expired = hasExpiredCustomEntry(catalogRef.current, now);
+      if (expired) {
+        setExpiryTick((tick) => tick + 1);
+      }
+
       const hidden =
         typeof document !== "undefined" ? Boolean(document.hidden) : false;
       const canRotate = enabled && isWide && !reducedMotion && !hidden;
 
       setSlots((prev) => {
-        if (!canRotate) {
-          const anyDue = SLOT_KEYS.some((key) => now >= prev[key].due);
-          return anyDue ? rescheduleSlots(prev, now) : prev;
+        let base = prev;
+        let expiredReplaced = false;
+
+        if (expired) {
+          const cleaned: SlotsState = { ...prev };
+          for (const key of SLOT_KEYS) {
+            const format = SLOT_FORMAT[key];
+            const activeList = catalogRef.current[format].filter((entry) =>
+              hasTafelEntryData(entry, now),
+            );
+            const currentId = cleaned[key].currentId;
+            if (
+              currentId !== null &&
+              !activeList.some((entry) => entry.id === currentId)
+            ) {
+              const partnerId = cleaned[SLOT_PARTNER[key]].currentId;
+              const replacement = selectTafelForSlot(
+                activeList,
+                cleaned[key].step,
+                partnerId,
+              );
+              cleaned[key] = {
+                ...cleaned[key],
+                currentId: replacement?.id ?? null,
+              };
+              expiredReplaced = true;
+            }
+          }
+          if (expiredReplaced) {
+            base = cleaned;
+          }
         }
 
-        let changed = false;
-        const next: SlotsState = { ...prev };
+        if (!canRotate) {
+          const anyDue = SLOT_KEYS.some((key) => now >= base[key].due);
+          return anyDue
+            ? rescheduleSlots(base, now)
+            : expiredReplaced
+              ? base
+              : prev;
+        }
+
+        let changed = expiredReplaced;
+        const next: SlotsState = { ...base };
         let advancedSeries = false;
 
         for (const key of SLOT_KEYS) {
@@ -172,8 +300,11 @@ export function TafelMasten() {
           const partnerKey = SLOT_PARTNER[key];
           const partnerId = next[partnerKey].currentId;
           const nextStep = slot.step + 1;
+          const activeList = catalogRef.current[format].filter((entry) =>
+            hasTafelEntryData(entry, now),
+          );
           const nextEntry = selectTafelForSlot(
-            catalogRef.current[format],
+            activeList,
             nextStep,
             partnerId,
             slot.currentId,
@@ -245,7 +376,13 @@ export function TafelMasten() {
             const format = SLOT_FORMAT[key];
             const runtime = slots[key];
             const partnerId = slots[SLOT_PARTNER[key]].currentId;
-            const entry = findEntryForSlot(catalog, key, runtime, partnerId);
+            const entry = findEntryForSlot(
+              catalog,
+              key,
+              runtime,
+              partnerId,
+              Date.now(),
+            );
             const barClass =
               runtime.cycle === 0
                 ? SLOT_INITIAL_BAR_CLASS[key]

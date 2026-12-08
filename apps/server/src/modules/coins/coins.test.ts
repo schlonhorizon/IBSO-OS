@@ -1,5 +1,11 @@
 import { randomInt, randomUUID } from "node:crypto";
-import { coinRules, type FeedPost, type FeedPostsResponse } from "@ibso/shared";
+import {
+  coinRules,
+  defaultTafelDesign,
+  type FeedPost,
+  type FeedPostsResponse,
+  tafelTextMaxLength,
+} from "@ibso/shared";
 import { eq } from "drizzle-orm";
 import { hc } from "hono/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -10,7 +16,14 @@ import { events, profiles } from "../../db/schema.ts";
 import { seedProfiles } from "../../db/seed.ts";
 import { seedCatalog } from "./catalog.ts";
 import { inventory, ledger, shopItems } from "./schema.ts";
-import { processPostTransfer, reportVisibility } from "./service.ts";
+import {
+  processPostTransfer,
+  purchaseItem,
+  readBoard,
+  readShop,
+  reportVisibility,
+  updateSpotlightTafel,
+} from "./service.ts";
 
 let database: ReturnType<typeof createTestDatabase>;
 
@@ -86,6 +99,11 @@ describe("Coins- und Shop-API (/api/coins)", () => {
       ["GET", "/api/coins/shop"],
       ["POST", "/api/coins/shop/bronze", {}],
       ["POST", "/api/coins/inventory/1/equip"],
+      [
+        "PUT",
+        "/api/coins/inventory/1/tafel",
+        { text: "Test", design: defaultTafelDesign },
+      ],
       ["POST", "/api/coins/profiles/grill/transfer", { amount: 5 }],
       [
         "POST",
@@ -901,5 +919,208 @@ describe("Coins- und Shop-API (/api/coins)", () => {
     expect(
       shopAfter.items.find((item) => item.id === "mug")?.ownedPersonalization,
     ).toEqual({ includeName: false, includeTitle: true });
+  });
+
+  it("gestaltet 24-h-Tafeln in Format S/M/L, schützt vor leeren/zu langen Texten und sperrt Bearbeitung nach Ablauf", async () => {
+    const app = createTestApp();
+    const schlon = await createAuthenticatedClient(app, "schlon");
+    const tom = await createAuthenticatedClient(app, "tom");
+    const grill = await createAuthenticatedClient(app, "grill");
+
+    // Guthaben für Tom und Rangliste mit eindeutiger Reihenfolge erzeugen
+    expect(
+      (
+        await schlon.client.api.coins.profiles[":slug"].adjust.$post({
+          param: { slug: "tom" },
+          json: { amount: 400, memo: "Testguthaben Tafeln" },
+        })
+      ).status,
+    ).toBe(200);
+
+    // Grill verdient 30 Coins über eine Norm, Tom 0 verdiente Coins -> Grill liegt in der Rangliste vor Tom
+    expect(
+      (
+        await grill.client.api.normen.series.$post({
+          json: { code: 2100, title: "Ranglistenreihe" },
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await grill.client.api.normen.norms.$post({
+          json: {
+            seriesCode: 2100,
+            title: "Ranglisten-Norm",
+            blueprintName: "BP-RANG",
+            description: "Für Ranglisten-Test.",
+          },
+        })
+      ).status,
+    ).toBe(201);
+
+    // Shop bietet alle drei 24-h-Tafel-Formate an
+    const shopRes = await tom.client.api.coins.shop.$get();
+    expect(shopRes.status).toBe(200);
+    const shopData = await shopRes.json();
+    expect(shopData.items.find((i) => i.id === "tafel-s")?.value).toBe("s");
+    expect(shopData.items.find((i) => i.id === "spotlight")?.value).toBe("m");
+    expect(shopData.items.find((i) => i.id === "tafel-l")?.value).toBe("l");
+
+    // Leere, nur Leerzeichen und zu lange Texte (> 60 Zeichen) werden beim Kauf abgelehnt
+    for (const badText of [
+      "",
+      "   ",
+      "\n\t  ",
+      "x".repeat(tafelTextMaxLength + 1),
+    ]) {
+      const res = await tom.client.api.coins.shop[":itemId"].$post({
+        param: { itemId: "tafel-s" },
+        json: { text: badText },
+      });
+      expect(res.status, `Kauf mit "${badText}"`).toBe(400);
+    }
+
+    // Format S und Format L kaufen
+    const buyS = await tom.client.api.coins.shop[":itemId"].$post({
+      param: { itemId: "tafel-s" },
+      json: {
+        text: "Kleine Durchsage im Sektor",
+        design: { color: "green", pattern: "dots", icon: "zap" },
+      },
+    });
+    expect(buyS.status).toBe(201);
+    const boughtS = await buyS.json();
+    if (!("id" in boughtS)) throw new Error("Inventar-ID fehlt");
+
+    const buyL = await tom.client.api.coins.shop[":itemId"].$post({
+      param: { itemId: "tafel-l" },
+      json: { text: "Große Baustellen-Meldung!" },
+    });
+    expect(buyL.status).toBe(201);
+
+    // Bearbeiten während der 24 Stunden: Farbe, Muster, Symbol und Text ändern
+    const editRes = await tom.client.api.coins.inventory[":id"].tafel.$put({
+      param: { id: String(boughtS.id) },
+      json: {
+        text: "  Aktualisierte\nDurchsage!  ",
+        design: { color: "blueprint", pattern: "grid", icon: "rocket" },
+      },
+    });
+    expect(editRes.status).toBe(200);
+    const edited = await editRes.json();
+    expect(edited).toMatchObject({
+      id: boughtS.id,
+      text: "Aktualisierte Durchsage!",
+      format: "s",
+      design: { color: "blueprint", pattern: "grid", icon: "rocket" },
+    });
+
+    // Bearbeiten mit leerem oder zu langem Text -> 400
+    expect(
+      (
+        await tom.client.api.coins.inventory[":id"].tafel.$put({
+          param: { id: String(boughtS.id) },
+          json: {
+            text: "   ",
+            design: { color: "orange", pattern: "solid", icon: "none" },
+          },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await tom.client.api.coins.inventory[":id"].tafel.$put({
+          param: { id: String(boughtS.id) },
+          json: {
+            text: "a".repeat(tafelTextMaxLength + 1),
+            design: { color: "orange", pattern: "solid", icon: "none" },
+          },
+        })
+      ).status,
+    ).toBe(400);
+
+    // Fremder Benutzer darf fremde Tafel nicht bearbeiten -> 404
+    const foreignEdit = await grill.client.api.coins.inventory[
+      ":id"
+    ].tafel.$put({
+      param: { id: String(boughtS.id) },
+      json: {
+        text: "Fremdversuch",
+        design: { color: "alert", pattern: "stripes", icon: "flame" },
+      },
+    });
+    expect(foreignEdit.status).toBe(404);
+
+    // Ungültige Inventar-ID -> 400
+    expect(
+      (
+        await tom.client.api.coins.inventory[":id"].tafel.$put({
+          param: { id: "abc" },
+          json: { text: "Test", design: defaultTafelDesign },
+        })
+      ).status,
+    ).toBe(400);
+
+    // /board liefert Rangliste (Grill vor Tom) und aktive Tafeln inkl. Format & Gestaltung
+    const board = await (await tom.client.api.coins.board.$get()).json();
+    expect(board.ranking[0]?.slug).toBe("grill");
+    expect(board.ranking[0]?.earned).toBe(coinRules.reward.norm);
+    const sEntry = board.spotlights.find((entry) => entry.id === boughtS.id);
+    expect(sEntry).toMatchObject({
+      name: "Tom",
+      format: "s",
+      text: "Aktualisierte Durchsage!",
+      design: { color: "blueprint", pattern: "grid", icon: "rocket" },
+    });
+
+    // Simulierte Zeit: Kauf zum Zeitpunkt t0, nach 24 h + 1 s verschwunden & nicht mehr bearbeitbar
+    const tomId = profileId("tom");
+    const t0 = Date.parse("2026-12-08T10:00:00.000Z");
+    const createdM = purchaseItem(
+      database.db,
+      tomId,
+      "spotlight",
+      "Zeitbegrenzte M-Tafel",
+      undefined,
+      { color: "dusk", pattern: "truss", icon: "crown" },
+      t0,
+    );
+
+    const beforeExpiry = readBoard(
+      database.db,
+      t0 + coinRules.spotlightMs - 1000,
+    );
+    expect(
+      beforeExpiry.spotlights.some((entry) => entry.id === createdM.id),
+    ).toBe(true);
+    expect(
+      readShop(
+        database.db,
+        tomId,
+        t0 + coinRules.spotlightMs - 1000,
+      ).items.find((item) => item.id === "spotlight")?.owned,
+    ).toBe(true);
+
+    const afterExpiryMs = t0 + coinRules.spotlightMs + 1000;
+    const afterExpiry = readBoard(database.db, afterExpiryMs);
+    expect(
+      afterExpiry.spotlights.some((entry) => entry.id === createdM.id),
+    ).toBe(false);
+    expect(
+      readShop(database.db, tomId, afterExpiryMs).items.find(
+        (item) => item.id === "spotlight",
+      )?.owned,
+    ).toBe(false);
+
+    expect(() =>
+      updateSpotlightTafel(
+        database.db,
+        tomId,
+        createdM.id,
+        "Zu spät",
+        defaultTafelDesign,
+        afterExpiryMs,
+      ),
+    ).toThrow("abgelaufen");
   });
 });

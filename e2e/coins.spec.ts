@@ -151,7 +151,7 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
   ).toBeVisible();
   await expect(page.getByText("Live-Daten-Tafel")).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Grill", exact: true }),
+    page.getByRole("link", { name: "Grill", exact: true }).first(),
   ).toBeVisible();
 
   // 8. Druckseite Zertifikat „Mitarbeiter des Monats“ prüfen
@@ -311,4 +311,94 @@ test("Dienstzeitanzeige folgt dem Serverimpuls und behält ihren Platz", async (
   await expect(control).toHaveAttribute("title", /Tafeln ausgeschaltet/);
   await page.clock.runFor(16000);
   await expect(bar).toHaveJSProperty("value", 0);
+});
+
+test("Eigene 24-h-Tafel gestalten und zusammen mit der Rangliste auf den Desktop-Masten anzeigen", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Desktop-Masten erscheinen erst ab 1600×800 px.");
+
+  await page.setViewportSize({ width: 1680, height: 900 });
+  await loginAsGrill(page, false);
+
+  // Zusätzliche Normen für genügend Coins (Format S = 60 Coins)
+  const seriesRes = await page.request.get("/api/normen/series");
+  const seriesList = (await seriesRes.json()) as Array<{ code: number }>;
+  const targetSeries = seriesList[0]?.code ?? 1100;
+  for (let i = 1; i <= 3; i += 1) {
+    const createRes = await page.request.post("/api/normen/norms", {
+      data: {
+        seriesCode: targetSeries,
+        title: `Mast-Tafel-Norm ${i}`,
+        blueprintName: `BP-MAST-${i}`,
+        description: "Für 24-h-Tafel auf den Masten.",
+      },
+    });
+    expect(createRes.status()).toBe(201);
+  }
+
+  // Format S im Shop kaufen -> Gestaltungsdialog öffnet sich automatisch mit Live-Vorschau
+  await page.goto("/shop");
+  const cardS = page.locator('[data-shop-item="tafel-s"]');
+  await expect(cardS).toBeVisible();
+  await cardS
+    .getByRole("textbox", { name: /Text für die Tafel/ })
+    .fill("Erster Mast-Test");
+  await cardS.getByRole("button", { name: "Kaufen" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Eigene Tafel gestalten" });
+  await expect(dialog).toBeVisible();
+
+  await dialog.locator('[data-tafel-color-option="blueprint"]').click();
+  await dialog.locator('[data-tafel-pattern-option="grid"]').click();
+  await dialog.locator('[data-tafel-icon-option="rocket"]').click();
+  await dialog
+    .getByRole("textbox", { name: /Text für die Tafel/ })
+    .fill("Sektor Nord meldet Vollbetrieb!");
+
+  const preview = dialog.locator("[data-tafel-preview]");
+  await expect(preview).toHaveAttribute("data-tafel-color", "blueprint");
+  await expect(preview).toHaveAttribute("data-tafel-pattern", "grid");
+  await expect(preview).toContainText("Sektor Nord meldet Vollbetrieb!");
+
+  await dialog.getByRole("button", { name: "Gestaltung speichern" }).click();
+  await expect(dialog).toBeHidden();
+
+  // Vollständiger Seitenwechsel prüft Persistenz und frischen 12-s-Takt auf den Desktop-Masten (1680×900)
+  await page.goto("/muenztafel");
+  const leftMast = page.locator('aside[aria-label="Tafeln links"]');
+  await expect(leftMast).toBeVisible();
+  const mastBoxDark = await leftMast.boundingBox();
+  expect(mastBoxDark).not.toBeNull();
+
+  const customCard = leftMast.locator('[data-tafel-kind="custom"]');
+  await expect(customCard).toBeVisible();
+  await expect(customCard).toHaveAttribute("data-tafel-color", "blueprint");
+  await expect(customCard).toHaveAttribute("data-tafel-pattern", "grid");
+  await expect(customCard).toContainText("Sektor Nord meldet Vollbetrieb!");
+  await expect(customCard).toContainText("Von Grill");
+
+  const rankingCard = page.locator('.tafel-mast [data-tafel-kind="ranking"]');
+  await expect(rankingCard).toBeVisible();
+  await expect(rankingCard).toContainText("Coin-Rangliste");
+  await expect(
+    rankingCard.locator(".tafel-ranking__row").first(),
+  ).toContainText("Grill");
+
+  // Hellmodus umschalten: Mast bleibt ohne Layout-Sprung an exakt derselben Position
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /Modus wechseln/ })
+    .click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(customCard).toBeVisible();
+  await expect(rankingCard).toBeVisible();
+  const mastBoxLight = await leftMast.boundingBox();
+  expect(mastBoxLight).toEqual(mastBoxDark);
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
 });

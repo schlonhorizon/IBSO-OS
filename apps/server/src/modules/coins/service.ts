@@ -1,14 +1,19 @@
 import {
+  cleanTafelText,
   coinRules,
   type FeedNotice,
   matchMentionProfile,
   type NameColor,
   nameColors,
+  normalizeTafelDesign,
+  normalizeTafelFormat,
   type PersonalField,
   type PersonalValues,
   type ProfileFrame,
   personalTextMaxLength,
   profileFrames,
+  type TafelDesign,
+  tafelTextMaxLength,
   titleForEarned,
 } from "@ibso/shared";
 import { and, asc, desc, eq, gt, gte, isNull, lte, sql } from "drizzle-orm";
@@ -445,12 +450,29 @@ function stillOwned(
   );
 }
 
-export function readShop(db: AppDatabase, profileId: number) {
-  const now = new Date().toISOString();
-  const ownedEntries = new Map<string, PersonalValues | null>();
+export function readShop(
+  db: AppDatabase,
+  profileId: number,
+  nowMs = Date.now(),
+) {
+  const now = new Date(nowMs).toISOString();
+  const ownedEntries = new Map<
+    string,
+    {
+      id: number;
+      text: string | null;
+      personalization: PersonalValues | null;
+      expiresAt: string | null;
+    }
+  >();
   for (const entry of readInventory(db, profileId)) {
     if (stillOwned(entry, now) && !ownedEntries.has(entry.item.id)) {
-      ownedEntries.set(entry.item.id, entry.personalization);
+      ownedEntries.set(entry.item.id, {
+        id: entry.id,
+        text: entry.text,
+        personalization: entry.personalization,
+        expiresAt: entry.expiresAt,
+      });
     }
   }
   const items = db
@@ -458,11 +480,17 @@ export function readShop(db: AppDatabase, profileId: number) {
     .from(shopItems)
     .orderBy(asc(shopItems.price), asc(shopItems.id))
     .all()
-    .map((item) => ({
-      ...item,
-      owned: ownedEntries.has(item.id),
-      ownedPersonalization: ownedEntries.get(item.id) ?? null,
-    }));
+    .map((item) => {
+      const owned = ownedEntries.get(item.id);
+      return {
+        ...item,
+        owned: Boolean(owned),
+        ownedEntryId: owned?.id ?? null,
+        ownedText: owned?.text ?? null,
+        ownedExpiresAt: owned?.expiresAt ?? null,
+        ownedPersonalization: owned?.personalization ?? null,
+      };
+    });
   const sum = readTotals(db, profileId);
   const buyerRow = db
     .select({ name: profiles.name })
@@ -585,12 +613,33 @@ export function equipItem(db: AppDatabase, profileId: number, entryId: number) {
   );
 }
 
+function validateTafelText(raw: string | undefined): string {
+  const cleaned = typeof raw === "string" ? cleanTafelText(raw) : "";
+  if (!cleaned) {
+    throw new CoinError(
+      400,
+      "text_required",
+      "Bitte gib einen Text für deine Tafel ein.",
+    );
+  }
+  if (cleaned.length > tafelTextMaxLength) {
+    throw new CoinError(
+      400,
+      "invalid_input",
+      `Der Tafeltext darf höchstens ${tafelTextMaxLength} Zeichen lang sein.`,
+    );
+  }
+  return cleaned;
+}
+
 export function purchaseItem(
   db: AppDatabase,
   profileId: number,
   itemId: string,
   text?: string,
   personalization?: PersonalValues,
+  design?: TafelDesign,
+  nowMs = Date.now(),
 ) {
   return db.transaction(
     (tx) => {
@@ -602,8 +651,7 @@ export function purchaseItem(
       if (!item || !Number.isSafeInteger(item.price) || item.price < 0) {
         throw new CoinError(404, "item_not_found", "Artikel nicht gefunden.");
       }
-      const now = Date.now();
-      const purchasedAt = new Date(now).toISOString();
+      const purchasedAt = new Date(nowMs).toISOString();
       if (
         readInventory(tx, profileId).some(
           (entry) =>
@@ -616,17 +664,12 @@ export function purchaseItem(
           "Der Artikel befindet sich bereits im Inventar.",
         );
       }
-      if (item.kind === "spotlight" && !text) {
-        throw new CoinError(
-          400,
-          "text_required",
-          "Bitte gib einen Text für deine Tafel ein.",
-        );
-      }
-      const savedPersonalization = resolvePersonalization(
-        item.personal,
-        personalization,
-      );
+      const cleanedText =
+        item.kind === "spotlight" ? validateTafelText(text) : null;
+      const savedPersonalization: PersonalValues | null =
+        item.kind === "spotlight"
+          ? normalizeTafelDesign(design)
+          : resolvePersonalization(item.personal, personalization);
       checkFunds(tx, profileId, item.price);
       const ledgerId = book(tx, {
         profileId,
@@ -638,7 +681,7 @@ export function purchaseItem(
       });
       const expiresAt =
         item.kind === "spotlight"
-          ? new Date(now + coinRules.spotlightMs).toISOString()
+          ? new Date(nowMs + coinRules.spotlightMs).toISOString()
           : null;
       const { id } = tx
         .insert(inventory)
@@ -646,7 +689,7 @@ export function purchaseItem(
           profileId,
           itemId,
           ledgerId,
-          text: expiresAt ? text : null,
+          text: expiresAt ? cleanedText : null,
           personalization: savedPersonalization,
           purchasedAt,
           expiresAt,
@@ -656,6 +699,55 @@ export function purchaseItem(
       if (isCosmetic(item.kind))
         setEquipped(tx, profileId, id, item.kind, true);
       return { id };
+    },
+    { behavior: "immediate" },
+  );
+}
+
+export function updateSpotlightTafel(
+  db: AppDatabase,
+  profileId: number,
+  entryId: number,
+  text: string,
+  design: TafelDesign,
+  nowMs = Date.now(),
+) {
+  return db.transaction(
+    (tx) => {
+      const entry = readInventory(tx, profileId).find(
+        ({ id }) => id === entryId,
+      );
+      if (entry?.item.kind !== "spotlight") {
+        throw new CoinError(
+          404,
+          "tafel_not_found",
+          "Eigene Tafel nicht im Inventar gefunden.",
+        );
+      }
+      const nowIso = new Date(nowMs).toISOString();
+      if (!entry.expiresAt || entry.expiresAt <= nowIso) {
+        throw new CoinError(
+          409,
+          "tafel_expired",
+          "Diese 24-Stunden-Tafel ist bereits abgelaufen und kann nicht mehr bearbeitet werden.",
+        );
+      }
+      const cleanedText = validateTafelText(text);
+      const normalizedDesign = normalizeTafelDesign(design);
+      tx.update(inventory)
+        .set({
+          text: cleanedText,
+          personalization: normalizedDesign,
+        })
+        .where(eq(inventory.id, entry.id))
+        .run();
+      return {
+        id: entry.id,
+        text: cleanedText,
+        design: normalizedDesign,
+        format: normalizeTafelFormat(entry.item.value),
+        expiresAt: entry.expiresAt,
+      };
     },
     { behavior: "immediate" },
   );
@@ -700,7 +792,7 @@ export function claimConfetti(
   );
 }
 
-export function readBoard(db: AppDatabase) {
+export function readBoard(db: AppDatabase, nowMs = Date.now()) {
   const ranking = db
     .select({
       slug: profiles.slug,
@@ -720,6 +812,7 @@ export function readBoard(db: AppDatabase) {
         a.name.localeCompare(b.name, "de"),
     );
 
+  const nowIso = new Date(nowMs).toISOString();
   const spotlights = db
     .select({
       id: inventory.id,
@@ -727,18 +820,22 @@ export function readBoard(db: AppDatabase) {
       slug: profiles.slug,
       text: inventory.text,
       expiresAt: inventory.expiresAt,
+      value: shopItems.value,
+      personalization: inventory.personalization,
     })
     .from(inventory)
     .innerJoin(shopItems, eq(inventory.itemId, shopItems.id))
     .innerJoin(profiles, eq(inventory.profileId, profiles.id))
     .where(
-      and(
-        eq(shopItems.kind, "spotlight"),
-        gt(inventory.expiresAt, new Date().toISOString()),
-      ),
+      and(eq(shopItems.kind, "spotlight"), gt(inventory.expiresAt, nowIso)),
     )
     .orderBy(desc(inventory.id))
-    .all();
+    .all()
+    .map(({ value, personalization, ...row }) => ({
+      ...row,
+      format: normalizeTafelFormat(value),
+      design: normalizeTafelDesign(personalization),
+    }));
 
   const rawCosmetics = db
     .select({

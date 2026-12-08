@@ -1,10 +1,16 @@
 import {
+  cleanTafelText,
   defaultPersonalValues,
+  defaultTafelDesign,
+  normalizeTafelDesign,
+  normalizeTafelFormat,
   type PersonalField,
   type PersonalValues,
   personalTextMaxLength,
   type SessionProfile,
   type ShopKind,
+  type TafelDesign,
+  tafelTextMaxLength,
 } from "@ibso/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -12,7 +18,6 @@ import {
   Download,
   Eye,
   Frame,
-  Megaphone,
   Palette,
   Printer,
   Sparkles,
@@ -22,6 +27,7 @@ import {
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import { sessionQueryKey } from "../../core/auth/gate";
+import { TafelPreview } from "../../core/tafel-slot";
 import {
   Badge,
   Button,
@@ -66,6 +72,7 @@ import {
   resolvePersonalText,
   SickNoteSheet,
 } from "./print";
+import { TafelEditorDialog, tafelFormatLabel } from "./tafel-editor";
 
 type ShopFilter = "all" | "cosmetic" | "download" | "print" | "effect";
 type ShopBuyer = ShopData["buyer"];
@@ -153,12 +160,26 @@ function ShopPreview({
   buyer,
   template,
   personalization,
+  spotlightText,
+  spotlightDesign,
 }: {
   item: ShopItem;
   buyer: ShopBuyer;
   template: GraphicTemplateId | null;
   personalization: PersonalValues;
+  spotlightText: string;
+  spotlightDesign: TafelDesign;
 }) {
+  if (item.kind === "spotlight") {
+    return (
+      <TafelPreview
+        format={normalizeTafelFormat(item.value)}
+        text={spotlightText}
+        buyerName={buyer.name}
+        design={spotlightDesign}
+      />
+    );
+  }
   if (item.kind === "download" && item.personal && template) {
     return (
       <div className="overflow-hidden border border-line-soft bg-bg">
@@ -226,13 +247,11 @@ function ShopPreview({
       ? Printer
       : item.kind === "confetti"
         ? Sparkles
-        : item.kind === "spotlight"
-          ? Megaphone
-          : item.kind === "frame"
-            ? Frame
-            : item.kind === "name-color"
-              ? Palette
-              : Download;
+        : item.kind === "frame"
+          ? Frame
+          : item.kind === "name-color"
+            ? Palette
+            : Download;
 
   return (
     <div
@@ -401,6 +420,12 @@ function ShopCard({
     defaultPersonalValues(item.personal),
   );
   const [downloading, setDownloading] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [justBoughtTafel, setJustBoughtTafel] = useState<{
+    id: number;
+    text: string;
+    design: TafelDesign;
+  } | null>(null);
   const toast = useOptionalToast();
   const template =
     item.kind === "download"
@@ -412,6 +437,16 @@ function ShopCard({
   const activePersonalization: PersonalValues = item.owned
     ? (item.ownedPersonalization ?? defaultPersonalValues(item.personal))
     : personalValues;
+  const spotlightFormat = normalizeTafelFormat(item.value);
+  const ownedTafelDesign = normalizeTafelDesign(item.ownedPersonalization);
+  const activeTafelEntryId = item.ownedEntryId ?? justBoughtTafel?.id ?? null;
+  const activeTafelText =
+    item.owned && item.ownedText
+      ? item.ownedText
+      : (justBoughtTafel?.text ?? text);
+  const activeTafelDesign = item.owned
+    ? ownedTafelDesign
+    : (justBoughtTafel?.design ?? defaultTafelDesign);
 
   const buy = useCoinMutation(
     () =>
@@ -419,14 +454,28 @@ function ShopCard({
         item.id,
         item.kind === "spotlight" ? text : undefined,
         item.personal ? personalValues : undefined,
+        item.kind === "spotlight" ? defaultTafelDesign : undefined,
       ),
-    () => {
+    (created) => {
+      const boughtText = cleanTafelText(text);
       setText("");
       toast?.toast({
         title: "Kauf verbucht",
         description: item.name,
         variant: "success",
       });
+      if (
+        item.kind === "spotlight" &&
+        created &&
+        typeof created.id === "number"
+      ) {
+        setJustBoughtTafel({
+          id: created.id,
+          text: boughtText,
+          design: defaultTafelDesign,
+        });
+        setEditorOpen(true);
+      }
     },
   );
   const asset = item.kind === "download" ? assetUrl(item.value) : null;
@@ -464,6 +513,11 @@ function ShopCard({
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-fg-faint">
               {kindLabels[item.kind]}
             </p>
+            {item.kind === "spotlight" && (
+              <Badge variant="neutral">
+                {tafelFormatLabel(spotlightFormat)}
+              </Badge>
+            )}
             {item.personal && <Badge variant="neutral">Persönlich</Badge>}
           </div>
           <CardTitle className="wrap-anywhere">{item.name}</CardTitle>
@@ -480,6 +534,8 @@ function ShopCard({
           buyer={buyer}
           template={template}
           personalization={activePersonalization}
+          spotlightText={activeTafelText}
+          spotlightDesign={activeTafelDesign}
         />
         {(isPersonalizedDownload ||
           (item.kind === "print" && item.personal)) && (
@@ -541,12 +597,13 @@ function ShopCard({
               label="Text für die Tafel"
               htmlFor={`${fieldPrefix}-text`}
               required
+              hint={`${cleanTafelText(text).length} / ${tafelTextMaxLength} Zeichen · Farben & Muster nach dem Kauf gestaltbar`}
             >
               <Textarea
                 id={`${fieldPrefix}-text`}
                 value={text}
                 onChange={(event) => setText(event.target.value)}
-                maxLength={160}
+                maxLength={tafelTextMaxLength}
                 placeholder="Deine Durchsage für die nächsten 24 Stunden …"
               />
             </Field>
@@ -625,6 +682,23 @@ function ShopCard({
               </Link>
             </Button>
           )}
+          {item.owned &&
+            item.kind === "spotlight" &&
+            activeTafelEntryId !== null && (
+              <Button
+                size="sm"
+                variant="primary"
+                type="button"
+                onClick={() => setEditorOpen(true)}
+              >
+                <Palette
+                  className="h-3.5 w-3.5"
+                  strokeWidth={2.25}
+                  aria-hidden="true"
+                />
+                Tafel gestalten
+              </Button>
+            )}
           {buy.error && (
             <p className="text-sm font-medium text-danger" role="alert">
               {buy.error.message}
@@ -632,6 +706,18 @@ function ShopCard({
           )}
         </CardFooter>
       </form>
+      {item.kind === "spotlight" && activeTafelEntryId !== null && (
+        <TafelEditorDialog
+          open={editorOpen}
+          onOpenChange={setEditorOpen}
+          entryId={activeTafelEntryId}
+          format={spotlightFormat}
+          buyerName={buyer.name}
+          initialText={activeTafelText}
+          initialDesign={activeTafelDesign}
+          expiresAt={item.ownedExpiresAt}
+        />
+      )}
     </Card>
   );
 }
