@@ -2,6 +2,8 @@ import {
   cleanTafelText,
   coinRules,
   type FeedNotice,
+  type LoginEffectId,
+  loginEffectProducts,
   matchMentionProfile,
   type NameColor,
   type NameStyle,
@@ -12,13 +14,14 @@ import {
   type PersonalField,
   type PersonalValues,
   type ProfileFrame,
+  type PurchaseInput,
   personalTextMaxLength,
   profileFrames,
   type TafelDesign,
   tafelTextMaxLength,
   titleForEarned,
 } from "@ibso/shared";
-import { and, asc, desc, eq, gt, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, sql } from "drizzle-orm";
 import type { AppDatabase } from "../../db/client.ts";
 import {
   events,
@@ -26,7 +29,13 @@ import {
   type StoredEvent,
   sessions,
 } from "../../db/schema.ts";
-import { inventory, ledger, shopItems, visibility } from "./schema.ts";
+import {
+  inventory,
+  ledger,
+  loginEffectClaims,
+  shopItems,
+  visibility,
+} from "./schema.ts";
 
 type LedgerReader = Pick<AppDatabase, "select">;
 type LedgerWriter = Pick<AppDatabase, "insert">;
@@ -411,6 +420,11 @@ function resolvePersonalization(
   return result;
 }
 
+function loginEffectId(item: typeof shopItems.$inferSelect) {
+  if (item.kind === "confetti") return "confetti";
+  return item.kind === "login-effect" ? item.id : null;
+}
+
 function readInventory(db: LedgerReader, profileId: number) {
   return db
     .select({ entry: inventory, item: shopItems })
@@ -429,6 +443,7 @@ function readInventory(db: LedgerReader, profileId: number) {
           expiresAt,
           usedAt,
           purchasedAt,
+          loginEffectMode,
         },
         item,
       }) => ({
@@ -439,6 +454,12 @@ function readInventory(db: LedgerReader, profileId: number) {
         expiresAt,
         usedAt,
         purchasedAt,
+        loginEffectMode:
+          item.kind === "confetti"
+            ? ("once" as const)
+            : item.kind === "login-effect"
+              ? (loginEffectMode ?? "once")
+              : null,
         item,
       }),
     );
@@ -468,9 +489,14 @@ export function readShop(
       expiresAt: string | null;
     }
   >();
+  const permanentEffects = new Set<string>();
   for (const entry of readInventory(db, profileId)) {
-    if (stillOwned(entry, now) && !ownedEntries.has(entry.item.id)) {
-      ownedEntries.set(entry.item.id, {
+    if (!stillOwned(entry, now)) continue;
+    const itemId = loginEffectId(entry.item) ?? entry.item.id;
+    if (entry.loginEffectMode === "permanent") {
+      permanentEffects.add(itemId);
+    } else if (!ownedEntries.has(itemId)) {
+      ownedEntries.set(itemId, {
         id: entry.id,
         text: entry.text,
         personalization: entry.personalization,
@@ -483,11 +509,18 @@ export function readShop(
     .from(shopItems)
     .orderBy(asc(shopItems.price), asc(shopItems.id))
     .all()
+    .filter(
+      (item) =>
+        item.kind !== "confetti" &&
+        (item.kind !== "login-effect" ||
+          Object.hasOwn(loginEffectProducts, item.id)),
+    )
     .map((item) => {
       const owned = ownedEntries.get(item.id);
       return {
         ...item,
         owned: Boolean(owned),
+        ownsPermanentEffect: permanentEffects.has(item.id),
         ownedEntryId: owned?.id ?? null,
         ownedText: owned?.text ?? null,
         ownedExpiresAt: owned?.expiresAt ?? null,
@@ -613,7 +646,7 @@ function setEquipped(
   db: Pick<AppDatabase, "update" | "select">,
   profileId: number,
   entryId: number,
-  kind: "frame" | "name-color" | "name-style",
+  kind: "frame" | "name-color" | "name-style" | "login-effect",
   active: boolean,
 ) {
   if (active) {
@@ -676,11 +709,10 @@ export function purchaseItem(
   db: AppDatabase,
   profileId: number,
   itemId: string,
-  text?: string,
-  personalization?: PersonalValues,
-  design?: TafelDesign,
+  input: PurchaseInput,
   nowMs = Date.now(),
 ) {
+  const { text, personalization, design } = input;
   return db.transaction(
     (tx) => {
       const item = tx
@@ -688,14 +720,33 @@ export function purchaseItem(
         .from(shopItems)
         .where(eq(shopItems.id, itemId))
         .get();
-      if (!item || !Number.isSafeInteger(item.price) || item.price < 0) {
+      if (
+        !item ||
+        item.kind === "confetti" ||
+        (item.kind === "login-effect" &&
+          !Object.hasOwn(loginEffectProducts, item.id)) ||
+        !Number.isSafeInteger(item.price) ||
+        item.price < 0
+      ) {
         throw new CoinError(404, "item_not_found", "Artikel nicht gefunden.");
       }
+      const effectId = loginEffectId(item);
+      if (!effectId && input.loginEffectMode !== undefined) {
+        throw new CoinError(
+          400,
+          "invalid_input",
+          "Die Kaufart gilt nur für Login-Effekte.",
+        );
+      }
+      const mode = effectId ? (input.loginEffectMode ?? "once") : null;
+      const price = mode ? coinRules.prices.loginEffect[mode] : item.price;
       const purchasedAt = new Date(nowMs).toISOString();
       if (
         readInventory(tx, profileId).some(
           (entry) =>
-            entry.item.id === item.id && stillOwned(entry, purchasedAt),
+            (loginEffectId(entry.item) ?? entry.item.id) === item.id &&
+            entry.loginEffectMode === mode &&
+            stillOwned(entry, purchasedAt),
         )
       ) {
         throw new CoinError(
@@ -710,11 +761,11 @@ export function purchaseItem(
         item.kind === "spotlight"
           ? normalizeTafelDesign(design)
           : resolvePersonalization(item.personal, personalization);
-      checkFunds(tx, profileId, item.price);
+      checkFunds(tx, profileId, price);
       const ledgerId = book(tx, {
         profileId,
         actorId: profileId,
-        amount: -item.price,
+        amount: -price,
         kind: "purchase",
         memo: item.name,
         createdAt: purchasedAt,
@@ -733,6 +784,7 @@ export function purchaseItem(
           personalization: savedPersonalization,
           purchasedAt,
           expiresAt,
+          loginEffectMode: mode,
         })
         .returning({ id: inventory.id })
         .get();
@@ -793,40 +845,94 @@ export function updateSpotlightTafel(
   );
 }
 
-export function claimConfetti(
+export function setActiveLoginEffect(
+  db: AppDatabase,
+  profileId: number,
+  effectId: LoginEffectId | null,
+) {
+  return db.transaction(
+    (tx) => {
+      const now = new Date().toISOString();
+      const effects = readInventory(tx, profileId).filter(
+        (entry) =>
+          entry.loginEffectMode === "permanent" && stillOwned(entry, now),
+      );
+      const selected = effects.find(
+        (entry) => loginEffectId(entry.item) === effectId,
+      );
+      if (effectId !== null && !selected) {
+        throw new CoinError(
+          404,
+          "effect_not_owned",
+          "Dieser Login-Effekt ist nicht dauerhaft im Inventar.",
+        );
+      }
+      if (selected) {
+        setEquipped(tx, profileId, selected.id, "login-effect", true);
+      } else {
+        const current = effects.find((entry) => entry.active);
+        if (current)
+          setEquipped(tx, profileId, current.id, "login-effect", false);
+      }
+      return { effectId };
+    },
+    { behavior: "immediate" },
+  );
+}
+
+export function claimLoginEffect(
   db: AppDatabase,
   profileId: number,
   sessionId: string,
+  confettiOnly = false,
 ) {
   return db.transaction(
     (tx) => {
       const session = tx
         .select({ createdAt: sessions.createdAt })
         .from(sessions)
-        .where(eq(sessions.id, sessionId))
-        .get();
-      if (!session) return { confetti: false };
-      const effect = tx
-        .select({ id: inventory.id })
-        .from(inventory)
-        .innerJoin(shopItems, eq(inventory.itemId, shopItems.id))
         .where(
-          and(
-            eq(inventory.profileId, profileId),
-            eq(shopItems.kind, "confetti"),
-            isNull(inventory.usedAt),
-            lte(inventory.purchasedAt, session.createdAt),
-          ),
+          and(eq(sessions.id, sessionId), eq(sessions.profileId, profileId)),
         )
-        .orderBy(asc(inventory.id))
         .get();
-      if (effect) {
+      if (!session) return null;
+      const claimed = tx
+        .select({ sessionId: loginEffectClaims.sessionId })
+        .from(loginEffectClaims)
+        .where(eq(loginEffectClaims.sessionId, sessionId))
+        .get();
+      if (claimed) return null;
+
+      const now = new Date().toISOString();
+      const effects = readInventory(tx, profileId).filter(
+        (entry) =>
+          entry.loginEffectMode &&
+          entry.purchasedAt <= session.createdAt &&
+          stillOwned(entry, now),
+      );
+      const once = effects
+        .reverse()
+        .find(
+          (entry) =>
+            entry.loginEffectMode === "once" &&
+            (!confettiOnly || loginEffectId(entry.item) === "confetti"),
+        );
+      const permanent = confettiOnly
+        ? undefined
+        : effects.find(
+            (entry) => entry.loginEffectMode === "permanent" && entry.active,
+          );
+      const selected = once ?? permanent;
+      if (!selected) return null;
+
+      tx.insert(loginEffectClaims).values({ sessionId }).run();
+      if (once) {
         tx.update(inventory)
-          .set({ usedAt: new Date().toISOString() })
-          .where(eq(inventory.id, effect.id))
+          .set({ usedAt: now })
+          .where(eq(inventory.id, once.id))
           .run();
       }
-      return { confetti: Boolean(effect) };
+      return loginEffectId(selected.item);
     },
     { behavior: "immediate" },
   );

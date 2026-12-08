@@ -1,6 +1,7 @@
 import type { AppType } from "@ibso/server";
 import {
-  type PersonalValues,
+  type LoginEffectId,
+  type PurchaseInput,
   type SessionProfile,
   type TafelDesign,
   teamMemberSchema,
@@ -68,28 +69,10 @@ export type ShopData = Awaited<ReturnType<typeof fetchShop>>;
 export type ShopItem = ShopData["items"][number];
 export type Board = Awaited<ReturnType<typeof fetchBoard>>;
 
-export async function purchase(
-  itemId: string,
-  text?: string,
-  personalization?: PersonalValues,
-  design?: TafelDesign,
-) {
-  const trimmed = text?.trim();
-  const payload: {
-    text?: string;
-    personalization?: PersonalValues;
-    design?: TafelDesign;
-  } = {};
-  if (trimmed) payload.text = trimmed;
-  if (personalization && Object.keys(personalization).length > 0) {
-    payload.personalization = personalization;
-  }
-  if (design) {
-    payload.design = design;
-  }
+export async function purchase(itemId: string, input: PurchaseInput) {
   const response = await coins.shop[":itemId"].$post({
     param: { itemId },
-    json: payload,
+    json: input,
   });
   if (!response.ok) {
     throw new Error(
@@ -180,10 +163,22 @@ export async function reportVisibility(visible: boolean) {
 }
 
 export async function claimLoginEffect() {
-  const response = await coins.confetti.$post();
-  if (!response.ok) return undefined;
-  const body = await response.json();
-  return body.confetti ? ("confetti" as const) : undefined;
+  const response = await coins["login-effect"].claim.$post();
+  if (!response.ok) return null;
+  return (await response.json()).effectId;
+}
+
+export async function selectLoginEffect(effectId: LoginEffectId | null) {
+  const response = await coins["login-effect"].$put({ json: { effectId } });
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(
+        response,
+        "Der Login-Effekt konnte nicht gespeichert werden.",
+      ),
+    );
+  }
+  return response.json();
 }
 
 export async function fetchNormCount(

@@ -22,7 +22,7 @@ export const coinRules = {
     desktop: 15,
     "sick-note": 10,
     "parking-permit": 18,
-    confetti: 15,
+    loginEffect: { once: 15, permanent: 90 },
     "name-blue": 32,
     "name-orange": 32,
     "name-green": 32,
@@ -69,11 +69,60 @@ export const shopKinds = [
   "download",
   "print",
   "confetti",
+  "login-effect",
   "name-color",
   "name-style",
   "spotlight",
 ] as const;
 export type ShopKind = (typeof shopKinds)[number];
+
+export const loginEffectProducts = {
+  confetti: {
+    name: "Konfetti",
+    description:
+      "Amtlich freigegebener Papierschnipselregen zum Dienstantritt.",
+  },
+  "christmas-confetti": {
+    name: "Weihnachtskonfetti",
+    description:
+      "Saisonale Freigabe mit Sternen und Geschenkboxen gemäß Winterdienstanweisung.",
+  },
+  snowfall: {
+    name: "Schneefall",
+    description:
+      "Kontrollierter Niederschlag im Anmeldebereich, räumt sich selbstständig nach fünf Sekunden.",
+  },
+  fireworks: {
+    name: "Feuerwerk",
+    description:
+      "Genehmigte Höhenpyrotechnik für besondere Schichtbeginne ohne Rußentwicklung.",
+  },
+  "fairy-lights": {
+    name: "Lichterkette",
+    description:
+      "Festliche Oberleitung fährt von oben ins Sichtfeld ein und prüft alle Fassungen.",
+  },
+  "rudolf-melts": {
+    name: "Rudolf schmilzt",
+    description:
+      "Das Gemeinschaftskonto verliert kurzzeitig an Standfestigkeit und zieht sich in eine Pfütze zurück.",
+  },
+} as const;
+
+export type LoginEffectId = keyof typeof loginEffectProducts;
+
+const loginEffectModeSchema = z.enum(["once", "permanent"], {
+  message: "Bitte wähle „einmalig“ oder „dauerhaft“.",
+});
+export type LoginEffectMode = z.infer<typeof loginEffectModeSchema>;
+
+export const activeLoginEffectSchema = z.object({
+  effectId: z
+    .enum(Object.keys(loginEffectProducts) as LoginEffectId[], {
+      message: "Dieser Login-Effekt ist nicht registriert.",
+    })
+    .nullable(),
+});
 
 export const profileFrames = [
   "bronze",
@@ -161,7 +210,9 @@ export const purchaseSchema = z.object({
   text: tafelTextSchema.optional(),
   design: tafelDesignSchema.optional(),
   personalization: personalizationSchema.optional(),
+  loginEffectMode: loginEffectModeSchema.optional(),
 });
+export type PurchaseInput = z.input<typeof purchaseSchema>;
 
 export const tafelUpdateSchema = z.object({
   text: tafelTextSchema,

@@ -1,5 +1,6 @@
 import {
   coinRules,
+  loginEffectProducts,
   type PersonalField,
   personalTextMaxLength,
 } from "@ibso/shared";
@@ -148,14 +149,14 @@ const catalog = [
       },
     ],
   },
-  {
-    id: "confetti",
-    name: "Konfetti",
-    description: "Einmalige Konfettifreigabe für den nächsten Login.",
-    price: coinRules.prices.confetti,
-    kind: "confetti",
+  ...Object.entries(loginEffectProducts).map(([id, product]) => ({
+    ...product,
+    id,
+    price: coinRules.prices.loginEffect.once,
+    kind: "login-effect" as const,
+    value: id,
     personal: null,
-  },
+  })),
   {
     id: "name-blue",
     name: "Namensfarbe Signalblau",

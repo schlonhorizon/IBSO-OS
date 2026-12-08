@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { effectRegistry } from "../apps/web/src/modules/coins/effects/registry";
 
 const startPin = process.env.IBSO_E2E_START_PIN ?? "";
 
@@ -39,7 +40,32 @@ async function loginAsGrill(page: Page, isMobile: boolean) {
   ).toBeVisible();
 }
 
-test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Rangliste, Zertifikat, Konfetti, Hell/Dunkel, 320-1920 px", async ({
+async function expectReadableText(control: Locator) {
+  const ratio = await control.evaluate((element) => {
+    const { color, backgroundColor } = getComputedStyle(element);
+    const luminance = (rgb: string) => {
+      const [red, green, blue] = rgb
+        .match(/\d+/g)
+        ?.slice(0, 3)
+        .map((value) => {
+          const channel = Number(value) / 255;
+          return channel <= 0.04045
+            ? channel / 12.92
+            : ((channel + 0.055) / 1.055) ** 2.4;
+        }) ?? [NaN, NaN, NaN];
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const foreground = luminance(color);
+    const background = luminance(backgroundColor);
+    return (
+      (Math.max(foreground, background) + 0.05) /
+      (Math.min(foreground, background) + 0.05)
+    );
+  });
+  expect(ratio).toBeGreaterThanOrEqual(4.5);
+}
+
+test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Rangliste, Zertifikat, Login-Effekte, Hell/Dunkel, 320-1920 px", async ({
   page,
   isMobile,
 }) => {
@@ -66,9 +92,9 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
   const seriesList = (await seriesRes.json()) as Array<{ code: number }>;
   const targetSeries = seriesList[0]?.code ?? 1100;
 
-  // 4 Normen anlegen -> +120 Coins (genug für Rahmen + Namensfarbe + Zertifikat + Konfetti)
+  // Prüfguthaben für die Shop-Käufe über Norm-Prämien aufbauen.
   const tag = isMobile ? "Mobil" : "Desktop";
-  for (let i = 1; i <= 5; i += 1) {
+  for (let i = 1; i <= 8; i += 1) {
     const createRes = await page.request.post("/api/normen/norms", {
       data: {
         seriesCode: targetSeries,
@@ -99,9 +125,9 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
   );
   const accountSection = page.locator("#muenzkonto");
   await expect(accountSection).toBeVisible();
-  await expect(accountSection).toContainText(
-    /(Mittelstand|Mittelstand nach Merz'scher Definition)/,
-  );
+  await expect(
+    accountSection.getByText(account.title, { exact: true }),
+  ).toBeVisible();
   await page.getByRole("tab", { name: "Kontoauszug" }).click();
   await expect(page).toHaveURL(/\/profil\/grill#kontoauszug$/);
   await expect(page.locator("#kontoauszug")).toContainText("Norm angelegt");
@@ -112,10 +138,10 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
     "true",
   );
 
-  // 4. Artikel im Shop kaufen: Bronzerahmen, Namensfarbe, Mitarbeiter des Monats, Konfetti
+  // 4. Artikel im Shop kaufen und dauerhaft erworbenen Effekt auswählen
   await page.goto("/shop");
   await expect(page.locator('[data-shop-item="bronze"]')).toBeVisible();
-  for (const itemId of ["bronze", "name-orange", "employee", "confetti"]) {
+  for (const itemId of ["bronze", "name-orange", "employee"]) {
     const card = page.locator(`[data-shop-item="${itemId}"]`);
     const buyBtn = card.getByRole("button", { name: "Kaufen" });
     if (await buyBtn.isVisible()) {
@@ -125,6 +151,40 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
       ).toBeVisible();
     }
   }
+
+  const shopResponse = await page.request.get("/api/coins/shop");
+  expect(shopResponse.status()).toBe(200);
+  const { items }: { items: { id: string; kind: string }[] } =
+    await shopResponse.json();
+  expect(
+    items
+      .filter(({ kind }) => kind === "login-effect")
+      .map(({ id }) => id)
+      .sort(),
+  ).toEqual(Object.keys(effectRegistry).sort());
+
+  const confettiCard = page.locator('[data-shop-item="confetti"]');
+  const buyOnce = confettiCard.getByRole("button", { name: /Einmalig kaufen/ });
+  await expectReadableText(buyOnce);
+  await buyOnce.click();
+  await expect(confettiCard.getByText("Einmalig im Inventar")).toBeVisible();
+
+  const snowfallCard = page.locator('[data-shop-item="snowfall"]');
+  const buyPermanently = snowfallCard.getByRole("button", {
+    name: /Dauerhaft kaufen/,
+  });
+  if (await buyPermanently.isVisible()) await buyPermanently.click();
+  await expect(snowfallCard.getByText("Dauerhaft im Inventar")).toBeVisible();
+  await page.goto("/profil/grill#muenzkonto");
+  const effectSelect = page.getByRole("combobox", {
+    name: "Aktiver Login-Effekt",
+  });
+  await expect(effectSelect).toHaveText("Keiner");
+  await expectReadableText(effectSelect);
+  await effectSelect.click();
+  await expect(page.getByRole("option", { name: "Konfetti" })).toHaveCount(0);
+  await page.getByRole("option", { name: "Schneefall" }).click();
+  await expect(effectSelect).toHaveText("Schneefall");
 
   // 5. Kosmetik auf dem Profil prüfen (Rahmen + Namensfarbe) und Inventar-Reiter + fremdes Profil
   await page.goto("/profil/grill#inventar");
@@ -201,8 +261,10 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
     expect(scrollWidth).toBeLessThanOrEqual(width);
   };
 
-  for (const route of ["/shop", "/muenztafel", "/profil/grill"]) {
+  for (const route of ["/shop", "/muenztafel", "/profil/grill#muenzkonto"]) {
     await page.goto(route);
+    if (route === "/shop") await expect(confettiCard).toBeVisible();
+    if (route.includes("#muenzkonto")) await expect(effectSelect).toBeVisible();
     if (isMobile) {
       await page.setViewportSize({ width: 320, height: 640 });
       await checkNoOverflow(320);
@@ -226,24 +288,32 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
     await page.setViewportSize(originalViewport);
   }
 
-  // 10. Abmelden und neu anmelden -> einmaliger Konfetti-Effekt beim nächsten Login!
-  await page.getByRole("button", { name: "Benutzerkonto: Grill" }).click();
-  await page.getByRole("button", { name: "Abmelden" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Anmeldung", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Grill", exact: true }).click();
-  await enterPin(
-    page.getByRole("region", { name: "PIN für Grill" }),
-    startPin,
-    isMobile,
-  );
-  const confettiDialog = page.getByRole("dialog", { name: "Konfettifreigabe" });
-  await expect(confettiDialog).toBeVisible();
-  await confettiDialog
-    .getByRole("button", { name: "Weiter zum Dienst" })
-    .click();
-  await expect(confettiDialog).toBeHidden();
+  // 10. Einmalig zuerst, danach bei jeder neuen Anmeldung der dauerhafte Effekt
+  async function relogin() {
+    await page.getByRole("button", { name: "Benutzerkonto: Grill" }).click();
+    await page.getByRole("button", { name: "Abmelden" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Anmeldung", exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Grill", exact: true }).click();
+    await enterPin(
+      page.getByRole("region", { name: "PIN für Grill" }),
+      startPin,
+      isMobile,
+    );
+  }
+  for (const name of ["Konfettifreigabe", "Schneefall", "Schneefall"]) {
+    await relogin();
+    const dialog = page.getByRole("dialog", { name });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Weiter zum Dienst" }).click();
+    await expect(dialog).toBeHidden();
+  }
+  await page.goto("/profil/grill#muenzkonto");
+  await expect(effectSelect).toHaveText("Schneefall");
+  await effectSelect.click();
+  await page.getByRole("option", { name: "Keiner" }).click();
+  await expect(effectSelect).toHaveText("Keiner");
 });
 
 test("Dienstzeitanzeige folgt dem Serverimpuls und behält ihren Platz", async ({

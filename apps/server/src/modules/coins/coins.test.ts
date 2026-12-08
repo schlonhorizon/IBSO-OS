@@ -4,6 +4,7 @@ import {
   defaultTafelDesign,
   type FeedPost,
   type FeedPostsResponse,
+  type LoginEffectMode,
   tafelTextMaxLength,
   titleForEarned,
 } from "@ibso/shared";
@@ -113,6 +114,8 @@ describe("Coins- und Shop-API (/api/coins)", () => {
       ],
       ["POST", "/api/coins/visibility", { visible: true }],
       ["POST", "/api/coins/confetti"],
+      ["PUT", "/api/coins/login-effect", { effectId: null }],
+      ["POST", "/api/coins/login-effect/claim"],
     ] as const;
 
     for (const [method, path, body] of unauthRoutes) {
@@ -561,6 +564,186 @@ describe("Coins- und Shop-API (/api/coins)", () => {
     expect(await secondCall.json()).toEqual({ confetti: false });
     expect(database.db.select().from(ledger).all().length).toBeGreaterThan(0);
   });
+
+  it("verbucht beide Kaufarten getrennt und verbraucht pro Anmeldung höchstens einen Einmalartikel", async () => {
+    const app = createTestApp();
+    const tom = await createAuthenticatedClient(app);
+    const grill = await createAuthenticatedClient(app, "grill");
+    const coins = tom.client.api.coins;
+    const effect = coins["login-effect"];
+    const prices = coinRules.prices.loginEffect;
+    const profile = profileId("tom");
+    database.db
+      .insert(ledger)
+      .values({
+        profileId: profile,
+        actorId: profile,
+        kind: "adjustment",
+        amount: 2 * prices.permanent + 2 * prices.once,
+        memo: "Prüfguthaben",
+      })
+      .run();
+
+    const buy = (itemId: string, loginEffectMode: LoginEffectMode) =>
+      coins.shop[":itemId"].$post({
+        param: { itemId },
+        json: { loginEffectMode },
+      });
+    expect((await buy("fireworks", "once")).status).toBe(201);
+    expect(
+      (await effect.$put({ json: { effectId: "fireworks" } })).status,
+    ).toBe(404);
+    expect((await effect.$put({ json: { effectId: "snowfall" } })).status).toBe(
+      404,
+    );
+    expect((await buy("fireworks", "permanent")).status).toBe(201);
+    expect((await buy("fireworks", "permanent")).status).toBe(409);
+    expect((await buy("confetti", "once")).status).toBe(201);
+    expect((await buy("snowfall", "permanent")).status).toBe(201);
+
+    const shop = await (await coins.shop.$get()).json();
+    expect(shop.balance).toBe(0);
+    expect(shop.items.find(({ id }) => id === "fireworks")).toMatchObject({
+      owned: true,
+      ownsPermanentEffect: true,
+    });
+    const purchases = database.db
+      .select({ amount: ledger.amount })
+      .from(ledger)
+      .where(eq(ledger.kind, "purchase"))
+      .all();
+    expect(purchases.map(({ amount }) => amount)).toEqual([
+      -prices.once,
+      -prices.permanent,
+      -prices.once,
+      -prices.permanent,
+    ]);
+
+    expect(
+      (
+        await grill.client.api.coins["login-effect"].$put({
+          json: { effectId: "fireworks" },
+        })
+      ).status,
+    ).toBe(404);
+    const select = await effect.$put({ json: { effectId: "fireworks" } });
+    expect(select.status).toBe(200);
+    expect(await select.json()).toEqual({ effectId: "fireworks" });
+    expect(await (await effect.claim.$post()).json()).toEqual({
+      effectId: null,
+    });
+
+    async function nextLoginCookie() {
+      const login = await app.request("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: "tom", pin: tom.personalPin }),
+      });
+      expect(login.status).toBe(200);
+      return login.headers.get("set-cookie")?.split(";")[0] ?? "";
+    }
+    const claim = async (cookie: string) => {
+      const response = await app.request("/api/coins/login-effect/claim", {
+        method: "POST",
+        headers: { cookie },
+      });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    const nextCookie = await nextLoginCookie();
+    const concurrent = await Promise.all([
+      claim(nextCookie),
+      claim(nextCookie),
+    ]);
+    expect(concurrent).toContainEqual({ effectId: "fireworks" });
+    expect(concurrent).toContainEqual({ effectId: null });
+    expect(await claim(await nextLoginCookie())).toEqual({
+      effectId: "confetti",
+    });
+    for (let i = 0; i < 2; i++) {
+      expect(await claim(await nextLoginCookie())).toEqual({
+        effectId: "fireworks",
+      });
+    }
+
+    expect((await effect.$put({ json: { effectId: "snowfall" } })).status).toBe(
+      200,
+    );
+    expect(await claim(await nextLoginCookie())).toEqual({
+      effectId: "snowfall",
+    });
+    expect((await effect.$put({ json: { effectId: null } })).status).toBe(200);
+    expect(await claim(await nextLoginCookie())).toEqual({ effectId: null });
+
+    const entries = database.db.select().from(inventory).all();
+    expect(
+      entries
+        .filter((entry) => entry.usedAt)
+        .map(({ loginEffectMode }) => loginEffectMode),
+    ).toEqual(["once", "once"]);
+    expect(entries.filter((entry) => entry.active)).toEqual([]);
+  });
+
+  it.each(["confetti", "altes-konfetti"])(
+    "verwendet Altbestände ohne Kaufart weiter (%s)",
+    async (itemId) => {
+      const profile = profileId("tom");
+      const purchasedAt = "2026-01-01T10:00:00.000Z";
+      // Der reguläre Altartikel wird beim Start auf denselben Katalogschlüssel umgestellt.
+      database.db
+        .insert(shopItems)
+        .values({
+          id: itemId,
+          name: "Konfetti",
+          description: "Altartikel",
+          price: coinRules.prices.loginEffect.once,
+          kind: "confetti",
+        })
+        .onConflictDoUpdate({ target: shopItems.id, set: { kind: "confetti" } })
+        .run();
+      const purchase = database.db
+        .insert(ledger)
+        .values({
+          profileId: profile,
+          actorId: profile,
+          amount: -coinRules.prices.loginEffect.once,
+          kind: "purchase",
+          memo: "Altbestand",
+          createdAt: purchasedAt,
+        })
+        .returning({ id: ledger.id })
+        .get();
+      database.db
+        .insert(inventory)
+        .values({
+          profileId: profile,
+          itemId,
+          ledgerId: purchase.id,
+          purchasedAt,
+        })
+        .run();
+      seedCatalog(database.db);
+      const tom = await createAuthenticatedClient(createTestApp());
+      const coins = tom.client.api.coins;
+      const shop = await (await coins.shop.$get()).json();
+      expect(shop.items.some(({ kind }) => kind === "confetti")).toBe(false);
+      expect(shop.items.find(({ id }) => id === "confetti")).toMatchObject({
+        owned: true,
+        ownsPermanentEffect: false,
+      });
+      expect(
+        (await coins["login-effect"].$put({ json: { effectId: "confetti" } }))
+          .status,
+      ).toBe(404);
+      const response = await coins["login-effect"].claim.$post();
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ effectId: "confetti" });
+      expect(await (await coins.confetti.$post()).json()).toEqual({
+        confetti: false,
+      });
+      expect(database.db.select().from(inventory).get()?.usedAt).not.toBeNull();
+    },
+  );
 
   it("überweist Coins per Feed-Beitrag und Antwort und zeigt die Gutschrift im Kontoauszug", async () => {
     const app = createTestApp();
@@ -1112,9 +1295,10 @@ describe("Coins- und Shop-API (/api/coins)", () => {
       database.db,
       tomId,
       "spotlight",
-      "Zeitbegrenzte M-Tafel",
-      undefined,
-      { color: "dusk", pattern: "truss", icon: "crown" },
+      {
+        text: "Zeitbegrenzte M-Tafel",
+        design: { color: "dusk", pattern: "truss", icon: "crown" },
+      },
       t0,
     );
 
