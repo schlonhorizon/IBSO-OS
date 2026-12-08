@@ -91,14 +91,26 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
   await expect(header).toHaveAccessibleName(
     new RegExp(`^Kontostand ${account.balance} Coins`),
   );
-  // 3. Profil von Grill prüfen: Kontostand, Titel, Kontoauszug
+  // 3. Profil von Grill prüfen: Direktlink #muenzkonto, Kontostand, Titel, Kontoauszug-Reiter, Zurück/Vor
+  await expect(page).toHaveURL(/\/profil\/grill#muenzkonto$/);
+  await expect(page.getByRole("tab", { name: "Münzkonto" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   const accountSection = page.locator("#muenzkonto");
   await expect(accountSection).toBeVisible();
   await expect(accountSection).toContainText(
     /(Mittelstand|Mittelstand nach Merz'scher Definition)/,
   );
-  await expect(accountSection).toContainText("Kontoauszug");
-  await expect(accountSection).toContainText("Norm angelegt");
+  await page.getByRole("tab", { name: "Kontoauszug" }).click();
+  await expect(page).toHaveURL(/\/profil\/grill#kontoauszug$/);
+  await expect(page.locator("#kontoauszug")).toContainText("Norm angelegt");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/profil\/grill#muenzkonto$/);
+  await expect(page.getByRole("tab", { name: "Münzkonto" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
 
   // 4. Artikel im Shop kaufen: Bronzerahmen, Namensfarbe, Mitarbeiter des Monats, Konfetti
   await page.goto("/shop");
@@ -114,9 +126,13 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
     }
   }
 
-  // 5. Kosmetik auf dem Profil prüfen (Rahmen + Namensfarbe)
-  await page.goto("/profil/grill");
-  await expect(page.locator("#muenzkonto")).toContainText("Bronzerahmen");
+  // 5. Kosmetik auf dem Profil prüfen (Rahmen + Namensfarbe) und Inventar-Reiter + fremdes Profil
+  await page.goto("/profil/grill#inventar");
+  await expect(page.getByRole("tab", { name: "Inventar" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.locator("#inventar")).toContainText("Bronzerahmen");
   await expect(
     page.locator('section[aria-label="Akte von Grill"] h1'),
   ).toHaveAttribute("data-coin-name-color", "orange");
@@ -125,6 +141,15 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
       'section[aria-label="Akte von Grill"] [data-coin-frame="bronze"]',
     ),
   ).toBeVisible();
+
+  // Fremdes Profil: Kontoauszug & Inventar ausgeblendet, ungültiger/gesperrter Anker fällt auf Normen zurück
+  await page.goto("/profil/tom#inventar");
+  await expect(page.getByRole("tab", { name: "Normen" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("tab", { name: "Inventar" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Kontoauszug" })).toHaveCount(0);
 
   // 6. Kosmetik im Feed prüfen (Beitrag schreiben -> Name & Avatar tragen Kosmetik)
   const postRes = await page.request.post("/api/feed/posts", {
