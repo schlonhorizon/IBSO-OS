@@ -193,7 +193,7 @@ export function BoardPage() {
                           >
                             {entry.name}
                           </Link>
-                          <p className="font-mono text-xs text-fg-dim">
+                          <p className="wrap-anywhere font-mono text-xs text-fg-dim">
                             {entry.title}
                           </p>
                         </div>

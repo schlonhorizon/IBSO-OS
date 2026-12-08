@@ -5,6 +5,7 @@ import {
   type FeedPost,
   type FeedPostsResponse,
   tafelTextMaxLength,
+  titleForEarned,
 } from "@ibso/shared";
 import { eq } from "drizzle-orm";
 import { hc } from "hono/client";
@@ -167,7 +168,7 @@ describe("Coins- und Shop-API (/api/coins)", () => {
     ).json();
     expect(accountAfterNorm.balance).toBe(coinRules.reward.norm);
     expect(accountAfterNorm.earned).toBe(coinRules.reward.norm);
-    expect(accountAfterNorm.title).toBe("Registraturassistent");
+    expect(accountAfterNorm.title).toBe("Geringverdiener");
     expect(accountAfterNorm.statement?.[0]?.memo).toContain("Norm angelegt");
 
     // 2. Feed-Beitrag von Tom, darauf Antwort + Reaktion von Grill (keine Selbstprämie)
@@ -782,7 +783,7 @@ describe("Coins- und Shop-API (/api/coins)", () => {
     const shopData = await shopRes.json();
     expect(shopData.buyer).toEqual({
       name: "Tom",
-      title: "Anwärter der Münzstelle",
+      title: "Obdachlos",
     });
 
     for (const id of ["inspection", "mug", "shirt", "mobile", "desktop"]) {
@@ -1122,5 +1123,33 @@ describe("Coins- und Shop-API (/api/coins)", () => {
         afterExpiryMs,
       ),
     ).toThrow("abgelaufen");
+  });
+
+  it("berechnet Wohlstandsstufen an allen Grenzen", () => {
+    expect(titleForEarned(-10)).toBe("Obdachlos");
+    expect(titleForEarned(0)).toBe("Obdachlos");
+    expect(titleForEarned(9)).toBe("Obdachlos");
+    expect(titleForEarned(10)).toBe("Armer Schlucker");
+    expect(titleForEarned(29)).toBe("Armer Schlucker");
+    expect(titleForEarned(30)).toBe("Geringverdiener");
+    expect(titleForEarned(99)).toBe("Geringverdiener");
+    expect(titleForEarned(100)).toBe("Mittelstand");
+    expect(titleForEarned(249)).toBe("Mittelstand");
+    expect(titleForEarned(250)).toBe("Mittelstand nach Merz'scher Definition");
+    expect(titleForEarned(599)).toBe("Mittelstand nach Merz'scher Definition");
+    expect(titleForEarned(600)).toBe("Kann sich eine RTX 5090 leisten");
+    expect(titleForEarned(1499)).toBe("Kann sich eine RTX 5090 leisten");
+    expect(titleForEarned(1500)).toBe("Bill-Gates-Level");
+    expect(titleForEarned(99_999)).toBe("Bill-Gates-Level");
+
+    for (let i = 0; i < coinRules.titles.length; i += 1) {
+      const current = coinRules.titles[i];
+      if (!current) continue;
+      expect(titleForEarned(current.minimum)).toBe(current.name);
+      if (i > 0) {
+        const previous = coinRules.titles[i - 1];
+        expect(titleForEarned(current.minimum - 1)).toBe(previous?.name);
+      }
+    }
   });
 });

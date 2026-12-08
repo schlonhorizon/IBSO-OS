@@ -36,7 +36,7 @@ const SAMPLE_ACCOUNT: Account = {
   name: "Tom",
   balance: 140,
   earned: 260,
-  title: "Oberrevisor für Normenertrag",
+  title: "Mittelstand nach Merz'scher Definition",
   frame: "gold",
   nameColor: "orange",
   statement: [
@@ -162,7 +162,7 @@ const SAMPLE_SHOP: ShopData = {
   balance: 140,
   buyer: {
     name: "Tom",
-    title: "Oberrevisor für Normenertrag",
+    title: "Mittelstand nach Merz'scher Definition",
   },
   items: [
     {
@@ -218,7 +218,7 @@ const SAMPLE_BOARD: Board = {
       photo: "/team/tom.jpg",
       balance: 140,
       earned: 260,
-      title: "Oberrevisor für Normenertrag",
+      title: "Mittelstand nach Merz'scher Definition",
     },
     {
       slug: "grill",
@@ -226,7 +226,7 @@ const SAMPLE_BOARD: Board = {
       photo: "/team/grill.jpg",
       balance: 50,
       earned: 30,
-      title: "Registraturassistent",
+      title: "Geringverdiener",
     },
   ],
   spotlights: [
@@ -306,7 +306,10 @@ describe("Web-Modul Coins & Shop", () => {
     );
 
     expect(html).toContain("Münzkonto");
-    expect(html).toContain("Oberrevisor für Normenertrag");
+    expect(html).toContain("Mittelstand nach Merz&#x27;scher Definition");
+    expect(html).toContain(
+      "Nächste Stufe: Kann sich eine RTX 5090 leisten ab 600 Coins",
+    );
     expect(html).toContain("140 Coins");
     expect(html).toContain("260 Coins");
     expect(html).toContain("Norm angelegt · IBSO 1101");
@@ -331,6 +334,28 @@ describe("Web-Modul Coins & Shop", () => {
     expect(html).toContain("Norm 1101 gilt ab sofort im gesamten Sektor!");
   });
 
+  it("zeigt auf der höchsten Wohlstandsstufe den Abschluss-Hinweis im Profil", () => {
+    const client = makeClient();
+    client.setQueryData(coinKeys.account("tom"), {
+      ...SAMPLE_ACCOUNT,
+      earned: 1500,
+      title: "Bill-Gates-Level",
+    });
+
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/profil/tom"]}>
+        <QueryClientProvider client={client}>
+          <ToastProvider>
+            <CoinAccount slug="tom" />
+          </ToastProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    expect(html).toContain("Bill-Gates-Level");
+    expect(html).toContain("Höchste Wohlstandsstufe erreicht.");
+  });
+
   it("rendert alle Druckvorlagen mit Profildaten und sperrt nicht gekaufte Vorlagen", () => {
     const renderPrint = (itemId: string) =>
       renderToStaticMarkup(
@@ -349,7 +374,9 @@ describe("Web-Modul Coins & Shop", () => {
     const employeeHtml = renderPrint("employee");
     expect(employeeHtml).toContain("Mitarbeiter des Monats");
     expect(employeeHtml).toContain("Tom");
-    expect(employeeHtml).toContain("Oberrevisor für Normenertrag");
+    expect(employeeHtml).toContain(
+      "Mittelstand nach Merz&#x27;scher Definition",
+    );
     expect(employeeHtml).toContain(">7<");
     expect(employeeHtml).toContain("Dokument drucken");
 
@@ -426,29 +453,33 @@ describe("Web-Modul Coins & Shop", () => {
       const personalized = buildPersonalizedSvg({
         template,
         buyerName: `Tom <"Chef"> & Co`,
-        buyerTitle: "Oberrevisor für Normenertrag",
+        buyerTitle: "Mittelstand nach Merz'scher Definition",
         personalization: { includeName: true, includeTitle: true },
       });
       expect(personalized).toContain("TOM &lt;&quot;CHEF&quot;&gt; &amp; CO");
-      expect(personalized).toContain("OBERREVISOR FÜR NORMENERTRAG");
+      expect(personalized).toContain(
+        "MITTELSTAND NACH MERZ&#39;SCHER DEFINITION",
+      );
       expect(personalized).not.toContain("<script");
       expect(personalized).not.toContain(`<"Chef">`);
 
       const neutral = buildPersonalizedSvg({
         template,
         buyerName: "Tom",
-        buyerTitle: "Oberrevisor für Normenertrag",
+        buyerTitle: "Mittelstand nach Merz'scher Definition",
         personalization: { includeName: false, includeTitle: false },
       });
       expect(neutral).not.toContain(">TOM<");
-      expect(neutral).not.toContain("OBERREVISOR FÜR NORMENERTRAG");
+      expect(neutral).not.toContain(
+        "MITTELSTAND NACH MERZ&#39;SCHER DEFINITION",
+      );
     }
   });
 
   it("zeigt persönliche Vorschau, Felder und gespeicherte Texte in Shop, Druckseite und Inventar", () => {
     const customShop: ShopData = {
       balance: 140,
-      buyer: { name: "Tom", title: "Oberrevisor für Normenertrag" },
+      buyer: { name: "Tom", title: "Mittelstand nach Merz'scher Definition" },
       items: [
         {
           id: "mug",
@@ -466,7 +497,7 @@ describe("Web-Modul Coins & Shop", () => {
             },
             {
               key: "includeTitle",
-              label: "Aktuellen Amtstitel aufdrucken",
+              label: "Aktuelle Wohlstandsstufe aufdrucken",
               type: "boolean",
               defaultValue: true,
             },
@@ -567,7 +598,7 @@ describe("Web-Modul Coins & Shop", () => {
     );
     expect(shopHtml).toContain("Persönlich");
     expect(shopHtml).toContain("TOM");
-    expect(shopHtml).toContain("OBERREVISOR FÜR NORMENERTRAG");
+    expect(shopHtml).toContain("MITTELSTAND NACH MERZ&#x27;SCHER DEFINITION");
     expect(shopHtml).toContain("Meinen Namen aufdrucken");
     expect(shopHtml).toContain("Begründung");
     expect(shopHtml).toContain("Vorschau vergrößern");

@@ -68,10 +68,9 @@ const dateFormat = new Intl.DateTimeFormat("de-DE", {
 function nextTitleInfo(earned: number) {
   const next = coinRules.titles.find((entry) => entry.minimum > earned);
   if (!next) {
-    return "Höchster Amtstitel der Münzstelle erreicht.";
+    return "Höchste Wohlstandsstufe erreicht.";
   }
-  const missing = next.minimum - earned;
-  return `Noch ${missing} verdiente ${missing === 1 ? "Coin" : "Coins"} bis „${next.name}“.`;
+  return `Nächste Stufe: ${next.name} ab ${next.minimum} Coins`;
 }
 
 function CoinForm({ slug, admin = false }: { slug: string; admin?: boolean }) {
@@ -439,9 +438,12 @@ export function CoinAccount({ slug }: { slug: string }) {
       <Panel accent="orange" className="p-4 sm:p-6">
         <PanelHeader>
           <PanelTitle>Münzkonto</PanelTitle>
-          <Badge variant="accent">
+          <Badge
+            variant="accent"
+            className="max-w-full whitespace-normal text-left leading-tight"
+          >
             <Award
-              className="mr-1 h-3.5 w-3.5"
+              className="mr-1 h-3.5 w-3.5 shrink-0"
               strokeWidth={2.25}
               aria-hidden="true"
             />

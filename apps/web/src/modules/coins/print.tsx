@@ -175,7 +175,7 @@ export function ParkingPermitSheet({
         </div>
         <div>
           <dt className="font-mono text-xs font-bold uppercase text-fg-faint">
-            Amtstitel
+            Wohlstandsstufe
           </dt>
           <dd className="mt-1 font-bold">{title}</dd>
         </div>
