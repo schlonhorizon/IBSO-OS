@@ -1,0 +1,54 @@
+.planer-flow-scroll {
+  overscroll-behavior-x: contain;
+}
+
+.planer-flow-stage {
+  display: grid;
+  font-stretch: normal;
+  justify-content: stretch;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.planer-flow-stage:focus-visible {
+  outline-color: var(--link);
+}
+
+.planer-flow-stage:hover,
+.planer-flow-stage:active {
+  transform: none;
+  box-shadow: none;
+}
+
+.planer-flow-arrow {
+  color: var(--text-faint);
+}
+
+.planer-flow-arrow > path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--border-mid);
+}
+
+.planer-flow-arrow > polygon {
+  fill: currentColor;
+}
+
+.planer-flow-arrow[data-dashed="true"] > path {
+  stroke-dasharray: var(--space-1) var(--border);
+}
+
+.planer-flow-arrow[data-dashed="true"],
+.planer-flow-arrow:has(.planer-flow-rate:is(:hover, :focus-visible)) {
+  color: var(--link);
+}
+
+.planer-flow-rate {
+  border-color: var(--text-faint);
+}
+
+.planer-flow-rate:is(:hover, :focus-visible),
+.planer-flow-endpoint:focus-visible {
+  outline: var(--border-mid) solid var(--link);
+  outline-offset: calc(-1 * var(--border-mid));
+}

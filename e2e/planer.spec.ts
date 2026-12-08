@@ -456,6 +456,7 @@ test("Vorhandener Beton bleibt in beiden Berechnungsarten ohne Betonherstellung 
       .locator("..")
       .getByText("33,333 Stk./min", { exact: true }),
   ).toBeVisible();
+  await chain.getByRole("tab", { name: "Liste", exact: true }).click();
   for (const resource of ["Eisenerz", "Kohle"]) {
     await expect(
       chain
@@ -488,4 +489,197 @@ test("Vorhandener Beton bleibt in beiden Berechnungsarten ohne Betonherstellung 
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+});
+
+test("Ablauf und Liste lassen sich wechseln, Pfeile und Stufendetails bleiben zugänglich", async ({
+  page,
+  isMobile,
+}) => {
+  const login = await page.request.post("/api/auth/login", {
+    data: { slug: "grill", pin: process.env.IBSO_E2E_START_PIN ?? "" },
+  });
+  expect(login.status()).toBe(200);
+  const alternates = [
+    "Recipe_Alternate_Plastic_1_C",
+    "Recipe_Alternate_RecycledRubber_C",
+  ];
+  for (const [category, ids] of [
+    [
+      "hub",
+      [
+        "Schematic_Tutorial1_5_C",
+        "Schematic_Tutorial2_C",
+        "Schematic_Tutorial4_C",
+        "Schematic_5-1_C",
+      ],
+    ],
+    ["alternate", alternates],
+  ] as const) {
+    for (const gameId of ids) {
+      expect(
+        (
+          await page.request.put("/api/planer/progress", {
+            data: { category, gameId, enabled: true },
+          })
+        ).ok(),
+      ).toBe(true);
+    }
+  }
+  await page.addInitScript(
+    (theme) => {
+      sessionStorage.setItem("ibso.booted", "1");
+      localStorage.setItem("ibso.theme", theme);
+      localStorage.setItem("ibso.tafeln", "off");
+    },
+    isMobile ? "light" : "dark",
+  );
+  await page.setViewportSize({ width: isMobile ? 320 : 1920, height: 900 });
+  await page.goto("/planer");
+
+  async function openPlan(name: string, input: object) {
+    const title = `${name} · ${isMobile ? "Handy" : "Desktop"}`;
+    const saved = await page.request.post("/api/planer/plans", {
+      data: {
+        name: title,
+        input: {
+          version: 2,
+          modifiers: { stages: {} },
+          recipeChoices: {},
+          sources: [],
+          existingInputs: [],
+          ...input,
+        },
+      },
+    });
+    expect(saved.status(), await saved.text()).toBe(201);
+    await page.getByRole("tab", { name: "Pläne" }).click();
+    const plan = page.getByRole("listitem").filter({
+      has: page.getByRole("heading", { name: title, exact: true }),
+    });
+    await plan.getByRole("button", { name: "Öffnen" }).click();
+  }
+
+  const chain = page
+    .getByRole("heading", { name: "Produktionskette" })
+    .locator("..");
+  const flow = chain.getByRole("tab", { name: "Ablauf", exact: true });
+  const list = chain.getByRole("tab", { name: "Liste", exact: true });
+  const diagram = chain.getByRole("region", { name: "Ablaufdiagramm" });
+  const screenshotDir = process.env.IBSO_PLANER_SCREENSHOTS;
+  async function capture(name: string) {
+    if (!screenshotDir || isMobile) return;
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    await diagram
+      .locator("img")
+      .evaluateAll(async (images: HTMLImageElement[]) => {
+        await Promise.all(
+          images.map((image) => {
+            image.loading = "eager";
+            return image.decode().catch(() => undefined);
+          }),
+        );
+      });
+    await diagram.screenshot({
+      path: resolve(screenshotDir, `${name}.png`),
+      animations: "disabled",
+      style: ".planer-flow-scroll { width: max-content; }",
+    });
+  }
+
+  await openPlan("Schrauben aus Eisenerz", {
+    mode: "targets",
+    targets: [{ itemId: "Desc_IronScrew_C", perMinute: 60 }],
+    sources: [
+      {
+        itemId: "Desc_OreIron_C",
+        extractorId: "Build_MinerMk1_C",
+        purity: "normal",
+        count: 1,
+        clock: 0.25,
+      },
+    ],
+  });
+  await expect(flow).toHaveAttribute("aria-selected", "true");
+  await expect(
+    diagram.getByRole("button", { name: "Schrauben", exact: true }),
+  ).toBeVisible();
+  const source = diagram.getByRole("button", { name: /Quelle 1 · Eisenerz/ });
+  const oreArrow = diagram.getByRole("group", {
+    name: /^Eisenerz · 15 Stk\.\/min · von Quelle 1/,
+  });
+  await expect(
+    oreArrow.getByRole("img", { name: "Symbol für Eisenerz" }),
+  ).toBeVisible();
+  await contrast(oreArrow);
+  if (!isMobile) {
+    await source.focus();
+    await page.keyboard.press("Tab");
+    await expect(oreArrow).toBeFocused();
+    await capture("schrauben-aus-eisenerz");
+  }
+
+  const screws = diagram.getByRole("button", {
+    name: "Schrauben",
+    exact: true,
+  });
+  if (isMobile) await screws.tap();
+  else {
+    await screws.focus();
+    await page.keyboard.press("Enter");
+  }
+  const details = page.getByRole("dialog", { name: "Schrauben", exact: true });
+  await expect(details.getByText("Erzeugt", { exact: true })).toBeVisible();
+  await details.getByRole("button", { name: "Maschineneinstellungen" }).click();
+  await details.getByLabel("Takt (%)").fill("50");
+  await details.getByRole("button", { name: "Neu berechnen" }).click();
+  await expect(
+    details.getByText("3 × 50 % Takt", { exact: true }),
+  ).toBeVisible();
+  if (isMobile)
+    await details.getByRole("button", { name: "Dialog schließen" }).tap();
+  else {
+    await page.keyboard.press("Escape");
+    await expect(screws).toBeFocused();
+  }
+  if (isMobile) {
+    expect(
+      await diagram.evaluate((element) => element.scrollLeft),
+    ).toBeGreaterThan(0);
+  }
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+
+  if (isMobile) await list.tap();
+  else await flow.press("ArrowRight");
+  await expect(list).toHaveAttribute("aria-selected", "true");
+  await expect(diagram).toBeHidden();
+  await expect(
+    chain.getByRole("heading", { name: "Schrauben", exact: true }),
+  ).toBeVisible();
+  if (isMobile) await flow.tap();
+  else await list.press("ArrowLeft");
+  await expect(flow).toHaveAttribute("aria-selected", "true");
+  await expect(diagram).toBeVisible();
+  await expect(chain.getByRole("tabpanel", { name: "Liste" })).toBeHidden();
+
+  await openPlan("Kunststoff und Gummi im Kreislauf", {
+    mode: "inputs",
+    targetItemId: "Desc_Plastic_C",
+    existingInputs: [{ itemId: "Desc_LiquidFuel_C", perMinute: 90 }],
+    recipeChoices: {
+      Desc_Plastic_C: alternates[0],
+      Desc_Rubber_C: alternates[1],
+    },
+  });
+  const returnArrow = diagram.getByRole("group", {
+    name: /^Rückführung · Gummi · 60 Stk\.\/min/,
+  });
+  await expect(returnArrow).toBeVisible();
+  await expect(
+    diagram.getByRole("group", {
+      name: /^Treibstoff · (30|60) m³\/min · von Vorhandener Vorrat/,
+    }),
+  ).toHaveCount(2);
+  await capture("recycling-mit-rueckfuehrung");
 });

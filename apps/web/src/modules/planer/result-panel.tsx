@@ -5,13 +5,10 @@ import {
   type PlanResult,
   type ProductionStage,
   planTotals,
-  type Rates,
 } from "@ibso/shared/planer";
 import { useState } from "react";
 import {
   Button,
-  Card,
-  CardTitle,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
@@ -19,6 +16,10 @@ import {
   PanelTitle,
   StatGrid,
   StatItem,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "../../ui";
 import {
   buildingName,
@@ -27,15 +28,11 @@ import {
   rateLabel,
   recipeName,
 } from "./catalog";
-import { NumberField } from "./fields";
+import { FlowDiagram } from "./flow-diagram";
+import { stageId } from "./flow-graph";
 import { ItemIcon } from "./item-icon";
+import { powerLabel, RateList, StageCard } from "./stage-card";
 import { findSuggestions } from "./suggestions";
-
-export function powerLabel(power: { min: number; max: number }) {
-  const min = formatNumber(power.min);
-  const max = formatNumber(power.max);
-  return min === max ? `${min} MW` : `${min}–${max} MW`;
-}
 
 export const statusLabels = {
   complete: "Vollständig",
@@ -46,160 +43,6 @@ export const statusLabels = {
 const sourceItems = new Set(
   Object.values(gameData.extraction).flatMap(({ resources }) => resources),
 );
-
-function RateList({ rates }: { rates: Rates }) {
-  return (
-    <dl className="grid gap-[var(--space-1)]">
-      {Object.entries(rates).map(([id, rate]) => (
-        <div
-          key={id}
-          className="flex flex-wrap justify-between gap-x-[var(--space-2)] wrap-anywhere"
-        >
-          <dt className="flex items-center gap-[var(--space-1)]">
-            <ItemIcon id={id} name={itemName(id)} />
-            <span className="min-w-0">{itemName(id)}</span>
-          </dt>
-          <dd className="font-mono tabular-nums">{rateLabel(id, rate)}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function StageCard({
-  stage,
-  settings,
-  onChange,
-  formId,
-}: {
-  stage: ProductionStage;
-  settings?: MachineModifiers;
-  onChange: (settings: MachineModifiers) => void;
-  formId: string;
-}) {
-  const machine = gameData.machines[stage.machineId];
-  const title =
-    stage.kind === "recipe"
-      ? recipeName(stage.recipeId)
-      : stage.sourceIndex === undefined
-        ? `Förderung · ${itemName(stage.itemId)}`
-        : `Quelle ${stage.sourceIndex + 1} · ${itemName(stage.itemId)}`;
-  return (
-    <Card className="grid content-start gap-[var(--space-2)] p-[var(--space-2)]">
-      <div className="flex items-center gap-[var(--space-1)]">
-        <ItemIcon
-          id={stage.machineId}
-          name={buildingName(stage.machineId)}
-          size="medium"
-        />
-        <div className="min-w-0">
-          <CardTitle>{title}</CardTitle>
-          <p className="text-sm text-fg-dim">
-            {formatNumber(stage.machineCount)} × {buildingName(stage.machineId)}{" "}
-            · {powerLabel(stage.powerMw)}
-          </p>
-        </div>
-      </div>
-      {Object.keys(stage.inputs).length > 0 && (
-        <div>
-          <h4 className="font-bold">Verbraucht</h4>
-          <RateList rates={stage.inputs} />
-        </div>
-      )}
-      <div>
-        <h4 className="font-bold">Erzeugt</h4>
-        <RateList rates={stage.outputs} />
-      </div>
-      <ul className="grid gap-[var(--space-1)] text-sm text-fg-dim">
-        {stage.runs.map((run) => (
-          <li key={run.clock} className="wrap-anywhere">
-            {formatNumber(run.count)} × {formatNumber(run.clock * 100)} % Takt
-            {run.utilization < 1 &&
-              ` · ${formatNumber(run.utilization * 100)} % Laufzeit`}
-            {run.powerShardsEach > 0 &&
-              ` · ${run.powerShardsEach} Power-Shards je Anlage`}
-            {run.somersloopsEach > 0 &&
-              ` · ${run.somersloopsEach} Somersloops je Anlage`}
-          </li>
-        ))}
-      </ul>
-      {(stage.kind === "recipe" || stage.sourceIndex === undefined) &&
-        (machine.minClock !== machine.maxClock ||
-          machine.somersloopSlots > 0) && (
-          <Collapsible>
-            <CollapsibleTrigger variant="bar" className="text-sm font-bold">
-              Maschineneinstellungen
-            </CollapsibleTrigger>
-            <CollapsibleContent className="mt-[var(--space-1)] grid gap-[var(--space-1)] sm:grid-cols-2">
-              {machine.minClock !== machine.maxClock && (
-                <NumberField
-                  label="Takt (%)"
-                  min={machine.minClock * 100}
-                  max={machine.maxClock * 100}
-                  step="any"
-                  placeholder="Automatisch"
-                  value={
-                    settings?.clock === undefined
-                      ? ""
-                      : Math.round(settings.clock * 10_000) / 100
-                  }
-                  onChange={(event) =>
-                    onChange({
-                      ...settings,
-                      clock: event.target.value
-                        ? event.target.valueAsNumber / 100
-                        : undefined,
-                    })
-                  }
-                />
-              )}
-              {machine.powerShardSlots > 0 && (
-                <NumberField
-                  label="Power-Shards je Anlage"
-                  min={0}
-                  max={machine.powerShardSlots}
-                  step={1}
-                  placeholder="Automatisch"
-                  value={settings?.powerShards ?? ""}
-                  onChange={(event) =>
-                    onChange({
-                      ...settings,
-                      powerShards: event.target.value
-                        ? event.target.valueAsNumber
-                        : undefined,
-                    })
-                  }
-                />
-              )}
-              {machine.somersloopSlots > 0 && (
-                <NumberField
-                  label="Somersloops je Anlage"
-                  min={0}
-                  max={machine.somersloopSlots}
-                  step={1}
-                  placeholder="0"
-                  value={settings?.somersloops ?? ""}
-                  onChange={(event) =>
-                    onChange({
-                      ...settings,
-                      somersloops: event.target.value
-                        ? event.target.valueAsNumber
-                        : undefined,
-                    })
-                  }
-                />
-              )}
-              <div className="sm:col-span-2">
-                <Button size="sm" type="submit" form={formId}>
-                  Neu berechnen
-                </Button>
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
-        )}
-    </Card>
-  );
-}
 
 function WhatIf({
   request,
@@ -490,35 +333,49 @@ export function ResultPanel({
         )}
       </Panel>
       <WhatIf request={request} result={result} />
-      {result.stages.length > 0 && (
-        <Panel className="grid gap-[var(--space-2)] p-[var(--space-2)]">
-          <PanelTitle>Produktionskette</PanelTitle>
-          <ol className="grid gap-[var(--space-2)] xl:grid-cols-2">
-            {productionOrder(result.stages).map((stage) => {
-              const id =
-                stage.kind === "recipe" ? stage.recipeId : stage.itemId;
-              return (
-                <li
-                  key={
-                    stage.kind === "extraction" &&
-                    stage.sourceIndex !== undefined
-                      ? `source:${stage.sourceIndex}`
-                      : id
-                  }
-                  className="min-w-0"
-                >
-                  <StageCard
-                    stage={stage}
-                    settings={stages[id]}
-                    formId={formId}
-                    onChange={(settings) => onChange(id, settings)}
-                  />
-                </li>
-              );
-            })}
-          </ol>
-        </Panel>
-      )}
+      <Panel className="grid gap-[var(--space-2)] p-[var(--space-2)]">
+        <PanelTitle>Produktionskette</PanelTitle>
+        <Tabs defaultValue="flow" className="min-w-0">
+          <TabsList
+            aria-label="Ansicht der Produktionskette"
+            className="max-w-[var(--dialog-width-md)] flex-nowrap"
+          >
+            <TabsTrigger value="flow">Ablauf</TabsTrigger>
+            <TabsTrigger value="list">Liste</TabsTrigger>
+          </TabsList>
+          <TabsContent value="flow" className="mt-[var(--space-2)]">
+            <FlowDiagram
+              request={request}
+              result={result}
+              settings={stages}
+              onChange={onChange}
+              formId={formId}
+            />
+          </TabsContent>
+          <TabsContent value="list" className="mt-[var(--space-2)]">
+            {result.stages.length === 0 ? (
+              <p>Keine laufenden Produktionsstufen.</p>
+            ) : (
+              <ol className="grid gap-[var(--space-2)] xl:grid-cols-2">
+                {productionOrder(result.stages).map((stage) => {
+                  const id =
+                    stage.kind === "recipe" ? stage.recipeId : stage.itemId;
+                  return (
+                    <li key={stageId(stage)} className="min-w-0">
+                      <StageCard
+                        stage={stage}
+                        settings={stages[id]}
+                        formId={formId}
+                        onChange={(settings) => onChange(id, settings)}
+                      />
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </TabsContent>
+        </Tabs>
+      </Panel>
     </div>
   );
 }
