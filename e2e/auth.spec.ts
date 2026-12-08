@@ -171,11 +171,33 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
     await expect(tiles.first()).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(tiles.nth(1)).toBeFocused();
-    await expect(launcher.locator(".tafel-toggle")).toBeVisible();
+    const mobileTafelToggle = launcher.locator(".tafel-toggle");
+    const mobileThemeBtn = launcher.getByRole("button", {
+      name: /Modus wechseln/,
+    });
+    await expect(mobileTafelToggle).toBeVisible();
+    await expect(mobileThemeBtn).toBeVisible();
+    const mobileTafelBox = await mobileTafelToggle.boundingBox();
+    const mobileThemeBox = await mobileThemeBtn.boundingBox();
+    expect(mobileTafelBox && mobileThemeBox).toBeTruthy();
+    if (mobileTafelBox && mobileThemeBox) {
+      expect(
+        Math.abs(mobileTafelBox.width - mobileThemeBox.width),
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(mobileTafelBox.height - mobileThemeBox.height),
+      ).toBeLessThanOrEqual(1);
+    }
+    await expect(mobileTafelToggle).toHaveAttribute("aria-pressed", "true");
+    await mobileTafelToggle.focus();
+    await page.keyboard.press("Space");
+    await expect(mobileTafelToggle).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Space");
+    await expect(mobileTafelToggle).toHaveAttribute("aria-pressed", "true");
     const themeBefore = await page.evaluate(() =>
       document.documentElement.getAttribute("data-theme"),
     );
-    await launcher.getByRole("button", { name: /Modus wechseln/ }).click();
+    await mobileThemeBtn.click();
     const themeAfter = await page.evaluate(() =>
       document.documentElement.getAttribute("data-theme"),
     );
@@ -207,10 +229,18 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
       expect(tafelBox.x).toBeLessThan(themeBox.x);
       expect(navBox.y).toBeGreaterThan(mfBox.y + mfBox.height - 2);
       expect(navBox.height).toBeLessThanOrEqual(52);
-      // Schalter „Werbung“ bricht nicht um und springt beim Umschalten nicht.
+      // Schalter „Tafeln“ ist quadratisch (gleich groß wie Hell/Dunkel) und springt beim Umschalten nicht.
       expect(tafelBox.height).toBeLessThanOrEqual(46);
+      expect(Math.abs(tafelBox.width - themeBox.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(tafelBox.height - themeBox.height)).toBeLessThanOrEqual(
+        1,
+      );
+      await expect(tafelToggle).toHaveAttribute("aria-label", "Tafeln an/aus");
+      await expect(tafelToggle).toHaveAttribute("title", "Tafeln an/aus");
+      await expect(tafelToggle).toHaveAttribute("aria-pressed", "true");
       const themeXBefore = themeBox.x;
       await tafelToggle.click();
+      await expect(tafelToggle).toHaveAttribute("aria-pressed", "false");
       const tafelBoxAfter = await tafelToggle.boundingBox();
       const themeBoxAfter = await themeBtn.boundingBox();
       expect(
@@ -220,6 +250,7 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
         Math.abs((themeBoxAfter?.x ?? 0) - themeXBefore),
       ).toBeLessThanOrEqual(1);
       await tafelToggle.click();
+      await expect(tafelToggle).toHaveAttribute("aria-pressed", "true");
 
       // Hauptmenü-Reihenfolge: Normensystem (Dropdown) · Team · + Neue Norm rechts; Bausteine im Footer.
       const normenTrigger = nav.getByRole("button", { name: "Normensystem" });
@@ -229,8 +260,12 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
       await expect(teamLink).toBeVisible();
       await expect(newNormLink).toBeVisible();
       await expect(nav.getByRole("link", { name: "Bausteine" })).toHaveCount(0);
+      const footer = page.getByRole("contentinfo");
+      await expect(footer).toContainText(
+        "© 2026 IBSO™ – Intergalaktische Baustandard Organisation. Alle Rechte vorbehalten. Nur zum Spaß, nicht öffentlich.",
+      );
       await expect(
-        page.getByRole("contentinfo").getByRole("link", { name: "Bausteine" }),
+        footer.getByRole("link", { name: "Bausteine" }),
       ).toBeVisible();
 
       const normenBox = await normenTrigger.boundingBox();
@@ -278,6 +313,9 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
     startPin,
     isMobile,
   );
+  await page.getByRole("button", { name: "Benutzerkonto: Grill" }).click();
+  await page.getByRole("link", { name: "Mein Profil" }).click();
+  await expect(page).toHaveURL(/\/profil\/grill$/);
   await page.getByRole("button", { name: "Benutzerkonto: Grill" }).click();
   await page.getByRole("button", { name: "Abmelden" }).click();
   await expect(login).toBeVisible();

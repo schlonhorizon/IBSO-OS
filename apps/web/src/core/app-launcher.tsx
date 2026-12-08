@@ -2,6 +2,7 @@ import { Moon, Sun } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useRef } from "react";
 import { Link } from "react-router";
 import {
+  Button,
   cn,
   Dialog,
   DialogContent,
@@ -232,36 +233,27 @@ export function AppLauncher({
               </div>
             )}
 
-            <button
-              type="button"
+            <Button
+              size="icon"
+              variant="ghost"
               onClick={toggleTheme}
               aria-label={nextThemeLabel}
               title={nextThemeLabel}
-              className="inline-flex min-h-11 max-w-full shrink-0 items-center justify-between gap-2.5 border-[length:var(--border)] border-line bg-surface px-3 py-2 text-xs font-extrabold font-wide uppercase tracking-[0.06em] text-fg fx-transition-fast hover:border-neon hover:fx-glow-soft"
             >
-              <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                {theme === "dark" ? (
-                  <Sun
-                    className="h-4 w-4 shrink-0"
-                    strokeWidth={2.25}
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Moon
-                    className="h-4 w-4 shrink-0"
-                    strokeWidth={2.25}
-                    aria-hidden="true"
-                  />
-                )}
-                <span>Modus</span>
-              </span>
-              <span
-                aria-hidden="true"
-                className="inline-flex w-16 shrink-0 items-center justify-center bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase text-fg-dim"
-              >
-                {theme === "dark" ? "Dunkel" : "Hell"}
-              </span>
-            </button>
+              {theme === "dark" ? (
+                <Sun
+                  className="h-5 w-5"
+                  strokeWidth={2.25}
+                  aria-hidden="true"
+                />
+              ) : (
+                <Moon
+                  className="h-5 w-5"
+                  strokeWidth={2.25}
+                  aria-hidden="true"
+                />
+              )}
+            </Button>
           </div>
         </section>
       </DialogContent>

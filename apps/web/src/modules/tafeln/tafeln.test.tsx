@@ -247,7 +247,13 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
       const toggle = container.querySelector(".tafel-toggle");
       expect(toggle).not.toBeNull();
       expect(toggle?.getAttribute("aria-pressed")).toBe("true");
-      expect(toggle?.className).toContain("w-[var(--tafel-toggle-width)]");
+      expect(toggle?.getAttribute("aria-label")).toBe("Tafeln an/aus");
+      expect(toggle?.getAttribute("title")).toBe("Tafeln an/aus");
+      expect(toggle?.className).toContain("h-11");
+      expect(toggle?.className).toContain("w-11");
+      expect(toggle?.outerHTML.toLowerCase()).not.toMatch(
+        /\b(ad|ads|advert|banner|werbung)\b/,
+      );
       expect(document.documentElement.getAttribute("data-tafeln")).toBe("on");
       expect(container.querySelector(".tafel-mast--left")).not.toBeNull();
       expect(container.querySelector(".tafel-laufband")).not.toBeNull();
