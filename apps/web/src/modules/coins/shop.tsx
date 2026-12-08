@@ -90,6 +90,7 @@ const filterOptions: ReadonlyArray<{ value: ShopFilter; label: string }> = [
 const kindLabels: Record<ShopKind, string> = {
   frame: "Profilrahmen",
   "name-color": "Namensfarbe",
+  "name-style": "Namensstil",
   download: "Grafik-Download",
   print: "Druckvorlage",
   confetti: "Login-Effekt",
@@ -99,7 +100,11 @@ const kindLabels: Record<ShopKind, string> = {
 function matchesFilter(item: ShopItem, filter: ShopFilter): boolean {
   if (filter === "all") return true;
   if (filter === "cosmetic") {
-    return item.kind === "frame" || item.kind === "name-color";
+    return (
+      item.kind === "frame" ||
+      item.kind === "name-color" ||
+      item.kind === "name-style"
+    );
   }
   if (filter === "effect") {
     return item.kind === "confetti" || item.kind === "spotlight";
@@ -242,10 +247,23 @@ function ShopPreview({
     );
   }
 
+  if (item.kind === "name-style" && item.value) {
+    return (
+      <div className="coin-frame-preview" aria-hidden="true">
+        <span
+          className="text-xl font-black font-wider uppercase"
+          data-coin-name-style={item.value}
+        >
+          {buyer.name || "Mustername"}
+        </span>
+      </div>
+    );
+  }
+
   const Icon =
     item.kind === "print"
       ? Printer
-      : item.kind === "confetti"
+      : item.kind === "confetti" || item.kind === "name-style"
         ? Sparkles
         : item.kind === "frame"
           ? Frame
@@ -378,6 +396,7 @@ function PrintPreviewContent({
           name: buyer.name,
           title: buyer.title,
           nameColor: null,
+          nameStyle: null,
           earned: 0,
           balance: 0,
         }}

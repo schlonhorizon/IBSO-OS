@@ -182,7 +182,10 @@ function InventoryRow({
     item.kind === "download" && item.personal && template,
   );
   const asset = item.kind === "download" ? assetUrl(item.value) : null;
-  const cosmetic = item.kind === "frame" || item.kind === "name-color";
+  const cosmetic =
+    item.kind === "frame" ||
+    item.kind === "name-color" ||
+    item.kind === "name-style";
   const expired =
     entry.expiresAt !== null && Date.parse(entry.expiresAt) <= Date.now();
   const savedTextLines =
@@ -227,6 +230,24 @@ function InventoryRow({
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">
       <div className="min-w-0 flex-1 space-y-1">
         <p className="min-w-0 wrap-anywhere font-bold text-fg">{item.name}</p>
+        {item.kind === "name-style" && item.value && (
+          <p
+            className="min-w-0 wrap-anywhere text-base font-black font-wider uppercase"
+            data-coin-name-style={item.value}
+            aria-hidden="true"
+          >
+            {buyerName}
+          </p>
+        )}
+        {item.kind === "name-color" && item.value && (
+          <p
+            className="min-w-0 wrap-anywhere text-base font-black font-wider uppercase"
+            data-coin-name-color={item.value}
+            aria-hidden="true"
+          >
+            {buyerName}
+          </p>
+        )}
         {entry.text && (
           <p className="min-w-0 wrap-anywhere font-mono text-xs text-fg-dim">
             „{entry.text}“

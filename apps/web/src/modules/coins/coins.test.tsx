@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defaultTafelDesign, type SessionProfile } from "@ibso/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -41,6 +41,7 @@ const SAMPLE_ACCOUNT: Account = {
   title: "Mittelstand nach Merz'scher Definition",
   frame: "gold",
   nameColor: "orange",
+  nameStyle: null,
   statement: [
     {
       id: 2,
@@ -440,6 +441,72 @@ describe("Web-Modul Coins & Shop", () => {
         .querySelector('[data-slot="avatar"]')
         ?.hasAttribute("data-coin-frame"),
     ).toBe(false);
+  });
+
+  it("wendet Namensstil auf Profil und Feed an und gibt ihm Vorrang vor Namensfarbe", () => {
+    const main = document.createElement("main");
+    main.innerHTML = `
+      <section aria-label="Akte von Tom">
+        <div><div><img src="/team/tom.jpg" alt="Tom" /></div></div>
+        <h1>Tom</h1>
+      </section>
+      <article>
+        <a href="/profil/tom">
+          <span data-slot="avatar"><img src="/team/tom.jpg" alt="Tom" /></span>
+          <span class="wrap-anywhere">Tom</span>
+        </a>
+      </article>
+    `;
+
+    // Sowohl Namensfarbe als auch Namensstil aktiv -> Namensstil gewinnt
+    applyCosmeticsToDom(
+      main,
+      [
+        { slug: "tom", kind: "name-color", value: "orange" },
+        { slug: "tom", kind: "name-style", value: "neon" },
+      ],
+      "/profil/tom",
+    );
+
+    expect(main.querySelector("h1")?.getAttribute("data-coin-name-style")).toBe(
+      "neon",
+    );
+    expect(main.querySelector("h1")?.hasAttribute("data-coin-name-color")).toBe(
+      false,
+    );
+    expect(
+      main
+        .querySelector("article span.wrap-anywhere")
+        ?.getAttribute("data-coin-name-style"),
+    ).toBe("neon");
+    expect(
+      main
+        .querySelector("article span.wrap-anywhere")
+        ?.hasAttribute("data-coin-name-color"),
+    ).toBe(false);
+
+    // Wird der Stil abgelegt, greift wieder die aktive Namensfarbe
+    applyCosmeticsToDom(
+      main,
+      [{ slug: "tom", kind: "name-color", value: "orange" }],
+      "/profil/tom",
+    );
+    expect(main.querySelector("h1")?.hasAttribute("data-coin-name-style")).toBe(
+      false,
+    );
+    expect(main.querySelector("h1")?.getAttribute("data-coin-name-color")).toBe(
+      "orange",
+    );
+  });
+
+  it("definiert alle fünf Namensstile inklusive prefers-reduced-motion in coins.css", () => {
+    const css = readFileSync(resolve(__dirname, "coins.css"), "utf8");
+    for (const style of ["marquee", "neon", "gold", "festive", "glitch"]) {
+      expect(css).toContain(`[data-coin-name-style="${style}"]`);
+    }
+    expect(css).toMatch(
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\[data-coin-name-style\][\s\S]*animation:\s*none/,
+    );
   });
 
   it("erzeugt alle 5 SVG-Grafikvorlagen mit Namen, Wohlstandsstufe und sauberer XML-Maskierung", () => {

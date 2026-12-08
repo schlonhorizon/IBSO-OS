@@ -69,7 +69,7 @@ function isTabVisible(): boolean {
 
 function setAutoAttr(
   element: HTMLElement | null | undefined,
-  attr: "data-coin-frame" | "data-coin-name-color",
+  attr: "data-coin-frame" | "data-coin-name-color" | "data-coin-name-style",
   value: string | undefined,
 ) {
   if (!element) return;
@@ -99,9 +99,11 @@ export function applyCosmeticsToDom(
 ) {
   const frames = new Map<string, string>();
   const colors = new Map<string, string>();
+  const styles = new Map<string, string>();
   for (const item of cosmetics) {
     if (item.kind === "frame") frames.set(item.slug, item.value);
     if (item.kind === "name-color") colors.set(item.slug, item.value);
+    if (item.kind === "name-style") styles.set(item.slug, item.value);
   }
 
   // Profilseite (/profil/:slug): Überschrift und Profilfoto-Rahmen
@@ -117,7 +119,10 @@ export function applyCosmeticsToDom(
       /* roh belassen */
     }
     const heading = profileSection.querySelector<HTMLElement>("h1");
-    setAutoAttr(heading, "data-coin-name-color", colors.get(slug));
+    const style = styles.get(slug);
+    const color = style ? undefined : colors.get(slug);
+    setAutoAttr(heading, "data-coin-name-style", style);
+    setAutoAttr(heading, "data-coin-name-color", color);
     const photoImg = profileSection.querySelector<HTMLImageElement>("img");
     setAutoAttr(photoImg?.parentElement, "data-coin-frame", frames.get(slug));
   }
@@ -130,7 +135,8 @@ export function applyCosmeticsToDom(
     if (!slug) continue;
 
     const frame = frames.get(slug);
-    const color = colors.get(slug);
+    const style = styles.get(slug);
+    const color = style ? undefined : colors.get(slug);
 
     const avatar = link.querySelector<HTMLElement>('[data-slot="avatar"]');
     if (avatar) {
@@ -146,6 +152,7 @@ export function applyCosmeticsToDom(
       link.querySelector<HTMLElement>("span.wrap-anywhere") ??
       link.querySelector<HTMLElement>("h2") ??
       (!avatar && !link.querySelector("img") ? link : null);
+    setAutoAttr(nameTarget, "data-coin-name-style", style);
     setAutoAttr(nameTarget, "data-coin-name-color", color);
   }
 }

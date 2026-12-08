@@ -26,6 +26,11 @@ export const coinRules = {
     "name-blue": 32,
     "name-orange": 32,
     "name-green": 32,
+    "style-marquee": 40,
+    "style-neon": 40,
+    "style-gold": 40,
+    "style-festive": 40,
+    "style-glitch": 40,
     employee: 75,
     "tafel-s": 60,
     spotlight: 100,
@@ -65,6 +70,7 @@ export const shopKinds = [
   "print",
   "confetti",
   "name-color",
+  "name-style",
   "spotlight",
 ] as const;
 export type ShopKind = (typeof shopKinds)[number];
@@ -77,6 +83,13 @@ export const profileFrames = [
   "hazard",
 ] as const;
 export const nameColors = ["blue", "orange", "green"] as const;
+export const nameStyles = [
+  "marquee",
+  "neon",
+  "gold",
+  "festive",
+  "glitch",
+] as const;
 export const shopDocumentTypes = [
   "sick-note",
   "parking-permit",
@@ -84,6 +97,7 @@ export const shopDocumentTypes = [
 ] as const;
 export type ProfileFrame = (typeof profileFrames)[number];
 export type NameColor = (typeof nameColors)[number];
+export type NameStyle = (typeof nameStyles)[number];
 export type ShopDocumentType = (typeof shopDocumentTypes)[number];
 
 export const personalTextMaxLength = 80;

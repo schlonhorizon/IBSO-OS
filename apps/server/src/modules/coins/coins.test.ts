@@ -1183,4 +1183,103 @@ describe("Coins- und Shop-API (/api/coins)", () => {
       }
     }
   });
+
+  it("kauft und rüstet animierte Namensstile unabhängig von Namensfarben aus", async () => {
+    const app = createTestApp();
+    const schlon = await createAuthenticatedClient(app, "schlon");
+    const tom = await createAuthenticatedClient(app, "tom");
+
+    // Genug Coins für Namensfarbe + zwei Namensstile buchen
+    expect(
+      (
+        await schlon.client.api.coins.profiles[":slug"].adjust.$post({
+          param: { slug: "tom" },
+          json: { amount: 200, memo: "Testguthaben Namensstil" },
+        })
+      ).status,
+    ).toBe(200);
+
+    const shopRes = await tom.client.api.coins.shop.$get();
+    expect(shopRes.status).toBe(200);
+    const shop = await shopRes.json();
+    const styleItems = shop.items.filter((item) => item.kind === "name-style");
+    expect(styleItems.map((item) => item.value).sort()).toEqual([
+      "festive",
+      "glitch",
+      "gold",
+      "marquee",
+      "neon",
+    ]);
+
+    // Namensfarbe + ersten Namensstil kaufen
+    expect(
+      (
+        await tom.client.api.coins.shop[":itemId"].$post({
+          param: { itemId: "name-blue" },
+          json: {},
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await tom.client.api.coins.shop[":itemId"].$post({
+          param: { itemId: "style-neon" },
+          json: {},
+        })
+      ).status,
+    ).toBe(201);
+
+    // Zweiten Namensstil kaufen -> ersetzt den ersten Stil, behält aber die Namensfarbe
+    expect(
+      (
+        await tom.client.api.coins.shop[":itemId"].$post({
+          param: { itemId: "style-gold" },
+          json: {},
+        })
+      ).status,
+    ).toBe(201);
+
+    const accountRes = await tom.client.api.coins.profiles[":slug"].$get({
+      param: { slug: "tom" },
+    });
+    expect(accountRes.status).toBe(200);
+    const account = await accountRes.json();
+    expect(account.nameColor).toBe("blue");
+    expect(account.nameStyle).toBe("gold");
+
+    const goldEntry = account.inventory.find(
+      (entry) => entry.item.id === "style-gold",
+    );
+    const neonEntry = account.inventory.find(
+      (entry) => entry.item.id === "style-neon",
+    );
+    expect(goldEntry?.active).toBe(true);
+    expect(neonEntry?.active).toBe(false);
+
+    const boardRes = await tom.client.api.coins.board.$get();
+    expect(boardRes.status).toBe(200);
+    const board = await boardRes.json();
+    expect(board.cosmetics).toEqual(
+      expect.arrayContaining([
+        { slug: "tom", kind: "name-color", value: "blue" },
+        { slug: "tom", kind: "name-style", value: "gold" },
+      ]),
+    );
+
+    // Stil ablegen -> nameStyle wird null
+    if (!goldEntry) throw new Error("goldEntry fehlt");
+    const unequipRes = await tom.client.api.coins.inventory[":id"].equip.$post({
+      param: { id: String(goldEntry.id) },
+    });
+    expect(unequipRes.status).toBe(200);
+    expect(await unequipRes.json()).toEqual({ active: false });
+
+    const afterUnequip = await (
+      await tom.client.api.coins.profiles[":slug"].$get({
+        param: { slug: "tom" },
+      })
+    ).json();
+    expect(afterUnequip.nameStyle).toBeNull();
+    expect(afterUnequip.nameColor).toBe("blue");
+  });
 });
