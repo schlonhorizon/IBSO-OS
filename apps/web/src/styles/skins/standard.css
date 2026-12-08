@@ -1,0 +1,3 @@
+/* Standard-Skin: der jetzige Look. Er setzt bewusst keine eigenen Tokens,
+   alles kommt aus tokens.css. Weitere Skins liegen als <id>.css daneben und
+   überschreiben Tokens ausschließlich unter [data-skin="<id>"]. */

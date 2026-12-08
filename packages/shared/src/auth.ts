@@ -33,9 +33,11 @@ export interface LoginProfile {
   slug: string;
   name: string;
   photo: string;
+  skin: string;
 }
 
-export interface SessionProfile extends LoginProfile {
+export interface SessionProfile extends Omit<LoginProfile, "skin"> {
+  skin?: string;
   id: number;
   isAdmin: boolean;
   pinMustChange: boolean;

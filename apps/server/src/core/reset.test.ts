@@ -7,7 +7,7 @@ import Database from "better-sqlite3";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { initializeDatabase } from "../db/client.ts";
-import { profiles } from "../db/schema.ts";
+import { profileSkins, profiles } from "../db/schema.ts";
 import { createApp } from "./app.ts";
 import { hashPin } from "./auth/pins.ts";
 
@@ -32,6 +32,8 @@ beforeEach(() => {
     INSERT INTO posts (author_id, parent_id, body) VALUES (1,1,'Antwort');
     INSERT INTO reactions (post_id,profile_id,type) VALUES (1,1,'like');
     INSERT INTO mentions (post_id,profile_id) VALUES (2,1);
+    INSERT INTO profile_skins (profile_id, skin_id) VALUES (1,'pruefstand');
+    UPDATE profiles SET skin='pruefstand' WHERE id=1;
     INSERT INTO groups VALUES (1,'Hauptgruppe');
     INSERT INTO norms (number,series_code,title) VALUES (1001,1000,'Testnorm');
     UPDATE profile_details SET bio='Akte' WHERE profile_id=1;
@@ -69,8 +71,10 @@ function reset(cookie: string, area: string, confirmation?: string) {
 const coinTables = ["ledger", "inventory", "coin_visibility"];
 const feedTables = ["posts", "reactions", "mentions"];
 const normTables = ["norms", "series", "groups"];
+const skinTables = ["profile_skins"];
 const tables = [
   ...coinTables,
+  ...skinTables,
   ...feedTables,
   ...normTables,
   "profiles",
@@ -134,12 +138,30 @@ it.each(resetAreas)(
       ...(area === "coins" || area === "all" ? coinTables : []),
       ...(area === "feed" || area === "all" ? feedTables : []),
       ...(area === "norms" ? normTables : []),
+      ...(area === "all" ? skinTables : []),
     ];
-    for (const table of tables.filter((t) => t !== "events")) {
+    const withoutSkin = (rows: unknown[]) =>
+      rows.map((row) => ({ ...(row as object), skin: undefined }));
+    expect(withoutSkin(current.profiles)).toEqual(
+      withoutSkin(original.profiles),
+    );
+    for (const table of tables.filter(
+      (t) => t !== "events" && t !== "profiles",
+    )) {
       expect(current[table], table).toEqual(
         cleared.includes(table) ? [] : original[table],
       );
     }
+    const skins = database.db
+      .select({ id: profiles.id, skin: profiles.skin })
+      .from(profiles)
+      .all();
+    expect(skins.find(({ id }) => id === 1)?.skin).toBe(
+      area === "all" ? "standard" : "pruefstand",
+    );
+    expect(database.db.select().from(profileSkins).all()).toHaveLength(
+      area === "all" ? 0 : 1,
+    );
     const actor = database.db
       .select()
       .from(profiles)

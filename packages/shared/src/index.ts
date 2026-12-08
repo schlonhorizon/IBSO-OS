@@ -6,6 +6,7 @@ export type { EventType } from "./events.ts";
 export * from "./feed.ts";
 export * from "./normen.ts";
 export * from "./reset.ts";
+export * from "./skins.ts";
 export {
   type ContributedRankingRow,
   type ContributedTafel,

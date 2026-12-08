@@ -36,6 +36,7 @@ describe("AccountMenu", () => {
                     slug: "grill",
                     name: "Grill",
                     photo: "/team/grill.jpg",
+                    skin: "standard",
                     isAdmin: false,
                     pinMustChange: false,
                   }}

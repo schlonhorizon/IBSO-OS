@@ -28,13 +28,14 @@ export const profileFields = {
   slug: profiles.slug,
   name: profiles.name,
   photo: profiles.photo,
+  skin: profiles.skin,
 };
 
 export function toSessionProfile(
   profile: typeof profiles.$inferSelect,
 ): SessionProfile {
-  const { id, slug, name, photo, isAdmin, pinMustChange } = profile;
-  return { id, slug, name, photo, isAdmin, pinMustChange };
+  const { id, slug, name, photo, skin, isAdmin, pinMustChange } = profile;
+  return { id, slug, name, photo, skin, isAdmin, pinMustChange };
 }
 
 export function sessionTimes(now: number) {

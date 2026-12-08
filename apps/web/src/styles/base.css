@@ -2,6 +2,7 @@
 @import "./tokens.css";
 @import "./effects.css";
 @import "./auth.css";
+@import "./skins/standard.css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));

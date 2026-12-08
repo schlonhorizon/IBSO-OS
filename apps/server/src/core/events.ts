@@ -2,6 +2,7 @@ import type { EventType } from "@ibso/shared";
 import type { AppDatabase } from "../db/client.ts";
 import { events } from "../db/schema.ts";
 import { modules, type ServerModule } from "../modules.ts";
+import { resetSkins } from "./skins.ts";
 
 type EventInput = Pick<
   typeof events.$inferInsert,
@@ -34,6 +35,9 @@ export function createEventEmitter(
             : event;
           for (const manifest of manifests) {
             manifest.subscriptions[type]?.(delivery, db);
+          }
+          if (type === "admin.reset_requested" && event.data.area === "all") {
+            resetSkins(db);
           }
           return event;
         })

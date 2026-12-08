@@ -61,14 +61,30 @@ it("liefert nur Anmeldeprofile ohne Sicherheitsdaten und schützt private Routen
   expect(list.headers.get("cache-control")).toBe("no-store");
   expect(await list.json()).toEqual({
     profiles: [
-      { slug: "flxwdns", name: "FlxwDNS", photo: "/team/flxwdns.jpg" },
-      { slug: "grill", name: "Grill", photo: "/team/grill.jpg" },
-      { slug: "schlon", name: "Schlon", photo: "/team/schlon.jpg" },
-      { slug: "tom", name: "Tom", photo: "/team/tom.jpg" },
+      {
+        slug: "flxwdns",
+        name: "FlxwDNS",
+        photo: "/team/flxwdns.jpg",
+        skin: "standard",
+      },
+      {
+        slug: "grill",
+        name: "Grill",
+        photo: "/team/grill.jpg",
+        skin: "standard",
+      },
+      {
+        slug: "schlon",
+        name: "Schlon",
+        photo: "/team/schlon.jpg",
+        skin: "standard",
+      },
+      { slug: "tom", name: "Tom", photo: "/team/tom.jpg", skin: "standard" },
       {
         slug: "rudolf",
         name: "Rudolf der Schneemann",
         photo: "/team/rudolf.jpg",
+        skin: "standard",
       },
     ],
   });

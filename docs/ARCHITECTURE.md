@@ -125,6 +125,9 @@ Fehlgeschlagene Anmeldungen werden mit `auth.failed` erfasst. Wenn der Versuch k
 
 Namensschema: `<objekt>.<verb>` in englischer Kleinschreibung, z. B. `norm.created`, `norm.updated`, `norm.deleted`, `series.created`, `profile.updated`, `session.started`, `tafel.viewed`. Neue Typen werden in `packages/shared/src/events.ts` als Union-Typ gepflegt.
 
+### Login-Skins
+Jedes Profil wählt einen Skin (`profiles.skin`, Standard `standard`); Freischaltungen stehen in `profile_skins`, der Standard-Skin ist immer frei. Die gültigen Skins pflegt `packages/shared/src/skins.ts`. Der Kern stellt `unlockSkin(db, profileId, skinId)` (idempotent, `apps/server/src/core/skins.ts`) bereit, Module rufen sie auf, der Kern importiert kein Fachmodul. `/api/auth/profiles` liefert nur die Auswahl; `GET /api/auth/skins` und `PUT /api/auth/skin` wirken nur auf das eigene Profil. Der Komplett-Reset (`all`) setzt Auswahl und Freischaltungen zurück. Im Web steht `data-skin` auf dem Login-Rahmen und dem PIN-Pad, Skin-Tokens liegen in `apps/web/src/styles/skins/<id>.css` unter `[data-skin="<id>"]`.
+
 Wofür: Coins (Buchungen auf Ereignisse), Feed (automatische Beiträge), Abzeichen, „Mitarbeiter des Monats“, Daten-Tafeln, Statistiken.
 
 Nach erfolgreicher Norm-Erstellung meldet das Webformular über `core/norm-created.ts` das Browser-Ereignis `ibso:norm.created` mit der Position der Schaltfläche. Die Coin-Anzeige startet dort den Münzflug und lädt das gebuchte Konto neu.
