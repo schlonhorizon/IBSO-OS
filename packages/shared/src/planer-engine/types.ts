@@ -13,7 +13,17 @@ export interface MachineModifiers {
   somersloops?: number;
 }
 
-type ResourcePurity = "impure" | "normal" | "pure";
+export type ResourcePurity = "impure" | "normal" | "pure";
+
+export interface ExtractionSource {
+  itemId: string;
+  extractorId: string;
+  purity: ResourcePurity;
+  clock: number;
+  count: number;
+  /** Number of satellites of the selected purity per pressurizer. Defaults to four. */
+  satellitesPerWell?: number;
+}
 
 export interface ResourceSource {
   extractorId?: string;
@@ -43,6 +53,8 @@ interface PlanOptions {
   progress: Progress;
   recipeChoices?: Readonly<Record<string, string>>;
   modifiers?: PlanModifiers;
+  /** An explicit list, including an empty one, limits extraction in either mode. */
+  sources?: readonly ExtractionSource[];
 }
 
 export type PlanRequest = PlanOptions &
@@ -80,13 +92,22 @@ export type StageIdentity =
       kind: "extraction";
       itemId: string;
       extractorId: string;
+      sourceIndex?: number;
       satellitesPerWell?: WellSatellites;
     };
 
 export type ProductionStage = StageRun & StageIdentity;
 
+export interface InputAllocation {
+  itemId: string;
+  perMinute: number;
+  /** Omitted when the input is delivered directly as a target. */
+  recipeId?: string;
+}
+
 export interface TransportBottleneck {
   stageId: string;
+  sourceIndex?: number;
   itemId: string;
   direction: "input" | "output";
   kind: "belt" | "pipe";
@@ -116,6 +137,10 @@ export interface PlanResult {
   surplus: Rates;
   shortfall: Rates;
   unusedInputs: Rates;
+  inputAllocations: InputAllocation[];
+  missingMaterials: Rates;
+  /** Maximum simultaneous output at the requested ratios, if finite. */
+  maximumOutput?: Rates;
   /** Absent external inputs needed to start producing in input mode. */
   missingInputs: string[];
   powerMw: PowerRange;

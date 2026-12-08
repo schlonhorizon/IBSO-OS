@@ -128,7 +128,7 @@ export const router = new Hono<AppEnv>()
       subjectId: plan.id,
       data: { name, sourcePlanId },
     });
-    return c.json({ plan: { ...plan, creatorName: profile.name } }, 201);
+    return c.json({ plan: { ...plan, input, creatorName: profile.name } }, 201);
   })
   .get("/plans/:id", validatePlanId, (c) => {
     const plan = readPlan(c.var.db, c.req.valid("param").id);

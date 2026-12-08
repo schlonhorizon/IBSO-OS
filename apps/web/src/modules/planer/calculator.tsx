@@ -1,6 +1,8 @@
 import {
   calculatePlan,
+  type ExtractionSource,
   maxPlanItems,
+  maxPlanSources,
   type PlanInput,
   type Progress,
   planInputSchema,
@@ -21,27 +23,21 @@ import { ChoiceField, ItemField, NumberField } from "./fields";
 import { ItemIcon } from "./item-icon";
 import { PlanNameDialog } from "./plans-panel";
 import { ResultPanel } from "./result-panel";
+import { newSource, SourceFields } from "./source-fields";
 
 const initialInput: PlanInput = {
+  version: 2,
   mode: "targets",
   targets: [{ itemId: "", perMinute: 0 }],
   recipeChoices: {},
-  modifiers: { stages: {}, minerTier: 1, purity: "normal" },
+  modifiers: { stages: {} },
+  sources: [],
+  existingInputs: [],
 };
 const modes = [
   { value: "targets", label: "Zielmengen planen" },
   { value: "inputs", label: "Ausstoß aus Inputs berechnen" },
 ];
-const minerOptions = [1, 2, 3].map((tier) => ({
-  value: String(tier),
-  label: `Miner Mk.${tier}`,
-  iconId: `Build_MinerMk${tier}_C`,
-}));
-const purityOptions = [
-  { value: "impure", label: "Unrein" },
-  { value: "normal", label: "Normal" },
-  { value: "pure", label: "Rein" },
-] as const;
 const beltOptions = [
   { value: "none", label: "Ohne Bandlimit" },
   ...[1, 2, 3, 4, 5, 6].map((tier) => ({
@@ -59,10 +55,12 @@ function RateRows({
   rows,
   onChange,
   label,
+  optional = false,
 }: {
   rows: Rate[];
   onChange: (rows: Rate[]) => void;
   label: string;
+  optional?: boolean;
 }) {
   const [keys, setKeys] = useState(() => rows.map(() => crypto.randomUUID()));
   return (
@@ -99,7 +97,7 @@ function RateRows({
                 update({ ...row, perMinute: event.target.valueAsNumber || 0 })
               }
             />
-            {rows.length > 1 && (
+            {(optional || rows.length > 1) && (
               <Button
                 variant="ghost"
                 aria-label={`${label} ${index + 1} entfernen`}
@@ -214,30 +212,9 @@ function TransportFields({
   return (
     <Collapsible>
       <CollapsibleTrigger variant="bar" className="font-bold">
-        Förderung und Transport
+        Transportlimits
       </CollapsibleTrigger>
       <CollapsibleContent className="mt-[var(--space-2)] grid gap-[var(--space-1)] sm:grid-cols-2">
-        <ChoiceField
-          label="Miner"
-          value={String(settings.minerTier)}
-          options={minerOptions}
-          onChange={(value) =>
-            onChange({ ...settings, minerTier: Number(value) })
-          }
-        />
-        <ChoiceField
-          label="Reinheit"
-          value={settings.purity}
-          options={purityOptions}
-          onChange={(value) =>
-            onChange({
-              ...settings,
-              purity:
-                purityOptions.find((option) => option.value === value)?.value ??
-                "normal",
-            })
-          }
-        />
         <ChoiceField
           label="Förderband"
           value={String(settings.beltTier ?? "none")}
@@ -293,7 +270,12 @@ export function Calculator({
   onSaved: (plan: SavedPlan) => void;
 }) {
   const formId = useId();
+  const sourcesTitleId = useId();
+  const inputsTitleId = useId();
   const [draft, setDraft] = useState(opened?.input ?? initialInput);
+  const [sourceKeys, setSourceKeys] = useState(() =>
+    draft.sources.map(() => crypto.randomUUID()),
+  );
   const [submitted, setSubmitted] = useState<PlanInput | undefined>(
     opened?.input,
   );
@@ -316,6 +298,34 @@ export function Calculator({
     setError("");
   }
 
+  function appendSource(itemId = "") {
+    if (draft.sources.length >= maxPlanSources) return;
+    setSourceKeys([...sourceKeys, crypto.randomUUID()]);
+    update({
+      ...draft,
+      legacyExtraction: undefined,
+      sources: [...draft.sources, newSource(itemId, progress)],
+    });
+    if (itemId) document.getElementById(sourcesTitleId)?.focus();
+  }
+
+  function changeSource(index: number, row: ExtractionSource) {
+    update({
+      ...draft,
+      sources: draft.sources.map((value, position) =>
+        position === index ? row : value,
+      ),
+    });
+  }
+
+  function removeSource(index: number) {
+    setSourceKeys(sourceKeys.filter((_, position) => position !== index));
+    update({
+      ...draft,
+      sources: draft.sources.filter((_, position) => position !== index),
+    });
+  }
+
   function submit() {
     const input = {
       ...draft,
@@ -331,13 +341,14 @@ export function Calculator({
       setError(
         first.path.includes("perMinute")
           ? "Gib für jeden Gegenstand eine Rate von 0,001 bis 1.000.000 pro Minute ein."
-          : (draft.mode === "targets" &&
-                draft.targets.some(({ itemId }) => !itemId)) ||
-              (draft.mode === "inputs" &&
-                (!draft.targetItemId ||
-                  draft.inputs.some(({ itemId }) => !itemId)))
-            ? "Wähle für jede Zeile einen Gegenstand."
-            : "Prüfe die Ziele, Inputs und Maschineneinstellungen.",
+          : first.path[0] === "sources"
+            ? "Prüfe für jede Quelle Rohstoff, Quellenart, Reinheit, Takt und Anzahl."
+            : draft.existingInputs.some(({ itemId }) => !itemId) ||
+                (draft.mode === "targets" &&
+                  draft.targets.some(({ itemId }) => !itemId)) ||
+                (draft.mode === "inputs" && !draft.targetItemId)
+              ? "Wähle für jede Zeile einen Gegenstand."
+              : "Prüfe die Ziele, Inputs und Maschineneinstellungen.",
       );
       return;
     }
@@ -389,18 +400,27 @@ export function Calculator({
             value={draft.mode}
             options={modes}
             onChange={(mode) => {
-              const { modifiers, recipeChoices } = draft;
-              const rows = [{ itemId: "", perMinute: 0 }];
+              if (mode === draft.mode) return;
+              const {
+                version,
+                modifiers,
+                recipeChoices,
+                sources,
+                existingInputs,
+                legacyExtraction,
+              } = draft;
+              const common = {
+                version,
+                modifiers,
+                recipeChoices,
+                sources,
+                existingInputs,
+                legacyExtraction,
+              };
               update(
                 mode === "targets"
-                  ? { mode, targets: rows, modifiers, recipeChoices }
-                  : {
-                      mode: "inputs",
-                      targetItemId: "",
-                      inputs: rows,
-                      modifiers,
-                      recipeChoices,
-                    },
+                  ? { ...common, mode, targets: [{ itemId: "", perMinute: 0 }] }
+                  : { ...common, mode: "inputs", targetItemId: "" },
               );
             }}
           />
@@ -412,21 +432,40 @@ export function Calculator({
               onChange={(targets) => update({ ...draft, targets })}
             />
           ) : (
-            <>
-              <ItemField
-                label="Zielprodukt"
-                value={draft.targetItemId}
-                options={plannerItems}
-                onChange={(targetItemId) => update({ ...draft, targetItemId })}
-              />
-              <RateRows
-                key="inputs"
-                label="Input"
-                rows={draft.inputs}
-                onChange={(inputs) => update({ ...draft, inputs })}
-              />
-            </>
+            <ItemField
+              label="Zielprodukt"
+              value={draft.targetItemId}
+              options={plannerItems}
+              onChange={(targetItemId) => update({ ...draft, targetItemId })}
+            />
           )}
+          <SourceFields
+            titleId={sourcesTitleId}
+            rows={draft.sources}
+            keys={sourceKeys}
+            progress={progress}
+            legacy={draft.mode === "targets" && Boolean(draft.legacyExtraction)}
+            onManual={() => update({ ...draft, legacyExtraction: undefined })}
+            onChange={changeSource}
+            onRemove={removeSource}
+            onAdd={() => appendSource()}
+          />
+          <section
+            aria-labelledby={inputsTitleId}
+            className="grid gap-[var(--space-1)]"
+          >
+            <h3 id={inputsTitleId} className="font-bold">
+              Vorhandene Inputs
+            </h3>
+            <RateRows
+              label="Input"
+              rows={draft.existingInputs}
+              optional
+              onChange={(existingInputs) =>
+                update({ ...draft, existingInputs })
+              }
+            />
+          </section>
           <RecipeChoices
             options={options}
             choices={choices}
@@ -492,6 +531,8 @@ export function Calculator({
           result={calculation.result}
           formId={formId}
           stages={draft.modifiers.stages}
+          onAddSource={appendSource}
+          sourceLimitReached={draft.sources.length >= maxPlanSources}
           onChange={(id, settings) =>
             update({
               ...draft,

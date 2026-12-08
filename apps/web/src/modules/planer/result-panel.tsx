@@ -43,6 +43,10 @@ export const statusLabels = {
   unbounded: "Ohne berechenbare Obergrenze",
 };
 
+const sourceItems = new Set(
+  Object.values(gameData.extraction).flatMap(({ resources }) => resources),
+);
+
 function RateList({ rates }: { rates: Rates }) {
   return (
     <dl className="grid gap-[var(--space-1)]">
@@ -77,7 +81,9 @@ function StageCard({
   const title =
     stage.kind === "recipe"
       ? recipeName(stage.recipeId)
-      : `Förderung · ${itemName(stage.itemId)}`;
+      : stage.sourceIndex === undefined
+        ? `Förderung · ${itemName(stage.itemId)}`
+        : `Quelle ${stage.sourceIndex + 1} · ${itemName(stage.itemId)}`;
   return (
     <Card className="grid content-start gap-[var(--space-2)] p-[var(--space-2)]">
       <div className="flex items-center gap-[var(--space-1)]">
@@ -117,79 +123,80 @@ function StageCard({
           </li>
         ))}
       </ul>
-      {(machine.minClock !== machine.maxClock ||
-        machine.somersloopSlots > 0) && (
-        <Collapsible>
-          <CollapsibleTrigger variant="bar" className="text-sm font-bold">
-            Maschineneinstellungen
-          </CollapsibleTrigger>
-          <CollapsibleContent className="mt-[var(--space-1)] grid gap-[var(--space-1)] sm:grid-cols-2">
-            {machine.minClock !== machine.maxClock && (
-              <NumberField
-                label="Takt (%)"
-                min={machine.minClock * 100}
-                max={machine.maxClock * 100}
-                step="any"
-                placeholder="Automatisch"
-                value={
-                  settings?.clock === undefined
-                    ? ""
-                    : Math.round(settings.clock * 10_000) / 100
-                }
-                onChange={(event) =>
-                  onChange({
-                    ...settings,
-                    clock: event.target.value
-                      ? event.target.valueAsNumber / 100
-                      : undefined,
-                  })
-                }
-              />
-            )}
-            {machine.powerShardSlots > 0 && (
-              <NumberField
-                label="Power-Shards je Anlage"
-                min={0}
-                max={machine.powerShardSlots}
-                step={1}
-                placeholder="Automatisch"
-                value={settings?.powerShards ?? ""}
-                onChange={(event) =>
-                  onChange({
-                    ...settings,
-                    powerShards: event.target.value
-                      ? event.target.valueAsNumber
-                      : undefined,
-                  })
-                }
-              />
-            )}
-            {machine.somersloopSlots > 0 && (
-              <NumberField
-                label="Somersloops je Anlage"
-                min={0}
-                max={machine.somersloopSlots}
-                step={1}
-                placeholder="0"
-                value={settings?.somersloops ?? ""}
-                onChange={(event) =>
-                  onChange({
-                    ...settings,
-                    somersloops: event.target.value
-                      ? event.target.valueAsNumber
-                      : undefined,
-                  })
-                }
-              />
-            )}
-            <div className="sm:col-span-2">
-              <Button size="sm" type="submit" form={formId}>
-                Neu berechnen
-              </Button>
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
-      )}
+      {(stage.kind === "recipe" || stage.sourceIndex === undefined) &&
+        (machine.minClock !== machine.maxClock ||
+          machine.somersloopSlots > 0) && (
+          <Collapsible>
+            <CollapsibleTrigger variant="bar" className="text-sm font-bold">
+              Maschineneinstellungen
+            </CollapsibleTrigger>
+            <CollapsibleContent className="mt-[var(--space-1)] grid gap-[var(--space-1)] sm:grid-cols-2">
+              {machine.minClock !== machine.maxClock && (
+                <NumberField
+                  label="Takt (%)"
+                  min={machine.minClock * 100}
+                  max={machine.maxClock * 100}
+                  step="any"
+                  placeholder="Automatisch"
+                  value={
+                    settings?.clock === undefined
+                      ? ""
+                      : Math.round(settings.clock * 10_000) / 100
+                  }
+                  onChange={(event) =>
+                    onChange({
+                      ...settings,
+                      clock: event.target.value
+                        ? event.target.valueAsNumber / 100
+                        : undefined,
+                    })
+                  }
+                />
+              )}
+              {machine.powerShardSlots > 0 && (
+                <NumberField
+                  label="Power-Shards je Anlage"
+                  min={0}
+                  max={machine.powerShardSlots}
+                  step={1}
+                  placeholder="Automatisch"
+                  value={settings?.powerShards ?? ""}
+                  onChange={(event) =>
+                    onChange({
+                      ...settings,
+                      powerShards: event.target.value
+                        ? event.target.valueAsNumber
+                        : undefined,
+                    })
+                  }
+                />
+              )}
+              {machine.somersloopSlots > 0 && (
+                <NumberField
+                  label="Somersloops je Anlage"
+                  min={0}
+                  max={machine.somersloopSlots}
+                  step={1}
+                  placeholder="0"
+                  value={settings?.somersloops ?? ""}
+                  onChange={(event) =>
+                    onChange({
+                      ...settings,
+                      somersloops: event.target.value
+                        ? event.target.valueAsNumber
+                        : undefined,
+                    })
+                  }
+                />
+              )}
+              <div className="sm:col-span-2">
+                <Button size="sm" type="submit" form={formId}>
+                  Neu berechnen
+                </Button>
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
+        )}
     </Card>
   );
 }
@@ -281,21 +288,34 @@ export function ResultPanel({
   stages,
   onChange,
   formId,
+  onAddSource,
+  sourceLimitReached,
 }: {
   request: PlanRequest;
   result: PlanResult;
   stages: Readonly<Record<string, MachineModifiers>>;
   onChange: (id: string, settings: MachineModifiers) => void;
   formId: string;
+  onAddSource: (itemId: string) => void;
+  sourceLimitReached: boolean;
 }) {
   const totals = planTotals(result);
   const rates = [
     ["Ausstoß", result.delivered],
+    [
+      request.mode === "targets" && Object.keys(request.targets).length > 1
+        ? "Maximaler Ausstoß im Zielverhältnis"
+        : "Maximaler Ausstoß",
+      result.maximumOutput ?? {},
+    ],
     ["Rohstoffe", result.rawMaterials],
     ["Nebenprodukte", result.byproducts],
     ["Überschuss", result.surplus],
     ["Fehlmenge", result.shortfall],
-    ["Ungenutzte Inputs", result.unusedInputs],
+    [
+      "Ungenutzte Inputs",
+      request.sources === undefined ? result.unusedInputs : {},
+    ],
   ] as const;
   const missing = new Map<string, string | undefined>();
   for (const unlock of result.missingUnlocks) {
@@ -319,6 +339,56 @@ export function ResultPanel({
             {statusLabels[result.status]}
           </p>
         </div>
+        {result.inputAllocations.length > 0 && (
+          <div className="min-w-0 border-t border-line pt-[var(--space-1)]">
+            <h3 className="font-bold">Verteilung der vorhandenen Inputs</h3>
+            <ul className="grid gap-[var(--space-1)]">
+              {result.inputAllocations.map(
+                ({ itemId, recipeId, perMinute }) => (
+                  <li
+                    className="wrap-anywhere"
+                    key={`${itemId}:${recipeId ?? "target"}`}
+                  >
+                    {itemName(itemId)} · {rateLabel(itemId, perMinute)} →{" "}
+                    {recipeId ? recipeName(recipeId) : "Zielausstoß"}
+                  </li>
+                ),
+              )}
+            </ul>
+          </div>
+        )}
+        {Object.keys(result.missingMaterials).length > 0 && (
+          <div className="min-w-0 border-t border-line pt-[var(--space-1)]">
+            <h3 className="font-bold">Fehlt noch</h3>
+            {request.mode === "inputs" && (
+              <p>Bedarf für eine Einheit Zielausstoß pro Minute.</p>
+            )}
+            <ul className="grid gap-[var(--space-1)]">
+              {Object.entries(result.missingMaterials).map(([id, rate]) => (
+                <li
+                  key={id}
+                  className="flex flex-wrap items-center gap-[var(--space-1)] wrap-anywhere"
+                >
+                  <ItemIcon id={id} name={itemName(id)} />
+                  <span>
+                    {itemName(id)} · {rateLabel(id, rate)}
+                  </span>
+                  {sourceItems.has(id) && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Quelle für ${itemName(id)} hinzufügen`}
+                      onClick={() => onAddSource(id)}
+                      disabled={sourceLimitReached}
+                    >
+                      Quelle hinzufügen
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <StatGrid columns={2}>
           <StatItem
             label="Maschinen"
@@ -401,11 +471,13 @@ export function ResultPanel({
               {result.bottlenecks.map((issue) => (
                 <li
                   className="flex items-center gap-[var(--space-1)] wrap-anywhere"
-                  key={`${issue.stageId}-${issue.itemId}-${issue.direction}`}
+                  key={`${issue.stageId}-${issue.itemId}-${issue.direction}-${issue.sourceIndex ?? "auto"}`}
                 >
                   <ItemIcon id={issue.itemId} name={itemName(issue.itemId)} />
                   <span className="min-w-0">
                     {itemName(issue.itemId)} ·{" "}
+                    {issue.sourceIndex !== undefined &&
+                      `Quelle ${issue.sourceIndex + 1} · `}
                     {issue.direction === "input" ? "Eingang" : "Ausgang"} ·{" "}
                     {issue.kind === "belt" ? "Band" : "Rohr"} Mk.{issue.tier} ·{" "}
                     {rateLabel(issue.itemId, issue.requiredPerMinute)} benötigt,{" "}
@@ -426,7 +498,15 @@ export function ResultPanel({
               const id =
                 stage.kind === "recipe" ? stage.recipeId : stage.itemId;
               return (
-                <li key={id} className="min-w-0">
+                <li
+                  key={
+                    stage.kind === "extraction" &&
+                    stage.sourceIndex !== undefined
+                      ? `source:${stage.sourceIndex}`
+                      : id
+                  }
+                  className="min-w-0"
+                >
                   <StageCard
                     stage={stage}
                     settings={stages[id]}

@@ -1,11 +1,13 @@
 import { randomInt, randomUUID } from "node:crypto";
 import {
   calculatePlan,
+  type LegacyPlanInput,
   type PlanInput,
   type ProgressChange,
   planTotals,
   resolveProgress,
   toPlanRequest,
+  upgradePlanInput,
 } from "@ibso/shared/planer";
 import { hc } from "hono/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -14,6 +16,7 @@ import { type AppType, createApp } from "../../core/app.ts";
 import { hashPin } from "../../core/auth/pins.ts";
 import { events, profiles } from "../../db/schema.ts";
 import { seedProfiles } from "../../db/seed.ts";
+import { plans } from "./schema.ts";
 import { setProgress } from "./service.ts";
 
 const pin = randomInt(10000).toString().padStart(4, "0");
@@ -24,7 +27,7 @@ const tutorial = [
   "Schematic_Tutorial3_C",
   "Schematic_Tutorial4_C",
 ];
-const input: PlanInput = {
+const input: LegacyPlanInput = {
   mode: "targets",
   targets: [{ itemId: ironPlate, perMinute: 20 }],
   modifiers: { minerTier: 1, purity: "normal", beltTier: 1, stages: {} },
@@ -234,7 +237,7 @@ describe("Fabrikplaner-API", () => {
       ).toBe(200);
     const plan = await createPlan(api);
     expect(plan).toMatchObject({
-      input,
+      input: upgradePlanInput(input),
       createdBy: profile.id,
       totals: { status: "complete", delivered: { [ironPlate]: 20 } },
     });
@@ -264,6 +267,64 @@ describe("Fabrikplaner-API", () => {
     expect(await (await reader.plans.$get()).json()).toMatchObject({
       plans: [{ id: plan.id, canDelete: false }],
     });
+  });
+
+  it("speichert Quellenlisten und vorhandene Inputs als versionierte Eingaben", async () => {
+    const { api } = await login();
+    for (const gameId of tutorial)
+      expect(
+        (await change(api, { category: "hub", gameId, enabled: true })).status,
+      ).toBe(200);
+    const ore = "Desc_OreIron_C";
+    const normal = {
+      itemId: ore,
+      extractorId: "Build_MinerMk1_C",
+      purity: "normal",
+      count: 1,
+      clock: 1,
+    } as const;
+    const versioned: PlanInput = {
+      version: 2,
+      mode: "targets",
+      targets: [{ itemId: ore, perMinute: 100 }],
+      sources: [normal, { ...normal, purity: "pure" }],
+      existingInputs: [{ itemId: ore, perMinute: 10 }],
+      recipeChoices: {},
+      modifiers: { stages: {} },
+    };
+    const invalid = await api.plans.$post({
+      json: {
+        name: "Probe",
+        input: {
+          ...versioned,
+          sources: [{ ...normal, extractorId: "Build_WaterPump_C" }],
+        },
+      },
+    });
+    expect(invalid.status).toBe(400);
+
+    const created = await api.plans.$post({
+      json: { name: "Eisenerz", input: versioned },
+    });
+    if (created.status !== 201)
+      throw new Error("Der Quellenplan konnte nicht gespeichert werden.");
+    const { plan } = await created.json();
+    // 10 Vorrat + 60 normal + 120 rein − 100 geliefert = 90 Überschuss. Zwei Miner ziehen 10 MW.
+    expect(plan).toMatchObject({
+      input: versioned,
+      totals: {
+        delivered: { [ore]: 100 },
+        surplus: { [ore]: 90 },
+        unusedInputs: {},
+        powerMw: { min: 10, max: 10 },
+      },
+    });
+    expect(plan.totals.unusedInputs).toEqual({});
+    const opened = await api.plans[":id"].$get({
+      param: { id: String(plan.id) },
+    });
+    expect(opened.status).toBe(200);
+    expect(await opened.json()).toEqual({ plan });
   });
 
   it("öffnet mit unveränderten Summen und dupliziert auch nach einer Fortschrittsänderung", async () => {
@@ -312,6 +373,79 @@ describe("Fabrikplaner-API", () => {
     expect(
       (await reader.plans[":id"].$get({ param: { id: "999" } })).status,
     ).toBe(404);
+  });
+
+  it("wandelt unversionierte Zeilen beider Berechnungsarten beim Öffnen um", async () => {
+    const { api, profile } = await login();
+    for (const gameId of tutorial)
+      expect(
+        (await change(api, { category: "hub", gameId, enabled: true })).status,
+      ).toBe(200);
+    const { entries } = await (await api.progress.$get()).json();
+    const progress = resolveProgress(entries);
+    const withInputs: LegacyPlanInput = {
+      mode: "inputs",
+      targetItemId: ironPlate,
+      inputs: [{ itemId: "Desc_IronIngot_C", perMinute: 60 }],
+      recipeChoices: {},
+      modifiers: input.modifiers,
+    };
+    for (const stored of [input, withInputs]) {
+      const totals = planTotals(
+        calculatePlan(
+          stored.mode === "targets"
+            ? {
+                mode: "targets",
+                targets: { [ironPlate]: 20 },
+                progress,
+                modifiers: stored.modifiers,
+              }
+            : {
+                mode: "inputs",
+                itemId: ironPlate,
+                inputs: { Desc_IronIngot_C: 60 },
+                progress,
+                modifiers: stored.modifiers,
+              },
+        ),
+      );
+      // 20 plates use 30 ore with automatic extraction. 60 ingots give 40 plates.
+      expect(totals.delivered[ironPlate]).toBeCloseTo(
+        stored.mode === "targets" ? 20 : 40,
+      );
+      const row = database.db
+        .insert(plans)
+        .values({
+          name: "Altplan",
+          input: stored,
+          createdBy: profile.id,
+          progress,
+          totals,
+        })
+        .returning()
+        .get();
+      const response = await api.plans[":id"].$get({
+        param: { id: String(row.id) },
+      });
+      if (response.status !== 200)
+        throw new Error("Der Altplan konnte nicht geöffnet werden.");
+      const { plan } = await response.json();
+      expect(plan.input).toEqual({
+        ...upgradePlanInput(stored),
+        version: 2,
+        existingInputs: stored.mode === "targets" ? [] : withInputs.inputs,
+      });
+      expect(
+        planTotals(calculatePlan(toPlanRequest(plan.input, plan.progress))),
+      ).toEqual(totals);
+      expect(
+        database.db
+          .select()
+          .from(plans)
+          .all()
+          .find(({ id }) => id === row.id)?.input,
+      ).toEqual(stored);
+    }
   });
 
   it("lässt nur Verwaltung und Ersteller löschen", async () => {

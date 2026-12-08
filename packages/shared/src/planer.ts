@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { gameData } from "./gamedata/index.ts";
-import { isAutomated } from "./planer-engine/catalog.ts";
+import {
+  isAutomated,
+  isValidExtractionSource,
+} from "./planer-engine/catalog.ts";
 import type {
   PlanRequest,
   PlanResult,
@@ -95,6 +98,7 @@ export function resolveProgress(entries: readonly ProgressEntry[]): Progress {
 }
 
 export const maxPlanItems = 12;
+export const maxPlanSources = 64;
 const itemRate = z.object({
   itemId,
   perMinute: z
@@ -102,14 +106,17 @@ const itemRate = z.object({
     .min(0.001, "Die kleinste Rate ist 0,001 pro Minute.")
     .max(1_000_000, "Die größte Rate ist 1.000.000 pro Minute."),
 });
-const itemRates = z
+const existingInputs = z
   .array(itemRate)
-  .min(1, "Bitte füge mindestens einen Gegenstand hinzu.")
   .max(maxPlanItems, "Bitte verwende höchstens zwölf Gegenstände.")
   .refine(
     (rows) => new Set(rows.map((row) => row.itemId)).size === rows.length,
     "Jeder Gegenstand darf nur einmal in der Liste stehen.",
   );
+const itemRates = existingInputs.refine(
+  (rows) => rows.length > 0,
+  "Bitte füge mindestens einen Gegenstand hinzu.",
+);
 const recipeChoices = z.record(itemId, gameId).refine(
   (choices) =>
     Object.entries(choices).every(([id, recipeId]) => {
@@ -130,23 +137,100 @@ const machineModifiers = z.object({
 
 const modifiers = z.object({
   stages: z.record(stageId, machineModifiers),
-  minerTier: z.int().min(1).max(3),
-  purity: z.enum(["impure", "normal", "pure"]),
   beltTier: z.int().min(1).max(6).optional(),
   pipeTier: z.int().min(1).max(2).optional(),
 });
-const planOptions = { recipeChoices, modifiers };
+const purity = z.enum(["impure", "normal", "pure"]);
+const legacyExtraction = z.object({ minerTier: z.int().min(1).max(3), purity });
+const source = z
+  .object({
+    itemId,
+    extractorId: gameId,
+    purity,
+    clock: z.number(),
+    count: z.int().positive(),
+    satellitesPerWell: z.int().positive().optional(),
+  })
+  .refine(
+    isValidExtractionSource,
+    "Förderanlage, Reinheit oder Takt passen nicht zur Quelle.",
+  );
+const planOptions = {
+  version: z.literal(2),
+  recipeChoices,
+  modifiers,
+  sources: z
+    .array(source)
+    .max(maxPlanSources, "Bitte verwende höchstens 64 Quellenzeilen."),
+  existingInputs,
+  legacyExtraction: legacyExtraction.optional(),
+};
 
-export const planInputSchema = z.discriminatedUnion("mode", [
-  z.object({ mode: z.literal("targets"), targets: itemRates, ...planOptions }),
+export const planInputSchema = z
+  .discriminatedUnion("mode", [
+    z.object({
+      mode: z.literal("targets"),
+      targets: itemRates,
+      ...planOptions,
+    }),
+    z.object({
+      mode: z.literal("inputs"),
+      targetItemId: itemId,
+      ...planOptions,
+    }),
+  ])
+  .refine(
+    (input) => !input.legacyExtraction || input.sources.length === 0,
+    "Ein Plan mit automatischer Förderung kann keine eigenen Quellen enthalten.",
+  );
+export type PlanInput = z.infer<typeof planInputSchema>;
+
+const legacyPlanOptions = {
+  version: z.literal(1).optional(),
+  recipeChoices,
+  modifiers: modifiers.extend(legacyExtraction.shape),
+};
+const legacyPlanSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("targets"),
+    targets: itemRates,
+    ...legacyPlanOptions,
+  }),
   z.object({
     mode: z.literal("inputs"),
     targetItemId: itemId,
     inputs: itemRates,
-    ...planOptions,
+    ...legacyPlanOptions,
   }),
 ]);
-export type PlanInput = z.infer<typeof planInputSchema>;
+export type LegacyPlanInput = z.infer<typeof legacyPlanSchema>;
+
+export function upgradePlanInput(
+  input: LegacyPlanInput | PlanInput,
+): PlanInput {
+  if (input.version === 2) return input;
+  const { minerTier, purity, ...modifiers } = input.modifiers;
+  const options = {
+    version: 2 as const,
+    recipeChoices: input.recipeChoices,
+    modifiers,
+    sources: [],
+    legacyExtraction: { minerTier, purity },
+  };
+  return input.mode === "targets"
+    ? {
+        ...options,
+        mode: "targets",
+        targets: input.targets,
+        existingInputs: [],
+      }
+    : {
+        ...options,
+        mode: "inputs",
+        targetItemId: input.targetItemId,
+        existingInputs: input.inputs,
+      };
+}
 
 const planName = z
   .string()
@@ -156,7 +240,9 @@ const planName = z
 
 export const createPlanSchema = z.object({
   name: planName,
-  input: planInputSchema,
+  input: z
+    .union([planInputSchema, legacyPlanSchema])
+    .transform(upgradePlanInput),
   sourcePlanId: z.int().positive().optional(),
   expectedProgress: z
     .object({
@@ -171,25 +257,32 @@ export const planIdSchema = z.object({
 });
 
 export function toPlanRequest(
-  input: PlanInput,
+  storedInput: PlanInput | LegacyPlanInput,
   progress: Progress,
 ): PlanRequest {
+  const input = upgradePlanInput(storedInput);
   const options = {
     progress,
     recipeChoices: input.recipeChoices,
-    modifiers: input.modifiers,
+    modifiers: { ...input.modifiers, ...input.legacyExtraction },
+    sources: input.legacyExtraction ? undefined : input.sources,
   };
-  const toRates = (rows: z.infer<typeof itemRates>) =>
+  const toRates = (rows: z.infer<typeof existingInputs>) =>
     Object.fromEntries(
       rows.map(({ itemId, perMinute }) => [itemId, perMinute]),
     );
   return input.mode === "targets"
-    ? { ...options, mode: "targets", targets: toRates(input.targets) }
+    ? {
+        ...options,
+        mode: "targets",
+        targets: toRates(input.targets),
+        supplies: toRates(input.existingInputs),
+      }
     : {
         ...options,
         mode: "inputs",
         itemId: input.targetItemId,
-        inputs: toRates(input.inputs),
+        inputs: toRates(input.existingInputs),
       };
 }
 

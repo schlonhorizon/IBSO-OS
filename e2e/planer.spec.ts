@@ -256,21 +256,47 @@ test("Fabrikplaner wendet Freischaltungen an und öffnet gespeicherte Berechnung
     await expect(calculate).toHaveCSS("transition-duration", "0s");
   }
   await calculate.click();
-  await expect(
-    page.getByRole("heading", { name: /Gussschrauben/ }),
-  ).toBeVisible();
   const result = page
     .getByRole("heading", { name: "Berechnung", exact: true })
     .locator("../..");
+  await expect(
+    result.getByText("Unvollständig", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    result.getByRole("heading", { name: "Fehlt noch" }),
+  ).toBeVisible();
+  const addIron = result.getByRole("button", {
+    name: "Quelle für Eisenerz hinzufügen",
+  });
+  await contrast(addIron);
+  await addIron.click();
+  const sources = page.getByRole("region", { name: "Quellen" });
+  await expect(sources.getByLabel("Rohstoff für Quelle 1")).toHaveText(
+    /Eisenerz/,
+  );
+  await expect(sources.getByLabel("Anzahl Quellen")).toHaveValue("1");
+  await calculate.click();
+  await expect(
+    result.getByRole("heading", { name: "Fehlt noch" }),
+  ).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: /Gussschrauben/ }),
+  ).toBeVisible();
   await expect(result.getByText("Vollständig", { exact: true })).toBeVisible();
   const resultText = await result.textContent();
   await noOverflow();
 
   await expect(
-    result.getByRole("img", { name: "Symbol für Schrauben" }),
+    result
+      .getByRole("heading", { name: "Ausstoß", exact: true })
+      .locator("..")
+      .getByRole("img", { name: "Symbol für Schrauben" }),
   ).toBeVisible();
   await expect(
-    result.getByRole("img", { name: "Symbol für Eisenerz" }),
+    result
+      .getByRole("heading", { name: "Rohstoffe", exact: true })
+      .locator("..")
+      .getByRole("img", { name: "Symbol für Eisenerz" }),
   ).toBeVisible();
   const chain = page
     .getByRole("heading", { name: "Produktionskette" })
@@ -346,4 +372,120 @@ test("Fabrikplaner wendet Freischaltungen an und öffnet gespeicherte Berechnung
     .getByRole("button", { name: "Plan löschen" })
     .click();
   await expect(copy).toHaveCount(0);
+});
+
+test("Vorhandener Beton bleibt in beiden Berechnungsarten ohne Betonherstellung nutzbar", async ({
+  page,
+  isMobile,
+}) => {
+  const login = await page.request.post("/api/auth/login", {
+    data: { slug: "grill", pin: process.env.IBSO_E2E_START_PIN ?? "" },
+  });
+  expect(login.status()).toBe(200);
+  for (const gameId of [
+    "Schematic_Tutorial1_5_C",
+    "Schematic_Tutorial2_C",
+    "Schematic_Tutorial3_C",
+    "Schematic_Tutorial4_C",
+    "Schematic_2-1_C",
+    "Schematic_3-4_C",
+    "Schematic_4-1_C",
+  ]) {
+    expect(
+      (
+        await page.request.put("/api/planer/progress", {
+          data: { category: "hub", gameId, enabled: true },
+        })
+      ).ok(),
+    ).toBe(true);
+  }
+  await page.addInitScript(
+    (theme) => {
+      sessionStorage.setItem("ibso.booted", "1");
+      localStorage.setItem("ibso.theme", theme);
+    },
+    isMobile ? "light" : "dark",
+  );
+  await page.setViewportSize({ width: isMobile ? 320 : 1920, height: 900 });
+  await page.goto("/planer");
+  await page.getByRole("tab", { name: "Rechner" }).click();
+
+  async function pick(label: string, item: string) {
+    await page.getByLabel(label, { exact: true }).click();
+    const picker = page.getByRole("dialog", { name: "Gegenstand wählen" });
+    await picker.getByLabel("Gegenstände suchen").fill(item);
+    await picker.getByRole("button", { name: item, exact: true }).click();
+  }
+
+  await pick("Ziel 1", "Stahlbetonträger");
+  await page.getByLabel("Menge pro Minute", { exact: true }).fill("30");
+  const inputs = page.getByRole("region", { name: "Vorhandene Inputs" });
+  await inputs.getByRole("button", { name: "Input hinzufügen" }).click();
+  await pick("Input 1", "Beton");
+  await inputs.getByLabel("Menge pro Minute").fill("200");
+
+  const sources = page.getByRole("region", { name: "Quellen" });
+  const addSource = sources.getByRole("button", { name: "Quelle hinzufügen" });
+  await addSource.click();
+  await addSource.click();
+  await addSource.click();
+  await sources.getByRole("button", { name: "Quelle 2 entfernen" }).click();
+  await pick("Rohstoff für Quelle 1", "Eisenerz");
+  await pick("Rohstoff für Quelle 2", "Kohle");
+  for (const count of await sources.getByLabel("Anzahl Quellen").all())
+    await count.fill("7");
+
+  const calculate = page.getByRole("button", {
+    name: "Berechnen",
+    exact: true,
+  });
+  await calculate.click();
+  const result = page
+    .getByRole("heading", { name: "Berechnung", exact: true })
+    .locator("../..");
+  const chain = page
+    .getByRole("heading", { name: "Produktionskette" })
+    .locator("..");
+  await expect(result.getByText("Vollständig", { exact: true })).toBeVisible();
+  await expect(
+    result.getByText(/Beton · 180 Stk\.\/min → Stahlbetonträger/),
+  ).toBeVisible();
+  await expect(
+    result
+      .getByRole("heading", { name: "Maximaler Ausstoß", exact: true })
+      .locator("..")
+      .getByText("33,333 Stk./min", { exact: true }),
+  ).toBeVisible();
+  for (const resource of ["Eisenerz", "Kohle"]) {
+    await expect(
+      chain
+        .getByRole("heading", {
+          name: new RegExp(`^Quelle \\d · ${resource}$`),
+        })
+        .locator("../../..")
+        .getByText("420 Stk./min", { exact: true }),
+    ).toBeVisible();
+  }
+  await expect(
+    chain.getByRole("heading", { name: "Beton", exact: true }),
+  ).toHaveCount(0);
+
+  await page.getByRole("combobox", { name: "Berechnungsart" }).click();
+  await page
+    .getByRole("option", { name: "Ausstoß aus Inputs berechnen" })
+    .click();
+  await pick("Zielprodukt", "Stahlbetonträger");
+  await expect(inputs.getByLabel("Menge pro Minute")).toHaveValue("200");
+  await calculate.click();
+  await expect(
+    result.getByText(/Beton · 200 Stk\.\/min → Stahlbetonträger/),
+  ).toBeVisible();
+  await expect(
+    chain.getByRole("heading", { name: "Beton", exact: true }),
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
 });

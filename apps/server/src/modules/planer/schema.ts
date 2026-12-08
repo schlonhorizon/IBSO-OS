@@ -1,4 +1,5 @@
 import type {
+  LegacyPlanInput,
   PlanInput,
   PlanTotals,
   Progress,
@@ -45,7 +46,9 @@ export const plans = sqliteTable("plans", {
     .notNull()
     .references(() => profiles.id),
   createdAt: text("created_at").notNull().default(utcNow),
-  input: text("input", { mode: "json" }).$type<PlanInput>().notNull(),
+  input: text("input", { mode: "json" })
+    .$type<PlanInput | LegacyPlanInput>()
+    .notNull(),
   progress: text("progress", { mode: "json" }).$type<Progress>().notNull(),
   totals: text("totals", { mode: "json" }).$type<PlanTotals>().notNull(),
 });
