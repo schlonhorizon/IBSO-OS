@@ -30,7 +30,8 @@ import {
   savePlan,
 } from "./api";
 import { formatNumber } from "./catalog";
-import { powerLabel, statusLabels } from "./result-panel";
+import { statusLabels } from "./result-panel";
+import { powerLabel } from "./stage-card";
 
 const date = new Intl.DateTimeFormat("de-DE", {
   dateStyle: "medium",
