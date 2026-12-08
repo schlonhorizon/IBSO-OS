@@ -5,7 +5,7 @@ import {
   type SaveImport,
   upgradePlanInput,
 } from "@ibso/shared/planer";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { AppDatabase } from "../../db/client.ts";
 import { profiles } from "../../db/schema.ts";
 import { gameProgress, plans, saveUploads } from "./schema.ts";
@@ -105,20 +105,41 @@ export function importSave(
           .run();
       }
 
-      setProgress(
-        tx,
-        { category: "phase", gameId: snapshot.phase },
-        profileId,
-        "spielstand",
-      );
+      if (snapshot.phase !== null) {
+        setProgress(
+          tx,
+          { category: "phase", gameId: snapshot.phase },
+          profileId,
+          "spielstand",
+        );
+      } else if (reconcile) {
+        setProgress(
+          tx,
+          { category: "phase", gameId: null },
+          profileId,
+          "spielstand",
+        );
+      }
       for (const category of ["hub", "mam", "alternate"] as const) {
         for (const gameId of progressCatalog[category]) {
           if (imported[category].has(gameId)) {
+            const existing = tx
+              .select()
+              .from(gameProgress)
+              .where(
+                and(
+                  eq(gameProgress.category, category),
+                  eq(gameProgress.gameId, gameId),
+                ),
+              )
+              .get();
             setProgress(
               tx,
               { category, gameId, enabled: true },
               profileId,
-              "spielstand",
+              existing?.enabled && existing.source === "manuell"
+                ? "manuell"
+                : "spielstand",
             );
           }
         }

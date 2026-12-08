@@ -117,9 +117,7 @@ export function createSessionAuth(db: AppDatabase, secret: string) {
 
   const requireSession = createMiddleware<AppEnv>(async (c, next) => {
     const session = await loadSession(c);
-    if (!session) {
-      return c.json(sessionRequired(), 403);
-    }
+    if (!session) return c.json(sessionRequired(), 403);
 
     c.set("sessionId", session.id);
     c.set("profile", session.profile);

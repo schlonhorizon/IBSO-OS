@@ -239,6 +239,85 @@ describe("Fabrikplaner-API", () => {
     expect(result.lastUpload?.snapshot).toEqual(older.snapshot);
   });
 
+  it("behält eine manuelle Phase, wenn der Spielstand keine Phase enthält", async () => {
+    const { api, profile } = await login("grill");
+    const phase = "GP_Project_Assembly_Phase_2";
+    expect(
+      (await change(api, { category: "phase", gameId: phase })).status,
+    ).toBe(200);
+
+    const snapshot: SaveImport["snapshot"] = {
+      sessionName: "Testfabrik",
+      playDurationSeconds: 100,
+      saveDateTime: "2026-12-07T00:13:24.542Z",
+      phase: null,
+      highestPurchasedTier: 6,
+      highestAvailableTier: 6,
+      hubMilestones: [],
+      mamNodes: [],
+      alternateRecipes: [],
+      hardDriveSchematics: [],
+    };
+    const response = await api.progress.import.$post({
+      json: { snapshot, reconcile: false },
+    });
+    expect(response.status).toBe(200);
+    if (response.status !== 200) throw new Error("Import fehlgeschlagen.");
+    const { entries } = await response.json();
+    expect(entries).toEqual([
+      expect.objectContaining({
+        category: "phase",
+        gameId: phase,
+        enabled: true,
+        source: "manuell",
+        updatedBy: profile.id,
+      }),
+    ]);
+  });
+
+  it("behält die manuelle Quelle eines aktiven Eintrags, wenn der Spielstand ihn enthält", async () => {
+    const { api, profile } = await login("grill");
+    const alternate = "Recipe_Alternate_Screw_C";
+    expect(
+      (
+        await change(api, {
+          category: "alternate",
+          gameId: alternate,
+          enabled: true,
+        })
+      ).status,
+    ).toBe(200);
+
+    const response = await api.progress.import.$post({
+      json: {
+        reconcile: false,
+        snapshot: {
+          sessionName: "Testfabrik",
+          playDurationSeconds: 100,
+          saveDateTime: "2026-12-07T00:13:24.542Z",
+          phase: null,
+          highestPurchasedTier: 6,
+          highestAvailableTier: 6,
+          hubMilestones: [],
+          mamNodes: [],
+          alternateRecipes: [alternate],
+          hardDriveSchematics: [],
+        },
+      },
+    });
+    expect(response.status).toBe(200);
+    if (response.status !== 200) throw new Error("Import fehlgeschlagen.");
+    expect((await response.json()).entries).toEqual([
+      expect.objectContaining({
+        category: "alternate",
+        gameId: alternate,
+        enabled: true,
+        source: "manuell",
+        updatedBy: profile.id,
+      }),
+    ]);
+  });
+
   it("liest gemeinsamen Fortschritt und hält Profil, Zeitpunkt und Quelle je Eintrag fest", async () => {
     const { api, profile } = await login("grill");
     const { api: reader } = await login();
