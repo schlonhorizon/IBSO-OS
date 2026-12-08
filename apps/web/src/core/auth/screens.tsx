@@ -384,7 +384,7 @@ export function InitialPin({
         <PinPad
           key={first ? "confirm" : "new"}
           autoFocus
-          className="w-full min-w-0 max-w-[var(--pinpad-width)] justify-self-center md:justify-self-end"
+          className="justify-self-center md:justify-self-end"
           label={first ? "Eigene PIN bestätigen" : "Neue PIN eingeben"}
           value={pin}
           onChange={(next) => {
