@@ -3,20 +3,21 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button, Field, Input } from "../../ui";
 import { AuthError, resetGame } from "../api";
+import { notifyGameReset } from "../game-reset";
 
 const labels: Record<ResetArea, string> = {
   coins: "Coins und Shop",
   feed: "Feed",
   norms: "Normen",
-  all: "Alles zusammen (ohne Normen)",
+  all: "Alles zurücksetzen",
 };
 const descriptions: Record<ResetArea, string> = {
   coins:
-    "Entfernt Buchungen, Inventar, gekaufte Tafeln, Konfetti und Anwesenheitszähler.",
-  feed: "Entfernt Beiträge, Antworten und Reaktionen.",
+    "Entfernt Buchungen, Inventar samt persönlichen Eingaben, gekaufte Tafeln, Konfetti und Anwesenheitszähler.",
+  feed: "Entfernt Beiträge, Antworten, Erwähnungen und Reaktionen.",
   norms:
     "Löscht alle Normen, Reihen und Hauptgruppen-Namen. Eine Wiederherstellung erfordert die Datenbanksicherung.",
-  all: "Setzt Coins, Shop und Feed zurück. Die Normen bleiben erhalten.",
+  all: "Setzt Coins, Shop, gekaufte Tafeln, Buchungen, Inventar, Zähler und Feed komplett auf Startwerte zurück. Normen, Profile, PINs und Akten bleiben erhalten.",
 };
 
 export function ResetForm() {
@@ -69,6 +70,7 @@ export function ResetForm() {
               setArea(undefined);
               setWord("");
               await client.invalidateQueries();
+              notifyGameReset(area);
             } catch (e) {
               setError(
                 e instanceof AuthError

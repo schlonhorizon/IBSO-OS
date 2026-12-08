@@ -21,7 +21,12 @@ beforeEach(() => {
   app = createApp({ db: database.db, sessionSecret: randomUUID() });
   database.sqlite.exec(`
     INSERT INTO ledger (profile_id, actor_id, amount, kind, memo) VALUES (1,1,7,'adjustment','Probe');
-    INSERT INTO inventory (profile_id, item_id, ledger_id) VALUES (1,'confetti',1);
+    INSERT INTO ledger (profile_id, actor_id, amount, kind, memo) VALUES (1,1,-2,'purchase','Konfetti');
+    INSERT INTO ledger (profile_id, actor_id, amount, kind, memo) VALUES (1,1,-3,'purchase','Tafel S');
+    INSERT INTO ledger (profile_id, actor_id, amount, kind, memo) VALUES (1,1,-1,'purchase','Krankmeldung');
+    INSERT INTO inventory (profile_id, item_id, ledger_id, used_at) VALUES (1,'confetti',2,'2026-12-08T10:00:00.000Z');
+    INSERT INTO inventory (profile_id, item_id, ledger_id, active, text, personalization, expires_at) VALUES (1,'tafel-s',3,1,'Hallo Baustelle','{"color":"blueprint","pattern":"grid","icon":"rocket"}','2099-01-01T00:00:00.000Z');
+    INSERT INTO inventory (profile_id, item_id, ledger_id, personalization) VALUES (1,'sick-note',4,'{"reason":"Kaffee-Engpass"}');
     INSERT INTO coin_visibility VALUES (1,100,50);
     INSERT INTO posts (author_id, body) VALUES (1,'Beitrag');
     INSERT INTO posts (author_id, parent_id, body) VALUES (1,1,'Antwort');
@@ -153,9 +158,43 @@ it.each(resetAreas)(
       const account = await app.request("/api/coins/profiles/tom", {
         headers: { cookie },
       });
+      expect(account.status).toBe(200);
       expect(await account.json()).toMatchObject({
         balance: coinRules.startingBalance,
+        statement: [],
+        inventory: [],
       });
+
+      const ownAccount = await app.request("/api/coins/profiles/schlon", {
+        headers: { cookie },
+      });
+      expect(ownAccount.status).toBe(200);
+      expect(await ownAccount.json()).toMatchObject({
+        balance: coinRules.startingBalance,
+        statement: [],
+        inventory: [],
+        duty: { session: 0, total: 0, today: 0 },
+      });
+
+      const board = await app.request("/api/coins/board", {
+        headers: { cookie },
+      });
+      expect(board.status).toBe(200);
+      const boardJson = await board.json();
+      expect(boardJson.spotlights).toEqual([]);
+      expect(boardJson.cosmetics).toEqual([]);
+      expect(
+        boardJson.ranking.every(
+          (entry: { earned: number }) => entry.earned === 0,
+        ),
+      ).toBe(true);
+    }
+    if (cleared.includes("posts")) {
+      const feed = await app.request("/api/feed/posts", {
+        headers: { cookie },
+      });
+      expect(feed.status).toBe(200);
+      expect(await feed.json()).toMatchObject({ threads: [] });
     }
   },
 );
