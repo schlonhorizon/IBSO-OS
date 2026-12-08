@@ -20,13 +20,23 @@ import { useLocation, useMatch } from "react-router";
 import { sessionQueryKey } from "../../core/auth/gate";
 import { FeedActionContext } from "../../core/feed-action";
 import { gameResetEvent } from "../../core/game-reset";
+import {
+  type ProfileTabContribution,
+  useRegisterProfileTabs,
+} from "../../core/profile-tabs";
 import { useRegisterTafelContributions } from "../../core/tafel-slot";
-import { Button } from "../../ui";
-import { CoinAccount } from "./account";
+import { Button, ErrorState, LoadingState } from "../../ui";
+import {
+  CoinBalancePanel,
+  CoinInventoryPanel,
+  CoinStatementPanel,
+  CoinTransferPanel,
+} from "./account";
 import {
   type Board,
   claimLoginEffect,
   coinKeys,
+  fetchAccount,
   fetchBoard,
   reportVisibility,
 } from "./api";
@@ -374,6 +384,122 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
 
   useRegisterTafelContributions("coins", contributedTafeln);
 
+  // 7. Profil-Reiter über den Kern-Slot registrieren (ohne Modul-Importe)
+  const profileMatch = useMatch("/profil/:slug");
+  const profileSlug = profileMatch?.params.slug;
+  const profileAccount = useQuery({
+    queryKey: coinKeys.account(profileSlug ?? ""),
+    queryFn: () => fetchAccount(profileSlug ?? ""),
+    enabled: Boolean(profileSlug),
+    retry: false,
+  });
+
+  const accountData = profileAccount.data;
+  const accountPending = profileAccount.isPending;
+  const accountError = profileAccount.isError ? profileAccount.error : null;
+  const refetchAccount = profileAccount.refetch;
+
+  const profileTabs = useMemo<readonly ProfileTabContribution[]>(() => {
+    if (!profileSlug) return [];
+
+    const tabs: ProfileTabContribution[] = [
+      {
+        id: "muenzkonto",
+        label: "Münzkonto",
+        order: 20,
+        render: () => {
+          if (accountPending) {
+            return (
+              <div id="muenzkonto">
+                <LoadingState label="Münzkonto wird geladen …" />
+              </div>
+            );
+          }
+          if (accountError || !accountData) {
+            return (
+              <div id="muenzkonto">
+                <ErrorState
+                  title="Münzkonto nicht erreichbar"
+                  message={
+                    accountError instanceof Error
+                      ? accountError.message
+                      : "Münzkonto nicht erreichbar."
+                  }
+                  onRetry={() => void refetchAccount()}
+                />
+              </div>
+            );
+          }
+          return (
+            <section
+              id="muenzkonto"
+              aria-label={`Münzkonto von ${accountData.name}`}
+              data-coin-own-render=""
+            >
+              <CoinBalancePanel data={accountData} />
+            </section>
+          );
+        },
+      },
+    ];
+
+    if (accountData && (!accountData.isOwn || accountData.canAdjust)) {
+      tabs.push({
+        id: "ueberweisen",
+        label: "Überweisen",
+        order: 30,
+        render: () => (
+          <section
+            id="ueberweisen"
+            aria-label={`Buchung veranlassen für ${accountData.name}`}
+            data-coin-own-render=""
+          >
+            <CoinTransferPanel slug={profileSlug} data={accountData} />
+          </section>
+        ),
+      });
+    }
+
+    if (accountData?.statement) {
+      const statement = accountData.statement;
+      tabs.push({
+        id: "kontoauszug",
+        label: "Kontoauszug",
+        order: 40,
+        render: () => (
+          <section
+            id="kontoauszug"
+            aria-label={`Kontoauszug von ${accountData.name}`}
+            data-coin-own-render=""
+          >
+            <CoinStatementPanel entries={statement} />
+          </section>
+        ),
+      });
+    }
+
+    if (accountData?.isOwn) {
+      tabs.push({
+        id: "inventar",
+        label: "Inventar",
+        order: 50,
+        render: () => (
+          <section
+            id="inventar"
+            aria-label={`Inventar von ${accountData.name}`}
+            data-coin-own-render=""
+          >
+            <CoinInventoryPanel data={accountData} />
+          </section>
+        ),
+      });
+    }
+
+    return tabs;
+  }, [profileSlug, accountPending, accountError, accountData, refetchAccount]);
+
+  useRegisterProfileTabs("coins", profileTabs);
+
   const value = useMemo<CoinsContextValue>(
     () => ({ board: boardQuery.data, tafelnEnabled, progress, visible }),
     [boardQuery.data, tafelnEnabled, progress, visible],
@@ -388,17 +514,6 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
         <ConfettiCelebration onDismiss={() => setShowConfetti(false)} />
       )}
     </CoinsContext.Provider>
-  );
-}
-
-export function ProfileCoinsSlot() {
-  const match = useMatch("/profil/:slug");
-  const slug = match?.params.slug;
-  if (!slug) return null;
-  return (
-    <div data-coin-own-render="">
-      <CoinAccount slug={slug} />
-    </div>
   );
 }
 

@@ -61,6 +61,10 @@ import {
   STATUS_BADGE_LABEL,
   StatGrid,
   StatItem,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   Textarea,
   Tile,
   TileCode,
@@ -590,6 +594,35 @@ export function UiShowcase() {
                 ]}
               />
             </Field>
+
+            <div className="space-y-2">
+              <p className="text-[11px] font-extrabold font-wide uppercase tracking-[0.1em] text-fg-dim">
+                Reiter (Tabs)
+              </p>
+              <Tabs defaultValue="uebersicht">
+                <TabsList aria-label="Beispiel-Reiter">
+                  <TabsTrigger value="uebersicht">Übersicht</TabsTrigger>
+                  <TabsTrigger value="details">Details</TabsTrigger>
+                  <TabsTrigger value="protokoll">Protokoll</TabsTrigger>
+                </TabsList>
+                <TabsContent value="uebersicht">
+                  <p className="text-sm text-fg-dim">
+                    Reiter-Ansicht mit Tastatursteuerung (Pfeiltasten, Tab,
+                    Fokus) im IBSO-Raster.
+                  </p>
+                </TabsContent>
+                <TabsContent value="details">
+                  <p className="text-sm text-fg-dim">
+                    Zweiter Reiter für weiterführende Aktenangaben.
+                  </p>
+                </TabsContent>
+                <TabsContent value="protokoll">
+                  <p className="text-sm text-fg-dim">
+                    Dritter Reiter für Buchungs- und Systemprotokolle.
+                  </p>
+                </TabsContent>
+              </Tabs>
+            </div>
 
             <div className="space-y-3">
               <p className="text-[11px] font-extrabold font-wide uppercase tracking-[0.1em] text-fg-dim">

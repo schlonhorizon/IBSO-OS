@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { sessionQueryKey } from "../../core/auth/gate";
+import { ProfileTabsProvider, useProfileTabs } from "../../core/profile-tabs";
 import { ToastProvider } from "../../ui";
 import { CoinAccount } from "./account";
 import { type Account, type Board, coinKeys, type ShopData } from "./api";
@@ -17,7 +18,7 @@ import { BoardPage } from "./board";
 import { CoinFeedAction } from "./feed-action";
 import { buildPersonalizedSvg, escapeSvgText } from "./graphics";
 import { PrintDocumentPage } from "./print";
-import { applyCosmeticsToDom } from "./runtime";
+import { applyCosmeticsToDom, CoinsProvider } from "./runtime";
 import { assetUrl, ShopPage } from "./shop";
 import { TafelEditorDialog } from "./tafel-editor";
 
@@ -881,4 +882,81 @@ it("aktualisiert die Live-Vorschau im Gestaltungsdialog und blockiert leere Text
     });
     container.remove();
   }
+});
+
+function TabInspector() {
+  const tabs = useProfileTabs();
+  return (
+    <div data-testid="registered-tabs">
+      {tabs.map((tab) => tab.id).join(",")}
+    </div>
+  );
+}
+
+it("registriert Profil-Reiter abhängig von eigenem vs. fremdem Profil", async () => {
+  async function renderTabsForAccount(account: Account) {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    client.setQueryData(coinKeys.board, SAMPLE_BOARD);
+    client.setQueryData(coinKeys.account(account.slug), account);
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      await act(async () => {
+        root.render(
+          <MemoryRouter initialEntries={[`/profil/${account.slug}`]}>
+            <QueryClientProvider client={client}>
+              <ProfileTabsProvider>
+                <CoinsProvider>
+                  <TabInspector />
+                </CoinsProvider>
+              </ProfileTabsProvider>
+            </QueryClientProvider>
+          </MemoryRouter>,
+        );
+      });
+      return (
+        container.querySelector('[data-testid="registered-tabs"]')
+          ?.textContent ?? ""
+      );
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+    }
+  }
+
+  // Eigenes Profil als Admin: alle 4 Coins-Reiter sichtbar
+  expect(
+    await renderTabsForAccount({
+      ...SAMPLE_ACCOUNT,
+      isOwn: true,
+      canAdjust: true,
+    }),
+  ).toBe("muenzkonto,ueberweisen,kontoauszug,inventar");
+
+  // Eigenes Profil als Nicht-Admin: kein Überweisen, aber Kontoauszug & Inventar
+  expect(
+    await renderTabsForAccount({
+      ...SAMPLE_ACCOUNT,
+      isOwn: true,
+      canAdjust: false,
+    }),
+  ).toBe("muenzkonto,kontoauszug,inventar");
+
+  // Fremdes Profil als Nicht-Admin: nur Münzkonto & Überweisen (Coins schicken), kein Kontoauszug/Inventar
+  expect(
+    await renderTabsForAccount({
+      ...SAMPLE_ACCOUNT,
+      slug: "grill",
+      isOwn: false,
+      canAdjust: false,
+      statement: null,
+    }),
+  ).toBe("muenzkonto,ueberweisen");
 });

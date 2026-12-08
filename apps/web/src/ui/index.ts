@@ -96,6 +96,7 @@ export {
   LoadingState,
   type LoadingStateProps,
 } from "./state";
+export { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
 export { Textarea, type TextareaProps } from "./textarea";
 export {
   Tile,

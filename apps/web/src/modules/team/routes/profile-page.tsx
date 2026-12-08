@@ -1,6 +1,10 @@
 import { ArrowLeft, BookOpen, Pencil } from "lucide-react";
-import { useId, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
+import {
+  type ProfileTabContribution,
+  useProfileTabs,
+} from "../../../core/profile-tabs";
 import {
   Badge,
   Button,
@@ -15,6 +19,10 @@ import {
   SelectValue,
   StatGrid,
   StatItem,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "../../../ui";
 import {
   normsForMember,
@@ -62,9 +70,16 @@ function DossierField({
 
 export function ProfilePage() {
   const { slug } = useParams<{ slug: string }>();
+  const location = useLocation();
   const navigate = useNavigate();
   const switcherId = useId();
   const [editOpen, setEditOpen] = useState(false);
+  const pendingHashRef = useRef<string | null>(null);
+  const registeredTabs = useProfileTabs();
+
+  useEffect(() => {
+    pendingHashRef.current = null;
+  });
 
   const memberQuery = useTeamMember(slug);
   const membersQuery = useTeamMembers();
@@ -115,6 +130,114 @@ export function ProfilePage() {
 
   const roleSubtitle =
     member.title || (member.isFun ? "Spaßmitarbeiter" : "Mitarbeiter der IBSO");
+
+  const normenTab: ProfileTabContribution = {
+    id: "normen",
+    label: "Normen",
+    order: 10,
+    render: () => (
+      <section
+        id="normen"
+        aria-label={`Normen von ${member.name}`}
+        className="space-y-[var(--space-2)]"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-[var(--space-2)] border-b-[length:var(--border)] border-line pb-[var(--space-2)]">
+          <h2 className="wrap-anywhere text-2xl font-black font-wider uppercase leading-tight text-fg">
+            Normen von {member.name}
+          </h2>
+          <span className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-fg-faint">
+            {normsError
+              ? "Normenabruf gestört"
+              : `${memberNorms.length} ${memberNorms.length === 1 ? "Eintrag" : "Einträge"}`}
+          </span>
+        </div>
+
+        {normsError ? (
+          <ErrorState
+            title="Normen nicht erreichbar"
+            message={normsError.message}
+            onRetry={() => void normsQuery.refetch()}
+          />
+        ) : memberNorms.length > 0 ? (
+          <div className="divide-y divide-line-soft border-[length:var(--border)] border-line bg-surface">
+            {memberNorms.map((norm) => (
+              <Link
+                key={norm.id}
+                to={`/norm/${norm.id}`}
+                className="grid grid-cols-1 items-center gap-[var(--space-1)] border-l-[length:var(--stripe)] border-l-transparent p-[var(--space-2)] text-fg no-underline fx-transition-fast hover:border-l-neon hover:bg-hover hover:no-underline md:grid-cols-[150px_minmax(0,1fr)_220px]"
+              >
+                <span className="font-mono font-bold text-accent">
+                  {norm.ibsoId}
+                </span>
+                <span className="min-w-0 wrap-anywhere font-bold">
+                  {norm.title}
+                </span>
+                <span className="truncate font-mono text-xs text-fg-dim">
+                  {norm.blueprintName || "–"}
+                </span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            title="Noch keine Normen"
+            description={
+              member.isFun
+                ? "Rudolf denkt noch nach. Das kann dauern."
+                : "Für diese Person sind bisher noch keine Normen eingetragen."
+            }
+            action={
+              member.isFun ? undefined : (
+                <div className="flex flex-wrap justify-center gap-[var(--space-2)]">
+                  <Button variant="primary" asChild>
+                    <Link to="/neu">Erste Norm anlegen</Link>
+                  </Button>
+                  <Button variant="ghost" asChild>
+                    <Link to="/verzeichnis">Im Verzeichnis</Link>
+                  </Button>
+                </div>
+              )
+            }
+          />
+        )}
+      </section>
+    ),
+  };
+
+  const allTabs = [
+    normenTab,
+    ...registeredTabs.filter((tab) => tab.id !== "normen"),
+  ].sort((a, b) => a.order - b.order);
+
+  const rawHash = location.hash.replace(/^#/, "");
+  let requestedTabId = rawHash;
+  try {
+    requestedTabId = rawHash ? decodeURIComponent(rawHash) : "";
+  } catch {
+    /* roh belassen */
+  }
+
+  const activeTab =
+    allTabs.find((tab) => tab.id === requestedTabId) ?? allTabs[0];
+  const activeTabId = activeTab?.id ?? "normen";
+
+  function handleTabChange(nextTabId: string) {
+    if (nextTabId === activeTabId) return;
+    const targetHash = `#${nextTabId}`;
+    if (
+      location.hash === targetHash ||
+      pendingHashRef.current === targetHash ||
+      (typeof window !== "undefined" && window.location.hash === targetHash)
+    ) {
+      return;
+    }
+    pendingHashRef.current = targetHash;
+    navigate({
+      pathname: location.pathname,
+      search: location.search,
+      hash: targetHash,
+    });
+  }
 
   return (
     <div className="space-y-[var(--space-5)]">
@@ -303,70 +426,24 @@ export function ProfilePage() {
         </div>
       </section>
 
-      <section
-        aria-label={`Normen von ${member.name}`}
-        className="space-y-[var(--space-2)]"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-[var(--space-2)] border-b-[length:var(--border)] border-line pb-[var(--space-2)]">
-          <h2 className="wrap-anywhere text-2xl font-black font-wider uppercase leading-tight text-fg">
-            Normen von {member.name}
-          </h2>
-          <span className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-fg-faint">
-            {normsError
-              ? "Normenabruf gestört"
-              : `${memberNorms.length} ${memberNorms.length === 1 ? "Eintrag" : "Einträge"}`}
-          </span>
-        </div>
-
-        {normsError ? (
-          <ErrorState
-            title="Normen nicht erreichbar"
-            message={normsError.message}
-            onRetry={() => void normsQuery.refetch()}
-          />
-        ) : memberNorms.length > 0 ? (
-          <div className="divide-y divide-line-soft border-[length:var(--border)] border-line bg-surface">
-            {memberNorms.map((norm) => (
-              <Link
-                key={norm.id}
-                to={`/norm/${norm.id}`}
-                className="grid grid-cols-1 items-center gap-[var(--space-1)] border-l-[length:var(--stripe)] border-l-transparent p-[var(--space-2)] text-fg no-underline fx-transition-fast hover:border-l-neon hover:bg-hover hover:no-underline md:grid-cols-[150px_minmax(0,1fr)_220px]"
-              >
-                <span className="font-mono font-bold text-accent">
-                  {norm.ibsoId}
-                </span>
-                <span className="min-w-0 wrap-anywhere font-bold">
-                  {norm.title}
-                </span>
-                <span className="truncate font-mono text-xs text-fg-dim">
-                  {norm.blueprintName || "–"}
-                </span>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <EmptyState
-            title="Noch keine Normen"
-            description={
-              member.isFun
-                ? "Rudolf denkt noch nach. Das kann dauern."
-                : "Für diese Person sind bisher noch keine Normen eingetragen."
-            }
-            action={
-              member.isFun ? undefined : (
-                <div className="flex flex-wrap justify-center gap-[var(--space-2)]">
-                  <Button variant="primary" asChild>
-                    <Link to="/neu">Erste Norm anlegen</Link>
-                  </Button>
-                  <Button variant="ghost" asChild>
-                    <Link to="/verzeichnis">Im Verzeichnis</Link>
-                  </Button>
-                </div>
-              )
-            }
-          />
-        )}
-      </section>
+      <Tabs value={activeTabId} onValueChange={handleTabChange}>
+        <TabsList aria-label={`Bereiche von ${member.name}`}>
+          {allTabs.map((tab) => (
+            <TabsTrigger key={tab.id} value={tab.id}>
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {allTabs.map((tab) => (
+          <TabsContent key={tab.id} value={tab.id}>
+            {tab.render({
+              slug: member.slug,
+              memberName: member.name,
+              isFun: member.isFun,
+            })}
+          </TabsContent>
+        ))}
+      </Tabs>
     </div>
   );
 }
