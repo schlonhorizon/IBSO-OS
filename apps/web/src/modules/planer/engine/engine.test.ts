@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest";
 import {
   calculatePlan,
   compareUnlock,
   type PlanResult,
   type Progress,
-} from "./index.ts";
+} from "@ibso/shared/planer";
+import { describe, expect, it } from "vitest";
 
 const ironOre = "Desc_OreIron_C";
 const ironIngot = "Desc_IronIngot_C";

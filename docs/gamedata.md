@@ -19,6 +19,8 @@ Der Converter lädt den Dump vom festgeschriebenen Commit, normalisiert die Date
 
 Fabrikplaner-Code importiert `gameData`, `gameDataSchema` und Typen wie `GameRecipe` über `@ibso/shared/gamedata`. Die JSON-Datei enthält Felder für Planung und Fortschrittsabgleich. Bilder, Beschreibungen und Kartenkoordinaten bleiben in der Quelle.
 
+Die Oberfläche ergänzt deutsche Rezept-, Gebäude- und Freischaltungsnamen aus demselben SCIM-Stable-Export in `apps/web/src/modules/planer/names-de.json`. Der Rechenkern und gespeicherte Pläne verwenden die Unreal-Schlüssel.
+
 | Feld | Inhalt |
 | --- | --- |
 | `items` | Deutsche und englische Anzeigenamen, `solid`, `liquid` oder `gas`, ggf. Heizwert in MJ je Stück bzw. m³ |

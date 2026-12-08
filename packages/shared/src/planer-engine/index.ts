@@ -1,4 +1,4 @@
-import { gameData } from "@ibso/shared/gamedata";
+import { gameData } from "../gamedata/index.ts";
 import { collectStages, extractedItems, isAutomated } from "./catalog.ts";
 import { maximize, precision, type UpperBound } from "./linear.ts";
 import { materializeStage, type StageDefinition } from "./stages.ts";
