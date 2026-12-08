@@ -560,7 +560,13 @@ export function Shell({
   const shellModules = modules.filter((module) => module.shell !== undefined);
   const headerControls = shellModules.flatMap((module) =>
     module.shell?.headerControl
-      ? [{ id: module.id, Component: module.shell.headerControl }]
+      ? [
+          {
+            id: module.id,
+            Component: module.shell.headerControl,
+            alwaysVisible: module.shell.headerControlAlwaysVisible,
+          },
+        ]
       : [],
   );
   const belowHeaderSlots = shellModules.flatMap((module) =>
@@ -587,7 +593,9 @@ export function Shell({
   const resolvedTafelControl =
     tafelControl ??
     (headerControls.length > 0
-      ? headerControls.map(({ id, Component }) => <Component key={id} />)
+      ? headerControls
+          .filter((control) => !control.alwaysVisible)
+          .map(({ id, Component }) => <Component key={id} />)
       : null);
 
   const shellTree = (
@@ -604,12 +612,12 @@ export function Shell({
         className="sticky top-0 z-20 bg-black text-white fx-truss"
       >
         {/* Zeile 1: Systemleiste */}
-        <div className="mx-auto flex h-[var(--head-sys-height)] max-w-[var(--content-width)] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
+        <div className="mx-auto flex h-[var(--head-sys-height)] max-w-[var(--content-width)] items-center justify-between gap-1 px-2 sm:gap-4 sm:px-6">
           <Link
             to="/"
-            className="flex min-w-0 shrink-0 items-center gap-3 text-white no-underline hover:no-underline"
+            className="flex min-w-0 items-center gap-3 text-white no-underline hover:no-underline"
           >
-            <span className="border-[length:var(--border-mid)] border-neon bg-orange px-2.5 py-1 text-xl font-black font-wider leading-none tracking-[-0.02em] text-on-orange fx-glow sm:px-3 sm:py-1.5 sm:text-[26px]">
+            <span className="border-[length:var(--border-mid)] border-neon bg-orange px-1 py-1 text-xl font-black font-wider leading-none tracking-[-0.02em] text-on-orange fx-glow sm:px-3 sm:py-1.5 sm:text-[26px]">
               IBSO
             </span>
             <span className="hidden text-[11px] font-bold font-wide uppercase leading-tight tracking-[0.12em] text-fg-dim sm:block">
@@ -621,9 +629,14 @@ export function Shell({
 
           <div
             data-slot="system-controls"
-            className="flex shrink-0 items-center justify-end gap-2"
+            className="flex shrink-0 items-center justify-end gap-1 sm:gap-2"
           >
             <MainframeStatus />
+            {headerControls
+              .filter((control) => control.alwaysVisible)
+              .map(({ id, Component }) => (
+                <Component key={id} />
+              ))}
             {accountControl}
             <div
               data-slot="tafel-control"

@@ -211,14 +211,22 @@ describe("Coins- und Shop-API (/api/coins)", () => {
       json: { visible: true },
     });
     expect(pulseRes.status).toBe(200);
-    expect(await pulseRes.json()).toEqual({ awarded: false });
+    expect(await pulseRes.json()).toEqual({
+      awarded: false,
+      elapsed: 0,
+      dailyLimitReached: false,
+    });
 
     // Sichtbarkeit beendet setzt Zähler zurück
     const hideRes = await tom.client.api.coins.visibility.$post({
       json: { visible: false },
     });
     expect(hideRes.status).toBe(200);
-    expect(await hideRes.json()).toEqual({ awarded: false });
+    expect(await hideRes.json()).toEqual({
+      awarded: false,
+      elapsed: 0,
+      dailyLimitReached: false,
+    });
 
     // Server-Zählung über 120s -> 1 Coin, max. 12 Coins/Tag
     let now = Date.parse("2026-12-07T10:00:00.000Z");
@@ -228,14 +236,32 @@ describe("Coins- und Shop-API (/api/coins)", () => {
     for (let i = 0; i < 14 * 8; i += 1) {
       now += coinRules.visibilityPulseMs;
       const result = reportVisibility(database.db, tomId, true, now);
+      expect(result.elapsed).toBe(
+        ((i + 1) * coinRules.visibilityPulseMs) % coinRules.tafelRewardMs,
+      );
+      expect(result.dailyLimitReached).toBe(
+        i + 1 >= 8 * coinRules.tafelDailyLimit,
+      );
       if (result.awarded) awardedCount += 1;
     }
     expect(awardedCount).toBe(coinRules.tafelDailyLimit);
+    const account = await tom.client.api.coins.profiles[":slug"].$get({
+      param: { slug: "tom" },
+    });
+    const { balance, statement } = await account.json();
+    expect(statement?.map((entry) => entry.amount)).toEqual(
+      Array(awardedCount).fill(coinRules.reward.tafel),
+    );
+    expect(balance).toBe(
+      coinRules.startingBalance + awardedCount * coinRules.reward.tafel,
+    );
 
     // Große Lücke (> visibilityMaxGapMs) setzt Zähler zurück
     now += coinRules.visibilityMaxGapMs + 5000;
     expect(reportVisibility(database.db, tomId, true, now)).toEqual({
       awarded: false,
+      elapsed: 0,
+      dailyLimitReached: true,
     });
   });
 

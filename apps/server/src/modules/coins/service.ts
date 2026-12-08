@@ -155,7 +155,7 @@ export function reportVisibility(
     (tx) => {
       if (!visible) {
         tx.delete(visibility).where(eq(visibility.profileId, profileId)).run();
-        return { awarded: false };
+        return { awarded: false, elapsed: 0, dailyLimitReached: false };
       }
 
       const previous = tx
@@ -170,21 +170,21 @@ export function reportVisibility(
           : 0;
       let awarded = false;
 
+      const now = new Date(nowMs).toISOString();
+      const startOfDay = `${now.slice(0, 10)}T00:00:00.000Z`;
+      const row = tx
+        .select({ count: sql<number>`count(*)` })
+        .from(ledger)
+        .where(
+          and(
+            eq(ledger.profileId, profileId),
+            eq(ledger.kind, "tafel"),
+            gte(ledger.createdAt, startOfDay),
+          ),
+        )
+        .get();
+      const count = row?.count ?? 0;
       if (elapsed >= coinRules.tafelRewardMs) {
-        const now = new Date(nowMs).toISOString();
-        const startOfDay = `${now.slice(0, 10)}T00:00:00.000Z`;
-        const row = tx
-          .select({ count: sql<number>`count(*)` })
-          .from(ledger)
-          .where(
-            and(
-              eq(ledger.profileId, profileId),
-              eq(ledger.kind, "tafel"),
-              gte(ledger.createdAt, startOfDay),
-            ),
-          )
-          .get();
-        const count = row?.count ?? 0;
         awarded = count < coinRules.tafelDailyLimit;
         if (awarded) {
           book(tx, {
@@ -206,7 +206,11 @@ export function reportVisibility(
           set: { lastPulse: nowMs, elapsed },
         })
         .run();
-      return { awarded };
+      return {
+        awarded,
+        elapsed,
+        dailyLimitReached: count + Number(awarded) >= coinRules.tafelDailyLimit,
+      };
     },
     { behavior: "immediate" },
   );

@@ -321,3 +321,52 @@
     break-inside: avoid;
   }
 }
+
+.coin-duty {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: var(--border);
+  appearance: none;
+  border: 0;
+  background: var(--anthracite);
+  color: var(--neon);
+}
+
+.coin-duty::-webkit-progress-bar {
+  background: var(--anthracite);
+}
+.coin-duty::-webkit-progress-value {
+  background: var(--neon);
+}
+.coin-duty::-moz-progress-bar {
+  background: var(--neon);
+}
+
+.coin-credit {
+  position: absolute;
+  top: 100%;
+  z-index: 1;
+  padding: 0 var(--space-1);
+  background: var(--black);
+  color: var(--neon);
+  box-shadow: var(--glow);
+  animation: coin-credit-in var(--dur-slow) var(--ease);
+}
+
+@keyframes coin-credit-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-1));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin-credit {
+    animation: none;
+  }
+}

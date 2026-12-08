@@ -42,6 +42,7 @@ export interface ShellProviderProps {
 export interface ShellSlots {
   Provider?: ComponentType<ShellProviderProps>;
   headerControl?: ComponentType;
+  headerControlAlwaysVisible?: boolean;
   belowHeader?: ComponentType;
   belowMain?: ComponentType;
   overlay?: ComponentType;

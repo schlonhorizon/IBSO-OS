@@ -10,6 +10,7 @@ import { sessionQueryKey } from "../../core/auth/gate";
 import { ToastProvider } from "../../ui";
 import { CoinAccount } from "./account";
 import { type Account, type Board, coinKeys, type ShopData } from "./api";
+import { dutyElapsed } from "./balance-control";
 import { BoardPage } from "./board";
 import { PrintDocumentPage } from "./print";
 import { applyCosmeticsToDom } from "./runtime";
@@ -350,4 +351,15 @@ describe("Web-Modul Coins & Shop", () => {
         ?.hasAttribute("data-coin-frame"),
     ).toBe(false);
   });
+});
+
+it("interpoliert Dienstzeit nur bis zum nächsten Serverimpuls", () => {
+  const pulse = {
+    elapsed: 45000,
+    dailyLimitReached: false,
+    receivedAt: 100000,
+  };
+  expect(dutyElapsed(pulse, 99000)).toBe(45000);
+  expect(dutyElapsed(pulse, 105000)).toBe(50000);
+  expect(dutyElapsed(pulse, 180000)).toBe(60000);
 });

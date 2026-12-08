@@ -80,8 +80,17 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
     expect(createRes.status()).toBe(201);
   }
 
+  // Der Seitenwechsel gleicht echte Prämien mit dem Kontoauszug ab.
+  const header = page.getByRole("link", { name: /^Kontostand/ });
+  await header.click();
+  await expect(header.getByRole("status")).toHaveText("+30");
+  const account = await (
+    await page.request.get("/api/coins/profiles/grill")
+  ).json();
+  await expect(header).toHaveAccessibleName(
+    new RegExp(`^Kontostand ${account.balance} Coins`),
+  );
   // 3. Profil von Grill prüfen: Kontostand, Titel, Kontoauszug
-  await page.goto("/profil/grill");
   const accountSection = page.locator("#muenzkonto");
   await expect(accountSection).toBeVisible();
   await expect(accountSection).toContainText(
@@ -209,4 +218,97 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
     .getByRole("button", { name: "Weiter zum Dienst" })
     .click();
   await expect(confettiDialog).toBeHidden();
+});
+
+test("Dienstzeitanzeige folgt dem Serverimpuls und behält ihren Platz", async ({
+  page,
+  isMobile,
+}) => {
+  let awarded = false;
+  let pulses = 0;
+  await page.route("**/api/coins/visibility", async (route) => {
+    const visible = route.request().postDataJSON().visible;
+    const credit = visible && !awarded && pulses > 0;
+    if (visible) pulses++;
+    if (credit) awarded = true;
+    await route.fulfill({
+      json: {
+        awarded: credit,
+        elapsed: visible && !awarded ? 105000 : 0,
+        dailyLimitReached: false,
+      },
+    });
+  });
+  await page.route("**/api/coins/profiles/grill", async (route) => {
+    const response = await route.fetch();
+    const account = await response.json();
+    const id = (account.statement[0]?.id ?? 0) + 1;
+    if (awarded)
+      account.statement.unshift({
+        id,
+        amount: 1,
+        kind: "tafel",
+        memo: "Tafel-Dienstzeit",
+        createdAt: new Date().toISOString(),
+      });
+    account.balance = awarded ? 100 : 99;
+    await route.fulfill({ json: account });
+  });
+  await page.clock.install();
+  await loginAsGrill(page, isMobile);
+  const control = page.getByRole("link", { name: /^Kontostand/ });
+  await expect(control).toHaveAccessibleName(/^Kontostand 99 Coins/);
+  const bar = control.getByRole("progressbar");
+  await expect
+    .poll(() => bar.evaluate((el) => (el as HTMLProgressElement).value))
+    .toBeGreaterThanOrEqual(105000);
+  for (const width of [320, 390, 768, 1024, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(control).toBeInViewport();
+    const header = page.getByRole("banner");
+    await expect
+      .poll(() => header.evaluate((el) => el.scrollWidth - el.clientWidth), {
+        message: `Überlauf bei ${width} px`,
+      })
+      .toBeLessThanOrEqual(0);
+  }
+  const neighbor = page.getByRole("button", { name: "Benutzerkonto: Grill" });
+  const before = await neighbor.boundingBox();
+  await page.clock.fastForward(15000);
+  await expect(control.getByRole("status")).toHaveText("+1");
+  await expect(control).toHaveAccessibleName(/^Kontostand 100 Coins/);
+  expect(await neighbor.boundingBox()).toEqual(before);
+  if (isMobile) {
+    await expect(control.getByRole("status")).toHaveCSS(
+      "animation-name",
+      "none",
+    );
+    await expect(control).toContainText("100");
+  }
+  await page.clock.runFor(5000);
+  expect(
+    await bar.evaluate((el) => (el as HTMLProgressElement).value),
+  ).toBeGreaterThan(0);
+  await expect(control.getByRole("status")).toHaveCount(0);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "hidden",
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(control).toHaveAttribute("title", /Tab im Hintergrund/);
+  await page.clock.fastForward(16000);
+  await expect(bar).toHaveJSProperty("value", 0);
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, "visibilityState");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(control).toHaveAttribute("title", /Nächster Dienstzeit-Coin/);
+  await page.evaluate(() =>
+    document.documentElement.setAttribute("data-tafeln", "off"),
+  );
+  await expect(control).toHaveAttribute("title", /Tafeln ausgeschaltet/);
+  await page.clock.runFor(16000);
+  await expect(bar).toHaveJSProperty("value", 0);
 });

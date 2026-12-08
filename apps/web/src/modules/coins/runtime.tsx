@@ -1,4 +1,4 @@
-import { coinRules } from "@ibso/shared";
+import { coinRules, type SessionProfile } from "@ibso/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Award, Megaphone, Sparkles } from "lucide-react";
 import {
@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { Link, useLocation, useMatch } from "react-router";
+import { sessionQueryKey } from "../../core/auth/gate";
 import { Button } from "../../ui";
 import { CoinAccount } from "./account";
 import {
@@ -20,14 +21,19 @@ import {
   fetchBoard,
   reportVisibility,
 } from "./api";
+import { BalanceControl, type DutyProgress } from "./balance-control";
 
 interface CoinsContextValue {
+  progress: DutyProgress | null;
+  visible: boolean;
   board: Board | undefined;
   tafelnEnabled: boolean;
 }
 
 const CoinsContext = createContext<CoinsContextValue>({
   board: undefined,
+  visible: false,
+  progress: null,
   tafelnEnabled: true,
 });
 
@@ -185,6 +191,9 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const location = useLocation();
   const [tafelnEnabled, setTafelnEnabled] = useState(readTafelnDomEnabled);
+  const [visible, setVisible] = useState(isTabVisible);
+  const [progress, setProgress] = useState<DutyProgress | null>(null);
+  const reportedVisible = useRef(false);
   const [showConfetti, setShowConfetti] = useState(false);
   const confettiCheckedRef = useRef(false);
 
@@ -213,25 +222,30 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof document === "undefined") return;
     let timer: ReturnType<typeof setInterval> | undefined;
-    let reportedVisible = false;
+    let sequence = 0;
 
     const sendPulse = (visible: boolean) => {
-      if (!visible && !reportedVisible) return;
-      reportedVisible = visible;
+      if (!visible && !reportedVisible.current) return;
+      reportedVisible.current = visible;
+      const request = ++sequence;
+      if (!visible) setProgress(null);
       void reportVisibility(visible)
         .then((result) => {
+          if (visible && request === sequence)
+            setProgress({ ...result, receivedAt: Date.now() });
           if (result.awarded) {
             void queryClient.invalidateQueries({ queryKey: coinKeys.all });
           }
         })
         .catch(() => {
-          /* Hintergrundimpuls stört die Oberfläche nicht. */
+          if (request === sequence) setProgress(null);
         });
     };
 
     const evaluate = () => {
       clearInterval(timer);
       timer = undefined;
+      setVisible(isTabVisible());
       if (tafelnEnabled && isTabVisible()) {
         sendPulse(true);
         timer = setInterval(() => {
@@ -251,6 +265,7 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
 
     return () => {
       clearInterval(timer);
+      ++sequence;
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [tafelnEnabled, queryClient]);
@@ -287,8 +302,8 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
   }, [cosmetics, location.pathname]);
 
   const value = useMemo<CoinsContextValue>(
-    () => ({ board: boardQuery.data, tafelnEnabled }),
-    [boardQuery.data, tafelnEnabled],
+    () => ({ board: boardQuery.data, tafelnEnabled, progress, visible }),
+    [boardQuery.data, tafelnEnabled, progress, visible],
   );
 
   return (
@@ -353,5 +368,21 @@ export function ProfileCoinsSlot() {
     <div data-coin-own-render="">
       <CoinAccount slug={slug} />
     </div>
+  );
+}
+
+export function CoinHeaderControl() {
+  const { progress, tafelnEnabled, visible } = useContext(CoinsContext);
+  const profile =
+    useQueryClient().getQueryData<SessionProfile>(sessionQueryKey);
+  if (!profile) return null;
+  return (
+    <BalanceControl
+      key={profile.slug}
+      slug={profile.slug}
+      progress={progress}
+      visible={visible}
+      tafelnEnabled={tafelnEnabled}
+    />
   );
 }
