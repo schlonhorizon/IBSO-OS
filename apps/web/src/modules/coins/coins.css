@@ -420,28 +420,50 @@
 
 .coin-duty {
   position: absolute;
-  inset: auto 0 0;
+  inset: 0;
   width: 100%;
-  height: var(--border);
-  appearance: none;
-  border: 0;
-  background: var(--anthracite);
+  height: 100%;
+  fill: none;
+  pointer-events: none;
+  stroke: var(--neon);
+  stroke-width: var(--border);
+}
+.coin-duty rect {
+  vector-effect: non-scaling-stroke;
+}
+.coin-duty-popup {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  width: max-content;
+  max-width: 13rem;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--bg);
+  color: var(--text);
+  border: var(--border) solid var(--line);
+  box-shadow: var(--shadow-hard);
+  font-size: var(--text-sm);
+}
+.coin-flight {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
   color: var(--neon);
 }
-
-.coin-duty::-webkit-progress-bar {
-  background: var(--anthracite);
-}
-.coin-duty::-webkit-progress-value {
-  background: var(--neon);
-}
-.coin-duty::-moz-progress-bar {
-  background: var(--neon);
+@media (prefers-reduced-motion: reduce) {
+  .coin-duty rect {
+    stroke-dasharray: none;
+  }
 }
 
 .coin-credit {
   position: absolute;
-  top: 100%;
+  bottom: 0;
+  right: 0;
   z-index: 1;
   padding: 0 var(--space-1);
   background: var(--black);

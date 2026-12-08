@@ -1,8 +1,9 @@
 import { coinRules } from "@ibso/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Coins } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { normCreatedEvent } from "../../core/norm-created";
 import { Button } from "../../ui";
 import { type Account, coinKeys, fetchAccount } from "./api";
 
@@ -18,6 +19,12 @@ export function dutyElapsed(progress: DutyProgress, now: number) {
     coinRules.tafelRewardMs,
     progress.elapsed + Math.min(sincePulse, coinRules.visibilityPulseMs),
   );
+}
+
+// Der Produktionsbuild kann CSS-Zeiten von Millisekunden in Sekunden umschreiben.
+function animationDuration(tokens: CSSStyleDeclaration) {
+  const value = tokens.getPropertyValue("--dur-slow").trim();
+  return Number.parseFloat(value) * (value.endsWith("ms") ? 1 : 1000);
 }
 
 type Booking = NonNullable<Account["statement"]>[number];
@@ -104,7 +111,78 @@ export function BalanceControl({
   const balance = account.data?.balance;
   const [counter, setCounter] = useState<number>();
   const lastBalance = useRef(balance);
-  const link = useRef<HTMLAnchorElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const wrapper = useRef<HTMLFieldSetElement>(null);
+  const [open, setOpen] = useState(false);
+  const pinned = useRef(false);
+  const popupId = useId();
+
+  const closePopup = useCallback(() => {
+    pinned.current = false;
+    setOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !wrapper.current?.contains(event.target)
+      )
+        closePopup();
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (wrapper.current?.contains(document.activeElement))
+          trigger.current?.focus();
+        closePopup();
+      }
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [open, closePopup]);
+
+  useEffect(() => {
+    const onCreated = ({ detail }: WindowEventMap[typeof normCreatedEvent]) => {
+      void refetch();
+      const button = trigger.current;
+      if (
+        !button ||
+        !detail.origin ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      )
+        return;
+      const target = button.getBoundingClientRect();
+      const x =
+        detail.origin.x + detail.origin.width / 2 - target.x - target.width / 2;
+      const y =
+        detail.origin.y +
+        detail.origin.height / 2 -
+        target.y -
+        target.height / 2;
+      const tokens = getComputedStyle(button);
+      const duration = animationDuration(tokens);
+      button.querySelectorAll(".coin-flight").forEach((coin, i) => {
+        coin.animate(
+          [
+            { transform: `translate(${x}px, ${y}px)`, opacity: 1 },
+            { transform: "translate(0, 0)", opacity: 1 },
+          ],
+          {
+            duration: duration * 2,
+            delay: (i * duration) / 3,
+            easing: tokens.getPropertyValue("--ease").trim(),
+          },
+        );
+      });
+    };
+    window.addEventListener(normCreatedEvent, onCreated);
+    return () => window.removeEventListener(normCreatedEvent, onCreated);
+  }, [refetch]);
   useEffect(() => {
     const from = lastBalance.current;
     lastBalance.current = balance;
@@ -112,15 +190,13 @@ export function BalanceControl({
       from === undefined ||
       balance === undefined ||
       balance <= from ||
-      !link.current ||
+      !trigger.current ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       setCounter(undefined);
       return;
     }
-    const duration = Number.parseFloat(
-      getComputedStyle(link.current).getPropertyValue("--dur-slow"),
-    );
+    const duration = animationDuration(getComputedStyle(trigger.current));
     if (!duration) {
       setCounter(undefined);
       return;
@@ -147,35 +223,102 @@ export function BalanceControl({
     balance === undefined
       ? "Kontostand ausstehend"
       : `Kontostand ${balance} Coins`;
+  const duty = account.data?.duty;
   return (
-    <Button
-      asChild
-      size="icon"
-      variant="ghost"
-      className="relative w-16 flex-col gap-0 font-mono text-xs tracking-normal hover:translate-0 sm:w-20"
+    <fieldset
+      aria-label="Münzkonto"
+      ref={wrapper}
+      className="relative shrink-0"
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") setOpen(true);
+      }}
+      onPointerLeave={() => {
+        if (
+          !pinned.current &&
+          !wrapper.current?.contains(document.activeElement)
+        )
+          setOpen(false);
+      }}
+      onFocus={() => setOpen(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) closePopup();
+      }}
     >
-      <Link
-        ref={link}
-        to={`/profil/${slug}#muenzkonto`}
-        title={`${label} · ${hint}`}
-        aria-label={`${label} · Zum Münzkonto. ${hint}`}
+      <Button
+        asChild
+        size="icon"
+        variant="ghost"
+        className="relative w-16 flex-col gap-0 font-mono text-xs tracking-normal hover:translate-0 sm:w-20"
       >
-        <Coins aria-hidden="true" className="size-3 text-neon" />
-        <span aria-hidden="true">
-          {balance === undefined ? "–" : formatBalance(counter ?? balance)}
-        </span>
-        <progress
-          aria-label="Dienstzeit bis zum nächsten Coin"
-          className="coin-duty"
-          value={elapsed}
-          max={coinRules.tafelRewardMs}
-        />
-        {credit && visible && (
-          <span key={credit.id} className="coin-credit" role="status">
-            +{credit.amount}
+        <button
+          type="button"
+          ref={trigger}
+          aria-label={label}
+          aria-expanded={open}
+          aria-controls={popupId}
+          onClick={() => {
+            pinned.current = !pinned.current;
+            setOpen(pinned.current);
+          }}
+        >
+          <Coins aria-hidden="true" className="size-3 text-neon" />
+          <span aria-hidden="true">
+            {balance === undefined ? "–" : formatBalance(counter ?? balance)}
           </span>
-        )}
-      </Link>
-    </Button>
+          <progress
+            aria-label="Dienstzeit bis zum nächsten Coin"
+            className="sr-only"
+            value={elapsed}
+            max={coinRules.tafelRewardMs}
+          />
+          <svg
+            aria-hidden="true"
+            className="coin-duty"
+            viewBox="0 0 100 50"
+            preserveAspectRatio="none"
+          >
+            <rect
+              x="1"
+              y="1"
+              width="98"
+              height="48"
+              pathLength="100"
+              strokeDasharray={`${(100 * elapsed) / coinRules.tafelRewardMs} 100`}
+            />
+          </svg>
+          {[0, 1, 2].map((i) => (
+            <Coins key={i} aria-hidden="true" className="coin-flight" />
+          ))}
+          {credit && visible && (
+            <span key={credit.id} className="coin-credit" role="status">
+              +{credit.amount}
+            </span>
+          )}
+        </button>
+      </Button>
+      {open && (
+        <section
+          id={popupId}
+          aria-label="Dienstzeit"
+          className="coin-duty-popup"
+        >
+          <p className="font-bold">Durch Anwesenheit verdient</p>
+          <dl className="grid grid-cols-[1fr_auto] gap-x-2">
+            <dt>Diese Sitzung</dt>
+            <dd>{duty?.session ?? "–"}</dd>
+            <dt>Gesamt</dt>
+            <dd>{duty?.total ?? "–"}</dd>
+            <dt>Tageslimit</dt>
+            <dd>
+              {duty?.today ?? "–"} / {coinRules.tafelDailyLimit}
+            </dd>
+          </dl>
+          <p>{hint}</p>
+          <Link to={`/profil/${slug}#muenzkonto`} onClick={closePopup}>
+            Zum Münzkonto
+          </Link>
+        </section>
+      )}
+    </fieldset>
   );
 }

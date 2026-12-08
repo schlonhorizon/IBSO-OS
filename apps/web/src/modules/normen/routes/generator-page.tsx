@@ -11,6 +11,7 @@ import { Check, Copy, Plus } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { sessionQueryKey } from "../../../core/auth/gate";
+import { notifyNormCreated } from "../../../core/norm-created";
 import {
   Button,
   EmptyState,
@@ -269,6 +270,9 @@ export function GeneratorPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const origin = event.currentTarget
+      .querySelector('button[type="submit"]')
+      ?.getBoundingClientRect();
 
     const input: Parameters<typeof createMutation.mutateAsync>[0] = {
       title,
@@ -289,6 +293,7 @@ export function GeneratorPage() {
 
     try {
       const created = await createMutation.mutateAsync(input);
+      notifyNormCreated(origin);
       setCreatedNorm(created);
       toast({
         title: `${created.ibsoId} registriert`,
