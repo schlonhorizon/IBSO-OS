@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
 
 test.use({
@@ -8,7 +10,12 @@ test.use({
 });
 
 async function contrast(locator: Locator) {
-  const ratio = await locator.evaluate((element) => {
+  const ratio = await locator.evaluate(async (element) => {
+    await Promise.all(
+      element
+        .getAnimations()
+        .map((animation) => animation.finished.catch(() => {})),
+    );
     const luminance = (color: string) => {
       const channels = [...color.matchAll(/[\d.]+/g)]
         .slice(0, 3)
@@ -34,6 +41,121 @@ async function contrast(locator: Locator) {
   });
   expect(ratio).toBeGreaterThanOrEqual(4.5);
 }
+
+test("Gegenstandsauswahl scrollt durch den gesamten Katalog und findet späte Einträge", async ({
+  page,
+  isMobile,
+}) => {
+  const { items } = JSON.parse(
+    readFileSync(
+      resolve(__dirname, "../packages/shared/src/gamedata/data.json"),
+      "utf8",
+    ),
+  ) as { items: Record<string, { nameDe: string }> };
+  const login = await page.request.post("/api/auth/login", {
+    data: { slug: "grill", pin: process.env.IBSO_E2E_START_PIN ?? "" },
+  });
+  expect(login.status()).toBe(200);
+  await page.addInitScript(
+    (theme) => {
+      sessionStorage.setItem("ibso.booted", "1");
+      localStorage.setItem("ibso.theme", theme);
+    },
+    isMobile ? "light" : "dark",
+  );
+  await page.setViewportSize({
+    width: isMobile ? 320 : 1920,
+    height: isMobile ? 760 : 1080,
+  });
+  await page.route("**/planer/Desc_LiquidOil_C.webp", (route) => route.abort());
+  await page.goto("/planer");
+  await page.getByRole("tab", { name: "Rechner" }).click();
+  const target = page.getByLabel("Ziel 1", { exact: true });
+  await target.click();
+
+  const picker = page.getByRole("dialog", { name: "Gegenstand wählen" });
+  const search = picker.getByRole("searchbox", { name: "Gegenstände suchen" });
+  const rows = picker.getByRole("listitem");
+  await expect(search).toBeFocused();
+  await expect(rows).toHaveCount(Object.keys(items).length);
+  expect((await rows.allTextContents()).sort()).toEqual(
+    Object.values(items)
+      .map(({ nameDe }) => nameDe)
+      .sort(),
+  );
+  const scroller = picker
+    .getByRole("region", { name: "Rohstoffe und Fundstücke" })
+    .locator("..");
+  const box = await scroller.boundingBox();
+  if (!box) throw new Error("Die Gegenstandsliste ist nicht sichtbar.");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height * 0.8;
+  if (isMobile) {
+    const client = await page.context().newCDPSession(page);
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y }],
+    });
+    for (const offset of [0.2, 0.4, 0.6]) {
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x, y: y - box.height * offset }],
+      });
+    }
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await client.detach();
+  } else {
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, 800);
+  }
+  await expect
+    .poll(() => scroller.evaluate((node) => node.scrollTop))
+    .toBeGreaterThan(0);
+  const last = rows.last().getByRole("button");
+  if (isMobile) {
+    await last.scrollIntoViewIfNeeded();
+  } else {
+    await search.press("ArrowDown");
+    await expect(rows.first().getByRole("button")).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(last).toBeFocused();
+  }
+  await expect(last).toBeInViewport();
+  await expect(search).toBeInViewport();
+  await contrast(last);
+
+  await search.fill("kein passender spielgegenstand");
+  await expect(picker.getByRole("status")).toHaveText(
+    "Keine passenden Gegenstände.",
+  );
+  await search.fill("rohol");
+  await expect(rows).toHaveCount(1);
+  await expect(
+    rows.getByRole("img", { name: "Kein Bild für Rohöl verfügbar" }),
+  ).toBeVisible();
+  await search.fill("Zeitkristall");
+  await expect(rows).toHaveCount(1);
+  const crystal = rows.getByRole("button", { name: "Zeitkristall" });
+  const icon = crystal.getByRole("img", { name: "Symbol für Zeitkristall" });
+  await expect(icon).toHaveAttribute("loading", "lazy");
+  await expect
+    .poll(() => icon.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  if (isMobile) await crystal.tap();
+  else {
+    await search.press("ArrowDown");
+    await expect(crystal).toBeFocused();
+    await page.keyboard.press("Enter");
+  }
+  await expect(picker).toBeHidden();
+  await expect(
+    target.getByRole("img", { name: "Symbol für Zeitkristall" }),
+  ).toBeVisible();
+  await expect(target).toBeFocused();
+});
 
 test("Fabrikplaner wendet Freischaltungen an und öffnet gespeicherte Berechnungen mit demselben Stand", async ({
   page,
@@ -143,6 +265,40 @@ test("Fabrikplaner wendet Freischaltungen an und öffnet gespeicherte Berechnung
   await expect(result.getByText("Vollständig", { exact: true })).toBeVisible();
   const resultText = await result.textContent();
   await noOverflow();
+
+  await expect(
+    result.getByRole("img", { name: "Symbol für Schrauben" }),
+  ).toBeVisible();
+  await expect(
+    result.getByRole("img", { name: "Symbol für Eisenerz" }),
+  ).toBeVisible();
+  const chain = page
+    .getByRole("heading", { name: "Produktionskette" })
+    .locator("..");
+  const machine = chain.getByRole("img", { name: "Symbol für Konstruktor" });
+  await machine.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() =>
+      machine.evaluate((image: HTMLImageElement) => image.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+
+  const comparison = page.getByRole("button", {
+    name: "Freischaltungen vergleichen",
+  });
+  await expect(comparison).toHaveAttribute("aria-expanded", "false");
+  await comparison.click();
+  await expect(comparison).toHaveAttribute("aria-expanded", "true");
+  const suggestions = comparison.locator("..").getByRole("status");
+  await expect(suggestions).toBeVisible();
+  const suggestionText = (await suggestions.textContent()) ?? "";
+  expect(suggestionText.trim()).not.toBe("");
+  await comparison.click();
+  await expect(comparison).toHaveAttribute("aria-expanded", "false");
+  await expect(suggestions).toBeHidden();
+  await comparison.click();
+  await expect(suggestions).toBeVisible();
+  await expect(suggestions).toHaveText(suggestionText);
 
   const name = isMobile ? "Planerprüfung Handy" : "Planerprüfung Desktop";
   await page.getByRole("button", { name: "Plan speichern" }).click();

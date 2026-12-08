@@ -18,6 +18,7 @@ import {
 import type { SavedPlan } from "./api";
 import { itemName, plannerItems, recipeName, recipeOptions } from "./catalog";
 import { ChoiceField, ItemField, NumberField } from "./fields";
+import { ItemIcon } from "./item-icon";
 import { PlanNameDialog } from "./plans-panel";
 import { ResultPanel } from "./result-panel";
 
@@ -34,6 +35,7 @@ const modes = [
 const minerOptions = [1, 2, 3].map((tier) => ({
   value: String(tier),
   label: `Miner Mk.${tier}`,
+  iconId: `Build_MinerMk${tier}_C`,
 }));
 const purityOptions = [
   { value: "impure", label: "Unrein" },
@@ -179,8 +181,11 @@ function RecipeChoices({
                 className="flex flex-wrap items-center justify-between gap-[var(--space-1)] wrap-anywhere"
                 key={id}
               >
-                <span>
-                  {itemName(id)} · {recipeName(recipe)}
+                <span className="flex items-center gap-[var(--space-1)]">
+                  <ItemIcon id={id} name={itemName(id)} />
+                  <span>
+                    {itemName(id)} · {recipeName(recipe)}
+                  </span>
                 </span>
                 <Button
                   variant="ghost"

@@ -28,6 +28,7 @@ import {
   recipeName,
 } from "./catalog";
 import { NumberField } from "./fields";
+import { ItemIcon } from "./item-icon";
 import { findSuggestions } from "./suggestions";
 
 export function powerLabel(power: { min: number; max: number }) {
@@ -50,7 +51,10 @@ function RateList({ rates }: { rates: Rates }) {
           key={id}
           className="flex flex-wrap justify-between gap-x-[var(--space-2)] wrap-anywhere"
         >
-          <dt>{itemName(id)}</dt>
+          <dt className="flex items-center gap-[var(--space-1)]">
+            <ItemIcon id={id} name={itemName(id)} />
+            <span className="min-w-0">{itemName(id)}</span>
+          </dt>
           <dd className="font-mono tabular-nums">{rateLabel(id, rate)}</dd>
         </div>
       ))}
@@ -76,12 +80,19 @@ function StageCard({
       : `Förderung · ${itemName(stage.itemId)}`;
   return (
     <Card className="grid content-start gap-[var(--space-2)] p-[var(--space-2)]">
-      <div>
-        <CardTitle>{title}</CardTitle>
-        <p className="text-sm text-fg-dim">
-          {formatNumber(stage.machineCount)} × {buildingName(stage.machineId)} ·{" "}
-          {powerLabel(stage.powerMw)}
-        </p>
+      <div className="flex items-center gap-[var(--space-1)]">
+        <ItemIcon
+          id={stage.machineId}
+          name={buildingName(stage.machineId)}
+          size="medium"
+        />
+        <div className="min-w-0">
+          <CardTitle>{title}</CardTitle>
+          <p className="text-sm text-fg-dim">
+            {formatNumber(stage.machineCount)} × {buildingName(stage.machineId)}{" "}
+            · {powerLabel(stage.powerMw)}
+          </p>
+        </div>
       </div>
       {Object.keys(stage.inputs).length > 0 && (
         <div>
@@ -192,47 +203,51 @@ function WhatIf({
 }) {
   const [analysis, setAnalysis] = useState<{
     result: PlanResult;
+    open: boolean;
     suggestions: ReturnType<typeof findSuggestions>;
   }>();
-  const suggestions =
-    analysis?.result === result ? analysis.suggestions : undefined;
+  const current = analysis?.result === result ? analysis : undefined;
   return (
     <Panel className="grid gap-[var(--space-1)] p-[var(--space-2)]">
       <PanelTitle>Was wäre wenn?</PanelTitle>
       <p className="text-sm text-fg-dim">
         Prüft, ob eine einzelne Freischaltung den berechneten Plan verbessert.
       </p>
-      <div>
-        <Button
-          size="sm"
-          onClick={() =>
+      <Collapsible
+        open={current?.open ?? false}
+        onOpenChange={(open) => {
+          if (current) setAnalysis({ ...current, open });
+          else if (open) {
             setAnalysis({
               result,
+              open,
               suggestions: findSuggestions(request, result),
-            })
+            });
           }
-        >
+        }}
+      >
+        <CollapsibleTrigger variant="bar" className="font-bold">
           Freischaltungen vergleichen
-        </Button>
-      </div>
-      {suggestions && (
-        <div role="status">
-          {suggestions.length > 0 ? (
-            <ul className="grid gap-[var(--space-1)]">
-              {suggestions.map(({ label, detail }) => (
-                <li className="wrap-anywhere" key={label}>
-                  <strong>{label}</strong> · {detail}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>
-              Für diesen Plan wurde keine Verbesserung durch eine einzelne
-              Freischaltung gefunden.
-            </p>
-          )}
-        </div>
-      )}
+        </CollapsibleTrigger>
+        {current && (
+          <CollapsibleContent className="mt-[var(--space-1)]" role="status">
+            {current.suggestions.length > 0 ? (
+              <ul className="grid gap-[var(--space-1)]">
+                {current.suggestions.map(({ label, detail }) => (
+                  <li className="wrap-anywhere" key={label}>
+                    <strong>{label}</strong> · {detail}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>
+                Für diesen Plan wurde keine Verbesserung durch eine einzelne
+                Freischaltung gefunden.
+              </p>
+            )}
+          </CollapsibleContent>
+        )}
+      </Collapsible>
     </Panel>
   );
 }
@@ -282,15 +297,15 @@ export function ResultPanel({
     ["Fehlmenge", result.shortfall],
     ["Ungenutzte Inputs", result.unusedInputs],
   ] as const;
-  const missing = [
-    ...new Set(
-      result.missingUnlocks.map((unlock) =>
-        unlock.kind === "recipe"
-          ? recipeName(unlock.recipeId)
-          : buildingName(unlock.buildingId),
-      ),
-    ),
-  ];
+  const missing = new Map<string, string | undefined>();
+  for (const unlock of result.missingUnlocks) {
+    if (unlock.kind === "building") {
+      missing.set(buildingName(unlock.buildingId), unlock.buildingId);
+    } else {
+      const name = recipeName(unlock.recipeId);
+      if (!missing.has(name)) missing.set(name, unlock.itemId);
+    }
+  }
 
   return (
     <div className="grid min-w-0 gap-[var(--space-2)]">
@@ -340,30 +355,62 @@ export function ResultPanel({
               ),
           )}
         </div>
-        {(missing.length > 0 ||
+        {(missing.size > 0 ||
           result.missingInputs.length > 0 ||
           result.bottlenecks.length > 0) && (
           <div className="grid gap-[var(--space-1)] border-t border-line pt-[var(--space-1)]">
             <h3 className="font-bold">Engpässe und fehlende Freischaltungen</h3>
-            {missing.length > 0 && (
-              <p className="wrap-anywhere">Gesperrt: {missing.join(", ")}</p>
+            {missing.size > 0 && (
+              <div>
+                <p>Gesperrt:</p>
+                <ul className="flex flex-wrap gap-[var(--space-1)]">
+                  {[...missing].map(([name, id]) => (
+                    <li
+                      key={name}
+                      className="flex min-w-0 items-center gap-[var(--space-1)] wrap-anywhere"
+                    >
+                      {id && (
+                        <ItemIcon
+                          id={id}
+                          name={gameData.items[id] ? itemName(id) : name}
+                        />
+                      )}
+                      <span className="min-w-0">{name}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             {result.missingInputs.length > 0 && (
-              <p className="wrap-anywhere">
-                Fehlende Inputs: {result.missingInputs.map(itemName).join(", ")}
-              </p>
+              <div>
+                <p>Fehlende Inputs:</p>
+                <ul className="flex flex-wrap gap-[var(--space-1)]">
+                  {result.missingInputs.map((id) => (
+                    <li
+                      key={id}
+                      className="flex items-center gap-[var(--space-1)] wrap-anywhere"
+                    >
+                      <ItemIcon id={id} name={itemName(id)} />
+                      <span className="min-w-0">{itemName(id)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             <ul className="grid gap-[var(--space-1)]">
               {result.bottlenecks.map((issue) => (
                 <li
-                  className="wrap-anywhere"
+                  className="flex items-center gap-[var(--space-1)] wrap-anywhere"
                   key={`${issue.stageId}-${issue.itemId}-${issue.direction}`}
                 >
-                  {itemName(issue.itemId)} ·{" "}
-                  {issue.direction === "input" ? "Eingang" : "Ausgang"} ·{" "}
-                  {issue.kind === "belt" ? "Band" : "Rohr"} Mk.{issue.tier} ·{" "}
-                  {rateLabel(issue.itemId, issue.requiredPerMinute)} benötigt,{" "}
-                  {rateLabel(issue.itemId, issue.capacityPerMinute)} verfügbar
+                  <ItemIcon id={issue.itemId} name={itemName(issue.itemId)} />
+                  <span className="min-w-0">
+                    {itemName(issue.itemId)} ·{" "}
+                    {issue.direction === "input" ? "Eingang" : "Ausgang"} ·{" "}
+                    {issue.kind === "belt" ? "Band" : "Rohr"} Mk.{issue.tier} ·{" "}
+                    {rateLabel(issue.itemId, issue.requiredPerMinute)} benötigt,{" "}
+                    {rateLabel(issue.itemId, issue.capacityPerMinute)} verfügbar
+                  </span>
                 </li>
               ))}
             </ul>

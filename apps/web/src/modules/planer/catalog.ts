@@ -3,6 +3,7 @@ import type { Progress, ProgressCategory } from "@ibso/shared/planer";
 import localizedNames from "./names-de.json";
 
 const number = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 });
+const itemCollator = new Intl.Collator("de");
 const names: Record<
   keyof typeof localizedNames,
   Record<string, string>
@@ -72,9 +73,10 @@ export function buildingName(id: string) {
   return names.buildings[id] ?? item?.nameDe ?? building?.nameEn ?? id;
 }
 
-const productionItems = new Set(
+const extractedItems = new Set(
   Object.values(gameData.extraction).flatMap(({ resources }) => resources),
 );
+const manufacturingInputs = new Set<string>();
 const recipesByOutput = new Map<string, string[]>();
 for (const [id, recipe] of Object.entries(gameData.recipes)) {
   if (
@@ -84,16 +86,43 @@ for (const [id, recipe] of Object.entries(gameData.recipes)) {
   )
     continue;
   for (const { id: output } of recipe.outputs) {
-    productionItems.add(output);
     const recipes = recipesByOutput.get(output) ?? [];
     recipes.push(id);
     recipesByOutput.set(output, recipes);
   }
-  for (const { id: input } of recipe.inputs) productionItems.add(input);
+  for (const { id: input } of recipe.inputs) manufacturingInputs.add(input);
 }
-export const plannerItems = [...productionItems].sort((a, b) =>
-  itemName(a).localeCompare(itemName(b), "de"),
+export const plannerItems = Object.keys(gameData.items).sort((a, b) =>
+  itemCollator.compare(itemName(a), itemName(b)),
 );
+
+const itemGroups = [
+  "Rohstoffe und Fundstücke",
+  "Zwischenprodukte",
+  "Endprodukte",
+  "Flüssigkeiten und Gase",
+] as const;
+type ItemGroup = (typeof itemGroups)[number];
+
+function itemGroup(id: string): ItemGroup {
+  if (gameData.items[id]?.form !== "solid") return "Flüssigkeiten und Gase";
+  if (extractedItems.has(id) || !recipesByOutput.has(id))
+    return "Rohstoffe und Fundstücke";
+  return manufacturingInputs.has(id) ? "Zwischenprodukte" : "Endprodukte";
+}
+
+export function searchItemGroups(options: readonly string[], search: string) {
+  const query = normalizedSearch(search.trim());
+  const matches = new Map<ItemGroup, string[]>(
+    itemGroups.map((label) => [label, []]),
+  );
+  for (const id of options) {
+    if (normalizedSearch(itemName(id)).includes(query)) {
+      matches.get(itemGroup(id))?.push(id);
+    }
+  }
+  return [...matches].filter(([, ids]) => ids.length > 0);
+}
 
 export function recipeOptions(progress: Progress) {
   const recipes = new Set(progress.recipeIds);
