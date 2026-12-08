@@ -19,6 +19,7 @@ import {
 import { useLocation, useMatch } from "react-router";
 import { sessionQueryKey } from "../../core/auth/gate";
 import { FeedActionContext } from "../../core/feed-action";
+import { gameResetEvent } from "../../core/game-reset";
 import { useRegisterTafelContributions } from "../../core/tafel-slot";
 import { Button } from "../../ui";
 import { CoinAccount } from "./account";
@@ -268,14 +269,23 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
     };
 
     const onVisibilityChange = () => evaluate();
+    const onGameReset = ({ detail }: WindowEventMap[typeof gameResetEvent]) => {
+      if (detail.area !== "coins" && detail.area !== "all") return;
+      setProgress(null);
+      if (tafelnEnabled && isTabVisible()) {
+        sendPulse(true);
+      }
+    };
 
     evaluate();
     document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener(gameResetEvent, onGameReset);
 
     return () => {
       clearInterval(timer);
       ++sequence;
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener(gameResetEvent, onGameReset);
     };
   }, [tafelnEnabled, queryClient]);
 
