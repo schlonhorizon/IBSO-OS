@@ -108,3 +108,15 @@ export async function resetGame(
   if (!response.ok) throw await readAuthError(response);
   return response.json();
 }
+
+export async function fetchOwnSkins() {
+  const response = await auth.skins.$get();
+  if (!response.ok) throw await readAuthError(response);
+  return response.json();
+}
+
+export async function selectOwnSkin(skin: string) {
+  const response = await auth.skin.$put({ json: { skin } });
+  if (!response.ok) throw await readAuthError(response);
+  return response.json();
+}

@@ -1,4 +1,5 @@
 import {
+  defaultSkinId,
   type LoginProfile,
   rudolfSlug,
   type SessionProfile,
@@ -51,14 +52,19 @@ function rememberProfile(slug: string) {
 
 export function AccessFrame({
   title,
+  skin = defaultSkinId,
   children,
 }: {
   title: string;
+  skin?: string;
   children: ReactNode;
 }) {
   const { theme, toggleTheme } = useTheme();
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[var(--auth-width)] flex-col justify-center gap-6 px-4 py-6 sm:px-6 sm:py-8">
+    <main
+      data-skin={skin}
+      className="mx-auto flex min-h-dvh w-full max-w-[var(--auth-width)] flex-col justify-center gap-6 px-4 py-6 sm:px-6 sm:py-8"
+    >
       <header className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 border-b-[length:var(--border)] border-neon pb-4">
         <div className="flex items-center gap-2 font-mono text-sm font-bold text-fg-dim">
           <span className="bg-orange px-2 py-1 font-sans font-black font-wider text-on-orange">
@@ -109,7 +115,7 @@ export function LoginScreen({
     list.data?.[0];
 
   return (
-    <AccessFrame title="Anmeldung">
+    <AccessFrame title="Anmeldung" skin={active?.skin}>
       {list.isPending && (
         <LoadingState label="Anmeldeprofile werden geladen …" />
       )}
@@ -270,22 +276,28 @@ function LoginPin({
   }
 
   return (
-    <PinPad
-      autoFocus
-      ref={panel}
+    <div
+      data-skin={profile.skin}
       className="justify-self-center md:justify-self-end"
-      label={`PIN für ${profile.name}`}
-      value={pin}
-      onChange={(next) => {
-        setPin(next);
-        setStatus("idle");
-        setMessage(undefined);
-      }}
-      onComplete={(candidate) => void submit(candidate)}
-      status={status}
-      disabled={busy}
-      statusMessage={busy && status === "idle" ? "PIN wird geprüft …" : message}
-    />
+    >
+      <PinPad
+        autoFocus
+        ref={panel}
+        label={`PIN für ${profile.name}`}
+        value={pin}
+        onChange={(next) => {
+          setPin(next);
+          setStatus("idle");
+          setMessage(undefined);
+        }}
+        onComplete={(candidate) => void submit(candidate)}
+        status={status}
+        disabled={busy}
+        statusMessage={
+          busy && status === "idle" ? "PIN wird geprüft …" : message
+        }
+      />
+    </div>
   );
 }
 

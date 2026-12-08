@@ -3,6 +3,7 @@ import {
   profilePhotoMaxBytes,
   rudolfSlug,
   type SessionProfile,
+  skinInfo,
 } from "@ibso/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
@@ -31,7 +32,9 @@ import {
   authMessage,
   createProfile,
   fetchLoginProfiles,
+  fetchOwnSkins,
   resetPin,
+  selectOwnSkin,
   unlockProfile,
   updatePin,
 } from "../api";
@@ -39,14 +42,17 @@ import { PhotoCrop } from "./photo-crop";
 import { ResetForm } from "./reset-form";
 import { loginProfilesQueryKey } from "./screens";
 
-type View = "reset" | "menu" | "create" | "manage" | "pin";
+type View = "reset" | "menu" | "create" | "manage" | "pin" | "skin";
 const titles: Record<View, string> = {
   menu: "Benutzerkonto",
   reset: "Testbereich",
   create: "Kollegen einstellen",
   manage: "Anmeldeprofile verwalten",
   pin: "PIN ändern",
+  skin: "Anmelde-Skin",
 };
+
+const ownSkinsQueryKey = ["own-skins"];
 
 export function AccountMenu({
   profile,
@@ -121,6 +127,7 @@ export function AccountMenu({
                   create: "Profilfoto zuschneiden und eine Start-PIN vergeben.",
                   manage: "Eine Sperre aufheben oder eine neue PIN vergeben.",
                   pin: "Eine neue 4-stellige PIN für dein Profil festlegen.",
+                  skin: "Der Skin erscheint bei der Anmeldung deines Profils.",
                 }[view]}
           </DialogDescription>
         </DialogHeader>
@@ -142,6 +149,9 @@ export function AccountMenu({
             </Button>
             <Button disabled={working} onClick={() => void leave(onSwitch)}>
               Benutzer wechseln
+            </Button>
+            <Button disabled={working} onClick={() => setView("skin")}>
+              Anmelde-Skin
             </Button>
             {profile.slug !== rudolfSlug && (
               <Button disabled={working} onClick={() => setView("pin")}>
@@ -171,6 +181,7 @@ export function AccountMenu({
             <FormError message={error} />
           </div>
         )}
+        {view === "skin" && <SkinPicker />}
         {view === "reset" && profile.isAdmin && <ResetForm />}
         {view === "create" && (
           <HireForm onCreated={() => closeAfter("Anmeldeprofil erstellt")} />
@@ -187,6 +198,72 @@ export function AccountMenu({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function SkinPicker() {
+  const queryClient = useQueryClient();
+  const own = useQuery({
+    queryKey: ownSkinsQueryKey,
+    queryFn: fetchOwnSkins,
+    retry: false,
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const { toast } = useToast();
+
+  async function choose(skin: string) {
+    if (busy) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      queryClient.setQueryData(ownSkinsQueryKey, await selectOwnSkin(skin));
+      await queryClient.invalidateQueries({ queryKey: loginProfilesQueryKey });
+      toast({ title: "Skin gewählt", variant: "success" });
+    } catch (error) {
+      setError(authMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-2">
+      {own.isPending && <p className="font-mono text-sm">Wird geladen …</p>}
+      {own.data?.unlocked.map((id) => {
+        const selected = id === own.data.selected;
+        const info = skinInfo(id);
+        return (
+          <Button
+            key={id}
+            aria-pressed={selected}
+            disabled={busy}
+            onClick={() => void choose(id)}
+            className="justify-start gap-3 text-left aria-pressed:border-accent aria-pressed:bg-hover"
+          >
+            <span
+              data-skin={id}
+              aria-hidden="true"
+              className="grid size-10 shrink-0 place-items-center border-[length:var(--border)] border-neon bg-bg"
+            >
+              <span className="size-4 bg-orange" />
+            </span>
+            <span className="min-w-0">
+              {info?.name ?? id}
+              <span className="block font-medium normal-case tracking-normal text-fg-dim">
+                {info?.description ?? "Ohne Beschreibung."}
+              </span>
+            </span>
+          </Button>
+        );
+      })}
+      <FormError
+        message={error ?? (own.isError ? authMessage(own.error) : undefined)}
+      />
+      {own.isError && (
+        <Button onClick={() => void own.refetch()}>Skins erneut laden</Button>
+      )}
+    </div>
   );
 }
 

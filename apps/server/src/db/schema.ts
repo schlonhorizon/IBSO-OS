@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { EventType } from "@ibso/shared";
 import { sql } from "drizzle-orm";
-import { blob, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import {
+  blob,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+} from "drizzle-orm/sqlite-core";
 
 const utcNow = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
@@ -19,8 +25,21 @@ export const profiles = sqliteTable("profiles", {
     .default(false),
   failedAttempts: integer("failed_attempts").notNull().default(0),
   lockedUntil: text("locked_until"),
+  skin: text("skin").notNull().default("standard"),
   createdAt: text("created_at").notNull().default(utcNow),
 });
+
+export const profileSkins = sqliteTable(
+  "profile_skins",
+  {
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    skinId: text("skin_id").notNull(),
+    unlockedAt: text("unlocked_at").notNull().default(utcNow),
+  },
+  (table) => [primaryKey({ columns: [table.profileId, table.skinId] })],
+);
 
 export const sessions = sqliteTable("sessions", {
   id: text("id").primaryKey().$defaultFn(randomUUID),

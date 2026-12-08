@@ -9,6 +9,7 @@ import {
   profilePhotoSize,
   resetRequestSchema,
   rudolfSlug,
+  selectSkinSchema,
 } from "@ibso/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -18,6 +19,7 @@ import type { AppDatabase } from "../../db/client.ts";
 import { profilePhotos, profiles, sessions } from "../../db/schema.ts";
 import type { AppEnv } from "../app.ts";
 import { createBackup } from "../backups.ts";
+import { listUnlockedSkins, selectSkin } from "../skins.ts";
 import { attemptLogin, changePin } from "./login.ts";
 import { clearedLock, hashPin, setStartPin } from "./pins.ts";
 import {
@@ -145,6 +147,7 @@ export function sessionRoutes(
   auth: ReturnType<typeof createSessionAuth>,
 ) {
   return new Hono<AppEnv>()
+    .route("/", skinRoutes(db))
     .post("/logout", (c) => {
       db.delete(sessions).where(eq(sessions.id, c.var.sessionId)).run();
       auth.clearCookie(c);
@@ -211,6 +214,48 @@ export function sessionRoutes(
           );
         }
         return c.json({ profile: result.profile });
+      },
+    );
+}
+
+function skinRoutes(db: AppDatabase) {
+  return new Hono<AppEnv>()
+    .get("/skins", (c) =>
+      c.json({
+        selected: c.var.profile.skin,
+        unlocked: listUnlockedSkins(db, c.var.profile.id),
+      }),
+    )
+    .put(
+      "/skin",
+      limitJsonBody,
+      zValidator("json", selectSkinSchema, (result, c) => {
+        if (!result.success) {
+          return c.json(
+            authError("invalid_input", "Bitte einen Skin angeben."),
+            400,
+          );
+        }
+      }),
+      async (c) => {
+        const { skin } = c.req.valid("json");
+        const { profile } = c.var;
+        if (!selectSkin(db, profile.id, skin)) {
+          return c.json(
+            authError("skin_locked", "Dieser Skin ist nicht freigeschaltet."),
+            403,
+          );
+        }
+        await c.var.emit("profile.updated", {
+          actorId: profile.id,
+          subjectType: "profile",
+          subjectId: profile.id,
+          data: { field: "skin", skin },
+        });
+        return c.json({
+          selected: skin,
+          unlocked: listUnlockedSkins(db, profile.id),
+        });
       },
     );
 }
