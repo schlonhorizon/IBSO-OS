@@ -1,4 +1,9 @@
-import type { SessionProfile } from "@ibso/shared";
+import {
+  type PersonalField,
+  type PersonalValues,
+  type SessionProfile,
+  sanitizePersonalText,
+} from "@ibso/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Printer } from "lucide-react";
 import { Link, useParams } from "react-router";
@@ -14,14 +19,35 @@ import {
 
 const dateOnly = new Intl.DateTimeFormat("de-DE", { dateStyle: "long" });
 
-function SickNoteSheet({
+export function resolvePersonalText(
+  personalization: PersonalValues | null | undefined,
+  fields: readonly PersonalField[] | null | undefined,
+  key: string,
+  fallback: string,
+): string {
+  const field = fields?.find((entry) => entry.key === key);
+  const raw = personalization?.[key];
+  const limit = field?.maxLength;
+  if (typeof raw === "string") {
+    const cleaned = sanitizePersonalText(raw, limit);
+    if (cleaned) return cleaned;
+  }
+  if (typeof field?.defaultValue === "string" && field.defaultValue) {
+    return field.defaultValue;
+  }
+  return fallback;
+}
+
+export function SickNoteSheet({
   name,
   personnelNumber,
   today,
+  reason = "Rudolf schmilzt, bitte um Freistellung.",
 }: {
   name: string;
   personnelNumber: string;
   today: string;
+  reason?: string;
 }) {
   return (
     <article className="coin-print-sheet space-y-6 p-6 sm:p-10">
@@ -42,8 +68,8 @@ function SickNoteSheet({
         <p className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
           Amtliche Begründung
         </p>
-        <p className="mt-2 text-2xl font-black font-wide uppercase leading-tight sm:text-3xl">
-          „Rudolf schmilzt, bitte um Freistellung.“
+        <p className="mt-2 wrap-anywhere text-2xl font-black font-wide uppercase leading-tight sm:text-3xl">
+          „{reason}“
         </p>
       </div>
 
@@ -103,18 +129,20 @@ function SickNoteSheet({
   );
 }
 
-function ParkingPermitSheet({
+export function ParkingPermitSheet({
   name,
   title,
   personnelNumber,
   clearance,
   today,
+  vehicle = "Werks-LKW · Schlepper · Explorermobil",
 }: {
   name: string;
   title: string;
   personnelNumber: string;
   clearance: string;
   today: string;
+  vehicle?: string;
 }) {
   return (
     <article className="coin-print-sheet space-y-6 p-6 sm:p-10">
@@ -167,7 +195,7 @@ function ParkingPermitSheet({
           <dt className="font-mono text-xs font-bold uppercase text-fg-faint">
             Zugelassene Fahrzeuge
           </dt>
-          <dd className="mt-1">Werks-LKW · Schlepper · Explorermobil</dd>
+          <dd className="mt-1 wrap-anywhere">{vehicle}</dd>
         </div>
         <div>
           <dt className="font-mono text-xs font-bold uppercase text-fg-faint">
@@ -187,18 +215,20 @@ function ParkingPermitSheet({
   );
 }
 
-function EmployeeCertificateSheet({
+export function EmployeeCertificateSheet({
   account,
   personnelNumber,
   roleTitle,
   normCount,
   today,
+  award = "Amtliche Auszeichnung der Intergalaktischen Münzstelle",
 }: {
-  account: Account;
+  account: Pick<Account, "name" | "title" | "nameColor" | "earned" | "balance">;
   personnelNumber: string;
   roleTitle: string;
   normCount: number;
   today: string;
+  award?: string;
 }) {
   return (
     <article className="coin-print-sheet space-y-6 p-6 sm:p-10">
@@ -210,8 +240,8 @@ function EmployeeCertificateSheet({
         <h1 className="text-3xl font-black font-wider uppercase sm:text-5xl">
           Mitarbeiter des Monats
         </h1>
-        <p className="font-mono text-xs uppercase tracking-[0.12em] text-fg-dim">
-          Amtliche Auszeichnung der Intergalaktischen Münzstelle
+        <p className="wrap-anywhere font-mono text-xs uppercase tracking-[0.12em] text-fg-dim">
+          {award}
         </p>
       </header>
 
@@ -370,6 +400,12 @@ export function PrintDocumentPage() {
           name={account.name}
           personnelNumber={personnelNumber}
           today={today}
+          reason={resolvePersonalText(
+            entry.personalization,
+            entry.item.personal,
+            "reason",
+            "Rudolf schmilzt, bitte um Freistellung.",
+          )}
         />
       ) : entry.item.value === "parking-permit" ? (
         <ParkingPermitSheet
@@ -378,6 +414,12 @@ export function PrintDocumentPage() {
           personnelNumber={personnelNumber}
           clearance={clearance}
           today={today}
+          vehicle={resolvePersonalText(
+            entry.personalization,
+            entry.item.personal,
+            "vehicle",
+            "Werks-LKW · Schlepper · Explorermobil",
+          )}
         />
       ) : entry.item.value === "employee" ? (
         <EmployeeCertificateSheet
@@ -386,6 +428,12 @@ export function PrintDocumentPage() {
           roleTitle={roleTitle}
           normCount={normCount}
           today={today}
+          award={resolvePersonalText(
+            entry.personalization,
+            entry.item.personal,
+            "award",
+            "Amtliche Auszeichnung der Intergalaktischen Münzstelle",
+          )}
         />
       ) : (
         <article className="coin-print-sheet space-y-4 p-6 sm:p-10">
@@ -397,6 +445,27 @@ export function PrintDocumentPage() {
           <p className="font-mono text-sm">
             Ausgestellt für {account.name} ({account.title}) am {today}.
           </p>
+          {entry.item.personal && entry.personalization && (
+            <dl className="grid gap-3 border-[length:var(--border-mid)] border-line p-4">
+              {entry.item.personal
+                .filter((field) => field.type === "text")
+                .map((field) => (
+                  <div key={field.key}>
+                    <dt className="font-mono text-xs font-bold uppercase text-fg-faint">
+                      {field.label}
+                    </dt>
+                    <dd className="mt-1 wrap-anywhere font-bold">
+                      {resolvePersonalText(
+                        entry.personalization,
+                        entry.item.personal,
+                        field.key,
+                        String(field.defaultValue),
+                      )}
+                    </dd>
+                  </div>
+                ))}
+            </dl>
+          )}
         </article>
       )}
     </div>

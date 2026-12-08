@@ -48,17 +48,19 @@ export const router = new Hono<AppEnv>()
   )
   .get("/board", (c) => c.json(readBoard(c.var.db)))
   .get("/shop", (c) => c.json(readShop(c.var.db, c.var.profile.id)))
-  .post("/shop/:itemId", validateJson(purchaseSchema), (c) =>
-    c.json(
+  .post("/shop/:itemId", validateJson(purchaseSchema), (c) => {
+    const body = c.req.valid("json");
+    return c.json(
       purchaseItem(
         c.var.db,
         c.var.profile.id,
         c.req.param("itemId"),
-        c.req.valid("json").text,
+        body.text,
+        body.personalization,
       ),
       201,
-    ),
-  )
+    );
+  })
   .post("/inventory/:id/equip", (c) => {
     const id = Number(c.req.param("id"));
     if (!Number.isSafeInteger(id) || id < 1) {

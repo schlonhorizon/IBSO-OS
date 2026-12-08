@@ -742,4 +742,164 @@ describe("Coins- und Shop-API (/api/coins)", () => {
       ledgerAfterCreate,
     );
   });
+
+  it("speichert, begrenzt und liefert Personalisierungen für Druckartikel, Bild-Downloads und Daten-Artikel", async () => {
+    const app = createTestApp();
+    const schlon = await createAuthenticatedClient(app, "schlon");
+    const tom = await createAuthenticatedClient(app, "tom");
+
+    // Guthaben für Tom bereitstellen
+    expect(
+      (
+        await schlon.client.api.coins.profiles[":slug"].adjust.$post({
+          param: { slug: "tom" },
+          json: { amount: 250, memo: "Testguthaben Personalisierung" },
+        })
+      ).status,
+    ).toBe(200);
+
+    // Katalog liefert Merkmal `personal` als Datensatz und Käuferdaten für Vorschau
+    const shopRes = await tom.client.api.coins.shop.$get();
+    expect(shopRes.status).toBe(200);
+    const shopData = await shopRes.json();
+    expect(shopData.buyer).toEqual({
+      name: "Tom",
+      title: "Anwärter der Münzstelle",
+    });
+
+    for (const id of ["inspection", "mug", "shirt", "mobile", "desktop"]) {
+      const entry = shopData.items.find((item) => item.id === id);
+      expect(entry?.personal?.map((f) => f.key)).toEqual([
+        "includeName",
+        "includeTitle",
+      ]);
+    }
+    expect(
+      shopData.items
+        .find((item) => item.id === "sick-note")
+        ?.personal?.map((f) => f.key),
+    ).toEqual(["reason"]);
+    expect(
+      shopData.items
+        .find((item) => item.id === "parking-permit")
+        ?.personal?.map((f) => f.key),
+    ).toEqual(["vehicle"]);
+    expect(
+      shopData.items
+        .find((item) => item.id === "employee")
+        ?.personal?.map((f) => f.key),
+    ).toEqual(["award"]);
+    expect(
+      shopData.items.find((item) => item.id === "bronze")?.personal,
+    ).toBeNull();
+
+    // Text > 80 Zeichen wird abgelehnt (400)
+    const tooLong = await tom.client.api.coins.shop[":itemId"].$post({
+      param: { itemId: "sick-note" },
+      json: { personalization: { reason: "x".repeat(81) } },
+    });
+    expect(tooLong.status).toBe(400);
+
+    // Falscher Feldtyp wird abgelehnt (400)
+    const wrongType = await tom.client.api.coins.shop[":itemId"].$post({
+      param: { itemId: "sick-note" },
+      json: { personalization: { reason: true } },
+    });
+    expect(wrongType.status).toBe(400);
+
+    // Krankmeldung mit eigenem Text (+ Steuerzeichen & unbekanntem Feld) kaufen
+    const sickBuy = await tom.client.api.coins.shop[":itemId"].$post({
+      param: { itemId: "sick-note" },
+      json: {
+        personalization: {
+          reason: "  Förderband\n<überhitzt> & „Kühlung“ nötig  ",
+          unknownField: "ignored",
+        },
+      },
+    });
+    expect(sickBuy.status).toBe(201);
+
+    // Parkausweis mit leerem Text fällt auf Standard zurück
+    const parkingBuy = await tom.client.api.coins.shop[":itemId"].$post({
+      param: { itemId: "parking-permit" },
+      json: { personalization: { vehicle: "   " } },
+    });
+    expect(parkingBuy.status).toBe(201);
+
+    // Diensttasse mit abgewähltem Namen kaufen
+    const mugBuy = await tom.client.api.coins.shop[":itemId"].$post({
+      param: { itemId: "mug" },
+      json: {
+        personalization: { includeName: false, includeTitle: true },
+      },
+    });
+    expect(mugBuy.status).toBe(201);
+
+    // Daten-Artikel mit eigenem `personal`-Feld ohne Code-Änderung
+    database.db
+      .insert(shopItems)
+      .values({
+        id: "daten-urkunde",
+        name: "Daten-Urkunde",
+        description: "Rein datengetriebener persönlicher Artikel.",
+        price: 5,
+        kind: "print",
+        value: "custom-data-print",
+        personal: [
+          {
+            key: "motto",
+            label: "Wahlspruch",
+            type: "text",
+            defaultValue: "Norm ist Pflicht",
+            maxLength: 40,
+          },
+        ],
+      })
+      .run();
+
+    const dataItemTooLong = await tom.client.api.coins.shop[":itemId"].$post({
+      param: { itemId: "daten-urkunde" },
+      json: { personalization: { motto: "a".repeat(41) } },
+    });
+    expect(dataItemTooLong.status).toBe(400);
+
+    const dataItemOk = await tom.client.api.coins.shop[":itemId"].$post({
+      param: { itemId: "daten-urkunde" },
+      json: { personalization: { motto: "Alles im Raster!" } },
+    });
+    expect(dataItemOk.status).toBe(201);
+
+    // Gespeicherte Werte werden im Inventar und im Shop unverändert geliefert
+    const account = await (
+      await tom.client.api.coins.profiles[":slug"].$get({
+        param: { slug: "tom" },
+      })
+    ).json();
+    const sickInv = account.inventory.find(
+      (entry) => entry.item.id === "sick-note",
+    );
+    expect(sickInv?.personalization).toEqual({
+      reason: "Förderband <überhitzt> & „Kühlung“ nötig",
+    });
+    const parkingInv = account.inventory.find(
+      (entry) => entry.item.id === "parking-permit",
+    );
+    expect(parkingInv?.personalization).toEqual({
+      vehicle: "Werks-LKW · Schlepper · Explorermobil",
+    });
+    const mugInv = account.inventory.find((entry) => entry.item.id === "mug");
+    expect(mugInv?.personalization).toEqual({
+      includeName: false,
+      includeTitle: true,
+    });
+    const dataInv = account.inventory.find(
+      (entry) => entry.item.id === "daten-urkunde",
+    );
+    expect(dataInv?.personalization).toEqual({ motto: "Alles im Raster!" });
+
+    const shopAfter = await (await tom.client.api.coins.shop.$get()).json();
+    expect(
+      shopAfter.items.find((item) => item.id === "mug")?.ownedPersonalization,
+    ).toEqual({ includeName: false, includeTitle: true });
+  });
 });

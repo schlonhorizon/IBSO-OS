@@ -50,6 +50,13 @@
       "when": 1796686206705,
       "tag": "0006_coins_shop",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796693112191,
+      "tag": "0007_shop_persoenlich",
+      "breakpoints": true
     }
   ]
 }

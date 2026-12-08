@@ -1,8 +1,16 @@
-import type { SessionProfile, ShopKind } from "@ibso/shared";
+import {
+  defaultPersonalValues,
+  type PersonalField,
+  type PersonalValues,
+  personalTextMaxLength,
+  type SessionProfile,
+  type ShopKind,
+} from "@ibso/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
   Download,
+  Eye,
   Frame,
   Megaphone,
   Palette,
@@ -23,9 +31,16 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
   EmptyState,
   ErrorState,
   Field,
+  Input,
   LoadingState,
   SegmentedControl,
   Textarea,
@@ -35,11 +50,27 @@ import {
   coinKeys,
   fetchShop,
   purchase,
+  type ShopData,
   type ShopItem,
   useCoinMutation,
 } from "./api";
+import {
+  downloadPersonalizedPng,
+  type GraphicTemplateId,
+  PersonalizedGraphicSvg,
+  resolveGraphicTemplate,
+} from "./graphics";
+import {
+  EmployeeCertificateSheet,
+  ParkingPermitSheet,
+  resolvePersonalText,
+  SickNoteSheet,
+} from "./print";
 
 type ShopFilter = "all" | "cosmetic" | "download" | "print" | "effect";
+type ShopBuyer = ShopData["buyer"];
+
+const previewDate = new Intl.DateTimeFormat("de-DE", { dateStyle: "long" });
 
 const filterOptions: ReadonlyArray<{ value: ShopFilter; label: string }> = [
   { value: "all", label: "Alle" },
@@ -75,7 +106,73 @@ export function assetUrl(value: string | null) {
     : null;
 }
 
-function ShopPreview({ item }: { item: ShopItem }) {
+function PrintMiniPreview({
+  item,
+  buyer,
+  personalization,
+}: {
+  item: ShopItem;
+  buyer: ShopBuyer;
+  personalization: PersonalValues;
+}) {
+  const firstTextField = item.personal?.find((field) => field.type === "text");
+  const textPreview = firstTextField
+    ? resolvePersonalText(
+        personalization,
+        item.personal,
+        firstTextField.key,
+        String(firstTextField.defaultValue),
+      )
+    : null;
+
+  return (
+    <div className="coin-print-mini-preview">
+      <div className="coin-print-hazard" aria-hidden="true" />
+      <div className="min-w-0 space-y-1">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-accent">
+          Vorschau · {item.name}
+        </p>
+        <p className="truncate text-sm font-black font-wider uppercase text-fg">
+          {buyer.name}
+        </p>
+        {textPreview && (
+          <p className="line-clamp-2 wrap-anywhere font-mono text-xs text-fg-dim">
+            „{textPreview}“
+          </p>
+        )}
+      </div>
+      <p className="truncate font-mono text-[10px] uppercase tracking-[0.08em] text-fg-faint">
+        {buyer.title}
+      </p>
+    </div>
+  );
+}
+
+function ShopPreview({
+  item,
+  buyer,
+  template,
+  personalization,
+}: {
+  item: ShopItem;
+  buyer: ShopBuyer;
+  template: GraphicTemplateId | null;
+  personalization: PersonalValues;
+}) {
+  if (item.kind === "download" && item.personal && template) {
+    return (
+      <div className="overflow-hidden border border-line-soft bg-bg">
+        <PersonalizedGraphicSvg
+          template={template}
+          buyerName={buyer.name}
+          buyerTitle={buyer.title}
+          personalization={personalization}
+          className="aspect-video w-full object-contain"
+        />
+      </div>
+    );
+  }
+
   if (item.kind === "download") {
     const image = assetUrl(item.value);
     if (!image) return null;
@@ -88,6 +185,16 @@ function ShopPreview({ item }: { item: ShopItem }) {
           loading="lazy"
         />
       </div>
+    );
+  }
+
+  if (item.kind === "print" && item.personal) {
+    return (
+      <PrintMiniPreview
+        item={item}
+        buyer={buyer}
+        personalization={personalization}
+      />
     );
   }
 
@@ -108,7 +215,7 @@ function ShopPreview({ item }: { item: ShopItem }) {
           className="text-xl font-black font-wider uppercase"
           data-coin-name-color={item.value}
         >
-          Mustername
+          {buyer.name || "Mustername"}
         </span>
       </div>
     );
@@ -140,12 +247,179 @@ function ShopPreview({ item }: { item: ShopItem }) {
   );
 }
 
-function ShopCard({ item, balance }: { item: ShopItem; balance: number }) {
-  const textId = useId();
+function PersonalizationFields({
+  fields,
+  values,
+  onChange,
+  idPrefix,
+}: {
+  fields: readonly PersonalField[];
+  values: PersonalValues;
+  onChange: (key: string, value: string | boolean) => void;
+  idPrefix: string;
+}) {
+  return (
+    <div className="space-y-2">
+      {fields.map((field) => {
+        const inputId = `${idPrefix}-${field.key}`;
+        if (field.type === "boolean") {
+          const checked =
+            typeof values[field.key] === "boolean"
+              ? (values[field.key] as boolean)
+              : Boolean(field.defaultValue);
+          return (
+            <label
+              key={field.key}
+              htmlFor={inputId}
+              className="coin-personal-check"
+            >
+              <input
+                id={inputId}
+                type="checkbox"
+                className="coin-personal-checkbox"
+                checked={checked}
+                onChange={(event) => onChange(field.key, event.target.checked)}
+              />
+              <span>{field.label}</span>
+            </label>
+          );
+        }
+        const limit = field.maxLength ?? personalTextMaxLength;
+        const currentValue =
+          typeof values[field.key] === "string"
+            ? (values[field.key] as string)
+            : String(field.defaultValue);
+        return (
+          <Field
+            key={field.key}
+            label={field.label}
+            htmlFor={inputId}
+            hint={`${currentValue.length} / ${limit} Zeichen`}
+          >
+            <Input
+              id={inputId}
+              value={currentValue}
+              onChange={(event) => onChange(field.key, event.target.value)}
+              maxLength={limit}
+              placeholder={field.placeholder ?? String(field.defaultValue)}
+            />
+          </Field>
+        );
+      })}
+    </div>
+  );
+}
+
+function PrintPreviewContent({
+  item,
+  buyer,
+  personalization,
+}: {
+  item: ShopItem;
+  buyer: ShopBuyer;
+  personalization: PersonalValues;
+}) {
+  const today = previewDate.format(new Date());
+  if (item.value === "sick-note") {
+    return (
+      <SickNoteSheet
+        name={buyer.name}
+        personnelNumber="IBSO-VORSCHAU"
+        today={today}
+        reason={resolvePersonalText(
+          personalization,
+          item.personal,
+          "reason",
+          "Rudolf schmilzt, bitte um Freistellung.",
+        )}
+      />
+    );
+  }
+  if (item.value === "parking-permit") {
+    return (
+      <ParkingPermitSheet
+        name={buyer.name}
+        title={buyer.title}
+        personnelNumber="IBSO-VORSCHAU"
+        clearance="Stufe 1 von 5"
+        today={today}
+        vehicle={resolvePersonalText(
+          personalization,
+          item.personal,
+          "vehicle",
+          "Werks-LKW · Schlepper · Explorermobil",
+        )}
+      />
+    );
+  }
+  if (item.value === "employee") {
+    return (
+      <EmployeeCertificateSheet
+        account={{
+          name: buyer.name,
+          title: buyer.title,
+          nameColor: null,
+          earned: 0,
+          balance: 0,
+        }}
+        personnelNumber="IBSO-VORSCHAU"
+        roleTitle=""
+        normCount={0}
+        today={today}
+        award={resolvePersonalText(
+          personalization,
+          item.personal,
+          "award",
+          "Amtliche Auszeichnung der Intergalaktischen Münzstelle",
+        )}
+      />
+    );
+  }
+  return (
+    <article className="coin-print-sheet space-y-4 p-6">
+      <div className="coin-print-hazard" aria-hidden="true" />
+      <h2 className="text-2xl font-black font-wider uppercase">{item.name}</h2>
+      <p className="font-mono text-sm">
+        Ausgestellt für {buyer.name} ({buyer.title}) am {today}.
+      </p>
+    </article>
+  );
+}
+
+function ShopCard({
+  item,
+  balance,
+  buyer,
+}: {
+  item: ShopItem;
+  balance: number;
+  buyer: ShopBuyer;
+}) {
+  const fieldPrefix = useId();
   const [text, setText] = useState("");
+  const [personalValues, setPersonalValues] = useState<PersonalValues>(() =>
+    defaultPersonalValues(item.personal),
+  );
+  const [downloading, setDownloading] = useState(false);
   const toast = useOptionalToast();
+  const template =
+    item.kind === "download"
+      ? resolveGraphicTemplate(item.id, item.value)
+      : null;
+  const isPersonalizedDownload = Boolean(
+    item.kind === "download" && item.personal && template,
+  );
+  const activePersonalization: PersonalValues = item.owned
+    ? (item.ownedPersonalization ?? defaultPersonalValues(item.personal))
+    : personalValues;
+
   const buy = useCoinMutation(
-    () => purchase(item.id, item.kind === "spotlight" ? text : undefined),
+    () =>
+      purchase(
+        item.id,
+        item.kind === "spotlight" ? text : undefined,
+        item.personal ? personalValues : undefined,
+      ),
     () => {
       setText("");
       toast?.toast({
@@ -158,13 +432,40 @@ function ShopCard({ item, balance }: { item: ShopItem; balance: number }) {
   const asset = item.kind === "download" ? assetUrl(item.value) : null;
   const canAfford = balance >= item.price;
 
+  async function handleDownloadPng() {
+    if (!template || downloading) return;
+    setDownloading(true);
+    try {
+      await downloadPersonalizedPng({
+        template,
+        buyerName: buyer.name,
+        buyerTitle: buyer.title,
+        personalization: activePersonalization,
+      });
+    } catch (error) {
+      toast?.toast({
+        title: "Download fehlgeschlagen",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Die PNG-Datei konnte nicht erzeugt werden.",
+        variant: "danger",
+      });
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return (
     <Card className="flex flex-col p-4 sm:p-6" data-shop-item={item.id}>
       <CardHeader className="items-start">
         <div className="min-w-0 space-y-1">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-fg-faint">
-            {kindLabels[item.kind]}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-fg-faint">
+              {kindLabels[item.kind]}
+            </p>
+            {item.personal && <Badge variant="neutral">Persönlich</Badge>}
+          </div>
           <CardTitle className="wrap-anywhere">{item.name}</CardTitle>
           <CardDescription className="wrap-anywhere">
             {item.description}
@@ -173,8 +474,58 @@ function ShopCard({ item, balance }: { item: ShopItem; balance: number }) {
         <Badge variant="accent">{item.price} Coins</Badge>
       </CardHeader>
 
-      <CardContent className="my-4">
-        <ShopPreview item={item} />
+      <CardContent className="my-4 space-y-2">
+        <ShopPreview
+          item={item}
+          buyer={buyer}
+          template={template}
+          personalization={activePersonalization}
+        />
+        {(isPersonalizedDownload ||
+          (item.kind === "print" && item.personal)) && (
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button
+                size="sm"
+                variant="ghost"
+                type="button"
+                className="w-full"
+              >
+                <Eye
+                  className="h-3.5 w-3.5"
+                  strokeWidth={2.25}
+                  aria-hidden="true"
+                />
+                Vorschau vergrößern
+              </Button>
+            </DialogTrigger>
+            <DialogContent size="lg">
+              <DialogHeader>
+                <DialogTitle>{item.name}</DialogTitle>
+                <DialogDescription>
+                  Persönliche Vorschau für {buyer.name} ({buyer.title}).
+                </DialogDescription>
+              </DialogHeader>
+              {isPersonalizedDownload && template ? (
+                <div className="coin-graphic-dialog-frame">
+                  <PersonalizedGraphicSvg
+                    template={template}
+                    buyerName={buyer.name}
+                    buyerTitle={buyer.title}
+                    personalization={activePersonalization}
+                    className="coin-graphic-dialog-svg"
+                  />
+                </div>
+              ) : (
+                <PrintPreviewContent
+                  item={item}
+                  buyer={buyer}
+                  personalization={activePersonalization}
+                />
+              )}
+            </DialogContent>
+          </Dialog>
+        )}
       </CardContent>
 
       <form
@@ -186,15 +537,29 @@ function ShopCard({ item, balance }: { item: ShopItem; balance: number }) {
       >
         <CardFooter className="flex-col items-stretch gap-2 pt-0">
           {item.kind === "spotlight" && !item.owned && (
-            <Field label="Text für die Tafel" htmlFor={textId} required>
+            <Field
+              label="Text für die Tafel"
+              htmlFor={`${fieldPrefix}-text`}
+              required
+            >
               <Textarea
-                id={textId}
+                id={`${fieldPrefix}-text`}
                 value={text}
                 onChange={(event) => setText(event.target.value)}
                 maxLength={160}
                 placeholder="Deine Durchsage für die nächsten 24 Stunden …"
               />
             </Field>
+          )}
+          {item.personal && item.personal.length > 0 && !item.owned && (
+            <PersonalizationFields
+              fields={item.personal}
+              values={personalValues}
+              idPrefix={fieldPrefix}
+              onChange={(key, value) =>
+                setPersonalValues((prev) => ({ ...prev, [key]: value }))
+              }
+            />
           )}
           <Button
             type="submit"
@@ -216,7 +581,23 @@ function ShopCard({ item, balance }: { item: ShopItem; balance: number }) {
               "Kaufen"
             )}
           </Button>
-          {item.owned && asset && (
+          {item.owned && isPersonalizedDownload && (
+            <Button
+              size="sm"
+              variant="default"
+              type="button"
+              disabled={downloading}
+              onClick={() => void handleDownloadPng()}
+            >
+              <Download
+                className="h-3.5 w-3.5"
+                strokeWidth={2.25}
+                aria-hidden="true"
+              />
+              {downloading ? "PNG wird erzeugt …" : "Als PNG herunterladen"}
+            </Button>
+          )}
+          {item.owned && !isPersonalizedDownload && asset && (
             <Button size="sm" variant="default" asChild>
               <a href={asset} target="_blank" rel="noopener noreferrer">
                 <Download
@@ -329,7 +710,12 @@ export function ShopPage() {
       ) : visibleItems.length ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visibleItems.map((item) => (
-            <ShopCard key={item.id} item={item} balance={shop.data.balance} />
+            <ShopCard
+              key={item.id}
+              item={item}
+              balance={shop.data.balance}
+              buyer={shop.data.buyer}
+            />
           ))}
         </div>
       ) : (

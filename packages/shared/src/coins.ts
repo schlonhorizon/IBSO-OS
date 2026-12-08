@@ -81,6 +81,63 @@ export type ProfileFrame = (typeof profileFrames)[number];
 export type NameColor = (typeof nameColors)[number];
 export type ShopDocumentType = (typeof shopDocumentTypes)[number];
 
+export const personalTextMaxLength = 80;
+
+export const personalFieldTypes = ["text", "boolean"] as const;
+export type PersonalFieldType = (typeof personalFieldTypes)[number];
+
+export const personalFieldSchema = z.object({
+  key: z.string().min(1).max(32),
+  label: z.string().min(1).max(60),
+  type: z.enum(personalFieldTypes),
+  defaultValue: z.union([z.string().max(personalTextMaxLength), z.boolean()]),
+  maxLength: z.number().int().min(1).max(personalTextMaxLength).optional(),
+  placeholder: z.string().max(personalTextMaxLength).optional(),
+});
+export type PersonalField = z.infer<typeof personalFieldSchema>;
+
+export const personalValueSchema = z.union([
+  z
+    .string()
+    .max(
+      personalTextMaxLength,
+      `Eigener Text darf höchstens ${personalTextMaxLength} Zeichen lang sein.`,
+    ),
+  z.boolean(),
+]);
+
+export const personalizationSchema = z
+  .record(z.string().min(1).max(32), personalValueSchema)
+  .refine(
+    (entries) => Object.keys(entries).length <= 10,
+    "Zu viele Personalisierungsfelder.",
+  );
+export type PersonalValues = z.infer<typeof personalizationSchema>;
+
+export function sanitizePersonalText(
+  value: string,
+  maxLength?: number,
+): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: Entfernt Steuerzeichen aus freien Nutzereingaben
+  const cleaned = value.replace(/[\u0000-\u001F\u007F]+/g, " ").trim();
+  const limit = Math.min(
+    maxLength ?? personalTextMaxLength,
+    personalTextMaxLength,
+  );
+  return cleaned.length > limit ? cleaned.slice(0, limit).trimEnd() : cleaned;
+}
+
+export function defaultPersonalValues(
+  fields: readonly PersonalField[] | null | undefined,
+): PersonalValues {
+  const values: PersonalValues = {};
+  if (!fields) return values;
+  for (const field of fields) {
+    values[field.key] = field.defaultValue;
+  }
+  return values;
+}
+
 const spotlightText = z
   .string()
   .trim()
@@ -89,6 +146,7 @@ const spotlightText = z
 
 export const purchaseSchema = z.object({
   text: spotlightText.optional(),
+  personalization: personalizationSchema.optional(),
 });
 
 export const transferSchema = z.object({
