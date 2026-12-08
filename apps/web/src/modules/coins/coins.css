@@ -99,11 +99,11 @@
   }
   19%,
   64% {
-    opacity: 0.86;
+    opacity: 0.993;
     text-shadow: none;
   }
   21% {
-    opacity: 0.92;
+    opacity: 0.997;
     text-shadow: var(--text-glow);
   }
 }
