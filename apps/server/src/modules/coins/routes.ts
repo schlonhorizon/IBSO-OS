@@ -46,7 +46,14 @@ export const router = new Hono<AppEnv>()
     throw error;
   })
   .get("/profiles/:slug", (c) =>
-    c.json(readAccount(c.var.db, c.req.param("slug"), c.var.profile)),
+    c.json(
+      readAccount(
+        c.var.db,
+        c.req.param("slug"),
+        c.var.profile,
+        c.var.sessionId,
+      ),
+    ),
   )
   .get("/board", (c) => c.json(readBoard(c.var.db)))
   .get("/shop", (c) => c.json(readShop(c.var.db, c.var.profile.id)))

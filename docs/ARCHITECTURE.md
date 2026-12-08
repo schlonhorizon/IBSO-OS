@@ -127,6 +127,8 @@ Namensschema: `<objekt>.<verb>` in englischer Kleinschreibung, z. B. `norm.creat
 
 Wofür: Coins (Buchungen auf Ereignisse), Feed (automatische Beiträge), Abzeichen, „Mitarbeiter des Monats“, Daten-Tafeln, Statistiken.
 
+Nach erfolgreicher Norm-Erstellung meldet das Webformular über `core/norm-created.ts` das Browser-Ereignis `ibso:norm.created` mit der Position der Schaltfläche. Die Coin-Anzeige startet dort den Münzflug und lädt das gebuchte Konto neu.
+
 ## 8. API-Konventionen
 
 - REST mit JSON unter `/api/<modul>/…`. Eingaben werden mit dem Zod-Schema aus `shared` geprüft (`@hono/zod-validator`).

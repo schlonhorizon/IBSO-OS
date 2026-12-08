@@ -12,7 +12,7 @@ import { sessionQueryKey } from "../../core/auth/gate";
 import { ToastProvider } from "../../ui";
 import { CoinAccount } from "./account";
 import { type Account, type Board, coinKeys, type ShopData } from "./api";
-import { dutyElapsed } from "./balance-control";
+import { BalanceControl, dutyElapsed } from "./balance-control";
 import { BoardPage } from "./board";
 import { CoinFeedAction } from "./feed-action";
 import { buildPersonalizedSvg, escapeSvgText } from "./graphics";
@@ -34,6 +34,7 @@ const SAMPLE_ACCOUNT: Account = {
   id: 1,
   slug: "tom",
   name: "Tom",
+  duty: { session: 0, today: 0, total: 0 },
   balance: 140,
   earned: 260,
   title: "Oberrevisor für Normenertrag",
@@ -610,6 +611,57 @@ describe("Web-Modul Coins & Shop", () => {
     const employeeHtml = renderPrint("employee");
     expect(employeeHtml).toContain("Meister der Förderband-Symmetrie");
   });
+});
+
+it("hält das fokussierte Dienstzeit-Popup über mehrere Ticks offen und schließt es mit Escape", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  const client = makeClient();
+  client.setDefaultOptions({ queries: { staleTime: Infinity } });
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  try {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter>
+            <BalanceControl
+              slug="tom"
+              tafelnEnabled
+              visible
+              progress={{
+                elapsed: 0,
+                dailyLimitReached: false,
+                receivedAt: Date.now(),
+              }}
+            />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      ),
+    );
+    const trigger = container.querySelector("button");
+    await act(async () => trigger?.focus());
+    const popup = container.querySelector("section");
+    expect(popup?.textContent).toContain("120 s");
+    for (const seconds of [119, 118, 117]) {
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(container.querySelector("section")).toBe(popup);
+      expect(popup?.textContent).toContain(`${seconds} s`);
+    }
+    await act(async () =>
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })),
+    );
+    expect(container.querySelector("section")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    client.clear();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
 });
 
 it("interpoliert Dienstzeit nur bis zum nächsten Serverimpuls", () => {

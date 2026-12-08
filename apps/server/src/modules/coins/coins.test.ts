@@ -283,6 +283,37 @@ describe("Coins- und Shop-API (/api/coins)", () => {
     });
   });
 
+  it("summiert für das eigene Konto nur Dienstzeitbuchungen seit Anmeldung, heute und insgesamt", async () => {
+    const app = createTestApp();
+    const tom = await createAuthenticatedClient(app, "tom");
+    const id = profileId("tom");
+    for (const [kind, amount, createdAt] of [
+      ["tafel", 1, "2020-01-01T00:00:00.000Z"],
+      ["tafel", 1, new Date().toISOString()],
+      ["norm", 30, new Date().toISOString()],
+    ] as const) {
+      database.db
+        .insert(ledger)
+        .values({
+          profileId: id,
+          actorId: id,
+          kind,
+          amount,
+          createdAt,
+          memo: "Test",
+        })
+        .run();
+    }
+    const response = await tom.client.api.coins.profiles[":slug"].$get({
+      param: { slug: "tom" },
+    });
+    expect((await response.json()).duty).toEqual({
+      session: 1,
+      today: 1,
+      total: 2,
+    });
+  });
+
   it("verhindert negative Käufe, bucht Käufe, rüstet Schmuck aus und unterstützt reine Daten-Artikel", async () => {
     const app = createTestApp();
     const schlon = await createAuthenticatedClient(app, "schlon");

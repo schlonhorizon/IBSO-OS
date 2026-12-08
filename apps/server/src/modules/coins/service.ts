@@ -519,6 +519,7 @@ export function readAccount(
   db: AppDatabase,
   slug: string,
   viewer: { id: number; isAdmin: boolean },
+  sessionId: string,
 ) {
   const profile = lookupProfile(db, slug);
   const sum = readTotals(db, profile.id);
@@ -538,6 +539,28 @@ export function readAccount(
         .orderBy(desc(ledger.id))
         .all()
     : null;
+  const session = isOwn
+    ? db
+        .select({ start: sessions.createdAt })
+        .from(sessions)
+        .where(eq(sessions.id, sessionId))
+        .get()
+    : null;
+  const today = new Date().toISOString().slice(0, 10);
+  const duty =
+    session && statement
+      ? statement.reduce(
+          (sums, row) => {
+            if (row.kind === "tafel") {
+              sums.total += row.amount;
+              if (row.createdAt >= session.start) sums.session += row.amount;
+              if (row.createdAt.startsWith(today)) sums.today += row.amount;
+            }
+            return sums;
+          },
+          { session: 0, today: 0, total: 0 },
+        )
+      : null;
   const items = readInventory(db, profile.id);
   let frame: ProfileFrame | null = null;
   let nameColor: NameColor | null = null;
@@ -555,6 +578,7 @@ export function readAccount(
   return {
     ...profile,
     ...sum,
+    duty,
     title: titleForEarned(sum.earned),
     frame,
     nameColor,

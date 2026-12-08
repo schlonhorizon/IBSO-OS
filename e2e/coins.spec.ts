@@ -81,8 +81,9 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
   }
 
   // Der Seitenwechsel gleicht echte Prämien mit dem Kontoauszug ab.
-  const header = page.getByRole("link", { name: /^Kontostand/ });
+  const header = page.getByRole("button", { name: /^Kontostand/ });
   await header.click();
+  await page.getByRole("link", { name: "Zum Münzkonto" }).click();
   await expect(header.getByRole("status")).toHaveText("+30");
   const account = await (
     await page.request.get("/api/coins/profiles/grill")
@@ -256,7 +257,7 @@ test("Dienstzeitanzeige folgt dem Serverimpuls und behält ihren Platz", async (
   });
   await page.clock.install();
   await loginAsGrill(page, isMobile);
-  const control = page.getByRole("link", { name: /^Kontostand/ });
+  const control = page.getByRole("button", { name: /^Kontostand/ });
   await expect(control).toHaveAccessibleName(/^Kontostand 99 Coins/);
   const bar = control.getByRole("progressbar");
   await expect
@@ -272,6 +273,34 @@ test("Dienstzeitanzeige folgt dem Serverimpuls und behält ihren Platz", async (
       })
       .toBeLessThanOrEqual(0);
   }
+  if (isMobile) await control.tap();
+  else await control.hover();
+  const popup = page.getByRole("region", { name: "Dienstzeit" });
+  await expect(popup).toBeVisible();
+  const originalPopup = await popup.elementHandle();
+  const beforeTick = await popup
+    .getByText(/Nächster Dienstzeit-Coin/)
+    .textContent();
+  await page.clock.runFor(3000);
+  await expect(popup.getByText(/Nächster Dienstzeit-Coin/)).not.toHaveText(
+    beforeTick ?? "",
+  );
+  expect(
+    await popup.evaluate(
+      (element, original) => element === original,
+      originalPopup,
+    ),
+  ).toBe(true);
+  if (!isMobile)
+    await expect(control.locator(".coin-duty rect")).not.toHaveAttribute(
+      "stroke-dasharray",
+      "0 100",
+    );
+  else
+    await expect(control.locator(".coin-duty rect")).toHaveCSS(
+      "stroke-dasharray",
+      "none",
+    );
   const neighbor = page.getByRole("button", { name: "Benutzerkonto: Grill" });
   const before = await neighbor.boundingBox();
   await page.clock.fastForward(15000);
@@ -297,18 +326,18 @@ test("Dienstzeitanzeige folgt dem Serverimpuls und behält ihren Platz", async (
     });
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await expect(control).toHaveAttribute("title", /Tab im Hintergrund/);
+  await expect(popup).toContainText(/Tab im Hintergrund/);
   await page.clock.fastForward(16000);
   await expect(bar).toHaveJSProperty("value", 0);
   await page.evaluate(() => {
     Reflect.deleteProperty(document, "visibilityState");
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await expect(control).toHaveAttribute("title", /Nächster Dienstzeit-Coin/);
+  await expect(popup).toContainText(/Nächster Dienstzeit-Coin/);
   await page.evaluate(() =>
     document.documentElement.setAttribute("data-tafeln", "off"),
   );
-  await expect(control).toHaveAttribute("title", /Tafeln ausgeschaltet/);
+  await expect(popup).toContainText(/Tafeln ausgeschaltet/);
   await page.clock.runFor(16000);
   await expect(bar).toHaveJSProperty("value", 0);
 });
@@ -401,4 +430,39 @@ test("Eigene 24-h-Tafel gestalten und zusammen mit der Rangliste auf den Desktop
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("Eine neue Norm löst sofort Coin-Flug und Kontoabgleich aus", async ({
+  page,
+  isMobile,
+}) => {
+  if (!isMobile) await page.setViewportSize({ width: 1920, height: 1080 });
+  await loginAsGrill(page, isMobile);
+  await page.goto("/neu");
+  const accountUrl = "/api/coins/profiles/grill";
+  const before = await (await page.request.get(accountUrl)).json();
+  const control = page.getByRole("button", { name: /^Kontostand/ });
+  await expect(control).toHaveAccessibleName(
+    `Kontostand ${before.balance} Coins`,
+  );
+  await page.getByLabel("Titel der Norm").fill("Norm für den Coin-Flug");
+  await page.getByRole("button", { name: /Norm anlegen.*ID vergeben/ }).click();
+  if (!isMobile) {
+    await expect
+      .poll(() =>
+        control
+          .locator(".coin-flight")
+          .first()
+          .evaluate((el) => el.getAnimations().length),
+      )
+      .toBe(1);
+  }
+  await expect(control.getByRole("status")).toHaveText("+30");
+  const after = await (await page.request.get(accountUrl)).json();
+  expect(after.statement[0]).toMatchObject({ kind: "norm", amount: 30 });
+  expect(after.balance).toBe(before.balance + 30);
+  await expect(control).toHaveAccessibleName(
+    `Kontostand ${after.balance} Coins`,
+  );
+  await expect(control).toContainText(String(after.balance));
 });
