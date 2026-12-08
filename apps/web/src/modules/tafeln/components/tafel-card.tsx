@@ -1,3 +1,4 @@
+import { Trophy } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "../../../ui";
@@ -17,6 +18,7 @@ import {
   TruckPictogram,
 } from "../icons";
 import { useTafeln } from "../state";
+import { renderCustomTafelContent } from "./tafel-preview";
 
 export interface TafelCardProps {
   entry: TafelEntry;
@@ -33,7 +35,64 @@ export interface TafelCardProps {
 function renderInnerContent(entry: TafelEntry): {
   className: string;
   body: ReactNode;
+  attrs?: Record<string, string>;
 } {
+  if ("kind" in entry) {
+    if (entry.kind === "custom") {
+      const rendered = renderCustomTafelContent({
+        format: entry.format,
+        text: entry.text,
+        buyerName: entry.buyerName,
+        design: entry.design,
+      });
+      return {
+        ...rendered,
+        attrs: {
+          "data-tafel-kind": "custom",
+          "data-tafel-format": entry.format,
+          "data-tafel-color": entry.design.color,
+          "data-tafel-pattern": entry.design.pattern,
+          "data-tafel-icon": entry.design.icon,
+        },
+      };
+    }
+
+    return {
+      className: "tafel tafel--neon tafel--ranking tafel--stack",
+      attrs: {
+        "data-tafel-kind": "ranking",
+        "data-tafel-format": entry.format,
+      },
+      body: (
+        <>
+          <span className="tafel__head">
+            <span className="tafel__kicker">{entry.kicker}</span>
+            <Trophy
+              className="tafel-ranking__trophy"
+              strokeWidth={2.25}
+              aria-hidden="true"
+            />
+          </span>
+          <span className="tafel-ranking__title">{entry.title}</span>
+          <ol className="tafel-ranking__list">
+            {entry.rows.slice(0, 5).map((row) => (
+              <li
+                key={`${row.rank}-${row.slug ?? row.name}`}
+                className="tafel-ranking__row"
+              >
+                <span className="tafel-ranking__rank">#{row.rank}</span>
+                <span className="tafel-ranking__name">{row.name}</span>
+                <span className="tafel-ranking__value">{row.value}</span>
+              </li>
+            ))}
+          </ol>
+          {entry.href && (
+            <span className="tafel__kicker">Alle Stände ansehen →</span>
+          )}
+        </>
+      ),
+    };
+  }
   switch (entry.id) {
     case "lkw":
       return {
@@ -320,7 +379,7 @@ export function TafelCard({
 }: TafelCardProps) {
   const { copyBlueprint, reducedMotion } = useTafeln();
   const displayEntry = resolveTafelEntryOrFallback(entry);
-  const { className, body } = renderInnerContent(displayEntry);
+  const { className, body, attrs } = renderInnerContent(displayEntry);
 
   const overlays = (
     <>
@@ -376,6 +435,7 @@ export function TafelCard({
         to={href}
         className={className}
         data-tafel-id={displayEntry.id}
+        {...attrs}
         onClick={onInteract}
       >
         {body}
@@ -385,7 +445,7 @@ export function TafelCard({
   }
 
   return (
-    <div className={className} data-tafel-id={displayEntry.id}>
+    <div className={className} data-tafel-id={displayEntry.id} {...attrs}>
       {body}
       {overlays}
     </div>

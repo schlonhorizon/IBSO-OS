@@ -1,4 +1,4 @@
-import type { TafelDataSnapshot } from "@ibso/shared";
+import type { ContributedTafel, TafelDataSnapshot } from "@ibso/shared";
 import { useQuery } from "@tanstack/react-query";
 import {
   createContext,
@@ -9,9 +9,14 @@ import {
   useMemo,
   useState,
 } from "react";
+import {
+  useRegisterTafelPreview,
+  useTafelContributions,
+} from "../../core/tafel-slot";
 import { useOptionalToast } from "../../ui";
 import { EMPTY_TAFEL_DATA, fetchTafelData } from "./api";
 import { DEFAULT_AVAILABLE_ROUTES } from "./catalog";
+import { TafelCustomPreview } from "./components/tafel-preview";
 
 export const TAFELN_STORAGE_KEY = "ibso.tafeln";
 export const TAFELN_VISIT_MODAL_KEY = "ibso.tafel.einblendung";
@@ -131,6 +136,7 @@ export interface TafelnContextValue {
   isWide: boolean;
   reducedMotion: boolean;
   data: TafelDataSnapshot;
+  contributions: readonly ContributedTafel[];
   availableRoutes: ReadonlySet<string>;
   copyBlueprint: (text: string) => Promise<void>;
 }
@@ -142,6 +148,7 @@ export interface TafelnProviderProps {
   availableRoutes?: ReadonlySet<string>;
   initialEnabled?: boolean;
   initialData?: TafelDataSnapshot;
+  initialContributions?: readonly ContributedTafel[];
 }
 
 export function TafelnProvider({
@@ -149,6 +156,7 @@ export function TafelnProvider({
   availableRoutes,
   initialEnabled,
   initialData,
+  initialContributions,
 }: TafelnProviderProps) {
   const [enabled, setEnabledState] = useState<boolean>(
     () => initialEnabled ?? readTafelnEnabled(),
@@ -156,6 +164,9 @@ export function TafelnProvider({
   const isWide = useMediaMatch(WIDE_VIEWPORT_QUERY, false);
   const reducedMotion = useMediaMatch(REDUCED_MOTION_QUERY, false);
   const toastCtx = useOptionalToast();
+  const slotContributions = useTafelContributions();
+
+  useRegisterTafelPreview(TafelCustomPreview);
 
   useEffect(() => {
     applyTafelnAttribute(enabled);
@@ -214,6 +225,7 @@ export function TafelnProvider({
   );
 
   const resolvedAvailableRoutes = availableRoutes ?? DEFAULT_AVAILABLE_ROUTES;
+  const contributions = initialContributions ?? slotContributions;
 
   const value = useMemo<TafelnContextValue>(
     () => ({
@@ -223,6 +235,7 @@ export function TafelnProvider({
       isWide,
       reducedMotion,
       data,
+      contributions,
       availableRoutes: resolvedAvailableRoutes,
       copyBlueprint,
     }),
@@ -233,6 +246,7 @@ export function TafelnProvider({
       isWide,
       reducedMotion,
       data,
+      contributions,
       resolvedAvailableRoutes,
       copyBlueprint,
     ],
@@ -251,4 +265,8 @@ export function useTafeln(): TafelnContextValue {
     );
   }
   return context;
+}
+
+export function useOptionalTafeln(): TafelnContextValue | null {
+  return useContext(TafelnContext);
 }

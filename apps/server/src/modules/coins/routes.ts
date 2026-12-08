@@ -2,6 +2,7 @@ import { zValidator } from "@hono/zod-validator";
 import {
   adjustmentSchema,
   purchaseSchema,
+  tafelUpdateSchema,
   transferSchema,
   visibilitySchema,
 } from "@ibso/shared";
@@ -19,6 +20,7 @@ import {
   readShop,
   reportVisibility,
   transferCoins,
+  updateSpotlightTafel,
 } from "./service.ts";
 
 function validateJson<T extends Parameters<typeof zValidator>[1]>(schema: T) {
@@ -57,8 +59,22 @@ export const router = new Hono<AppEnv>()
         c.req.param("itemId"),
         body.text,
         body.personalization,
+        body.design,
       ),
       201,
+    );
+  })
+  .put("/inventory/:id/tafel", validateJson(tafelUpdateSchema), (c) => {
+    const id = Number(c.req.param("id"));
+    if (!Number.isSafeInteger(id) || id < 1) {
+      return c.json(
+        authError("invalid_input", "Ungültiger Inventareintrag."),
+        400,
+      );
+    }
+    const { text, design } = c.req.valid("json");
+    return c.json(
+      updateSpotlightTafel(c.var.db, c.var.profile.id, id, text, design),
     );
   })
   .post("/inventory/:id/equip", (c) => {

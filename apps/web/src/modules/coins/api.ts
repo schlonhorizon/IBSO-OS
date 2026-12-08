@@ -2,6 +2,7 @@ import type { AppType } from "@ibso/server";
 import {
   type PersonalValues,
   type SessionProfile,
+  type TafelDesign,
   teamMemberSchema,
   teamNormSchema,
 } from "@ibso/shared";
@@ -71,12 +72,20 @@ export async function purchase(
   itemId: string,
   text?: string,
   personalization?: PersonalValues,
+  design?: TafelDesign,
 ) {
   const trimmed = text?.trim();
-  const payload: { text?: string; personalization?: PersonalValues } = {};
+  const payload: {
+    text?: string;
+    personalization?: PersonalValues;
+    design?: TafelDesign;
+  } = {};
   if (trimmed) payload.text = trimmed;
   if (personalization && Object.keys(personalization).length > 0) {
     payload.personalization = personalization;
+  }
+  if (design) {
+    payload.design = design;
   }
   const response = await coins.shop[":itemId"].$post({
     param: { itemId },
@@ -90,6 +99,27 @@ export async function purchase(
       ),
     );
   }
+  return response.json();
+}
+
+export async function updateTafel(
+  id: number,
+  text: string,
+  design: TafelDesign,
+) {
+  const response = await coins.inventory[":id"].tafel.$put({
+    param: { id: String(id) },
+    json: { text, design },
+  });
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(
+        response,
+        "Die Tafel konnte nicht gespeichert werden.",
+      ),
+    );
+  }
+  return response.json();
 }
 
 export async function equip(id: number) {
@@ -179,15 +209,15 @@ export async function fetchProfileDossier(slug: string) {
   return parsed.success ? parsed.data : null;
 }
 
-export function useCoinMutation<T = void>(
-  mutationFn: (input: T) => Promise<void>,
-  onSuccess?: () => void,
+export function useCoinMutation<T = void, R = unknown>(
+  mutationFn: (input: T) => Promise<R>,
+  onSuccess?: (result: R) => void,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: async () => {
-      onSuccess?.();
+    onSuccess: async (result) => {
+      onSuccess?.(result);
       await queryClient.invalidateQueries({ queryKey: coinKeys.all });
     },
   });

@@ -202,11 +202,33 @@ const catalog = [
     ],
   },
   {
+    id: "tafel-s",
+    name: "Eigene Tafel (Format S)",
+    description:
+      "Deine gestaltete Durchsage auf dem oberen Mastplatz (Format S) für 24 Stunden.",
+    price: coinRules.prices["tafel-s"],
+    kind: "spotlight",
+    value: "s",
+    personal: null,
+  },
+  {
     id: "spotlight",
-    name: "Eigene Tafel",
-    description: "Dein Text auf einer IBSO-Tafel für 24 Stunden.",
+    name: "Eigene Tafel (Format M)",
+    description:
+      "Deine gestaltete Durchsage auf dem mittleren Mastplatz (Format M) für 24 Stunden.",
     price: coinRules.prices.spotlight,
     kind: "spotlight",
+    value: "m",
+    personal: null,
+  },
+  {
+    id: "tafel-l",
+    name: "Eigene Tafel (Format L)",
+    description:
+      "Deine gestaltete Großtafel auf dem großen Mastplatz (Format L) für 24 Stunden.",
+    price: coinRules.prices["tafel-l"],
+    kind: "spotlight",
+    value: "l",
     personal: null,
   },
 ] as const satisfies readonly (typeof shopItems.$inferInsert)[];

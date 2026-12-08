@@ -147,22 +147,68 @@
   height: auto;
 }
 
-/* ---------- Aktive 24-h-Tafel unter der Kopfleiste ---------- */
-.coin-spotlight-strip {
-  border-bottom: var(--border) solid var(--orange);
-  background: var(--black);
-  color: var(--white);
+/* ---------- Gestaltungsdialog für 24-h-Tafeln ---------- */
+.coin-tafel-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: var(--space-1);
 }
 
-.coin-spotlight-strip__inner {
-  display: flex;
-  flex-wrap: wrap;
+.coin-tafel-swatch {
+  display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-1) var(--space-2);
-  max-width: var(--content-width);
-  margin-inline: auto;
-  padding: var(--space-1) var(--space-3);
+  gap: var(--space-1);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-mid) solid var(--strong);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.coin-tafel-swatch--active {
+  outline: var(--border) solid var(--blue);
+  outline-offset: var(--border-mid);
+  box-shadow: var(--shadow-hard);
+}
+
+.coin-tafel-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.coin-tafel-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-mid) solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.coin-tafel-choice:hover {
+  background: var(--hover);
+  border-color: var(--strong);
+}
+
+.coin-tafel-choice--active {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: var(--on-orange);
+  box-shadow: var(--shadow-hard);
 }
 
 /* ---------- Konfetti-Effekt beim nächsten Login ---------- */
@@ -352,7 +398,6 @@
   .tafel-mast,
   .tafel-laufband,
   .tafel-einblendung,
-  .coin-spotlight-strip,
   .coin-print-controls,
   .coin-confetti-overlay {
     /* biome-ignore lint/complexity/noImportantStyles: Blendet Shell-Elemente beim Ausdrucken zuverlässig aus */

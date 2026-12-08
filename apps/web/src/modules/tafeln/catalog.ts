@@ -1,11 +1,16 @@
 import type {
+  ContributedRankingRow,
+  ContributedTafel,
+  TafelCustomColor,
   TafelDataSnapshot,
+  TafelDesign,
+  TafelFormat,
   TafelNorm,
   TafelProfile,
   TafelSeries,
 } from "@ibso/shared";
 
-export type TafelFormat = "s" | "m" | "l";
+export type { TafelFormat };
 
 export type TafelSlotKey =
   | "left-s"
@@ -32,6 +37,8 @@ export type TafelId =
   | "meldung"
   | "stempel"
   | "ueberstunden";
+
+export type TafelEntryId = TafelId | `contrib:${string}`;
 
 export type TafelTone =
   | "green"
@@ -191,10 +198,34 @@ export type TafelEntry =
     }
   | { id: "meldung"; format: "l"; tone: "alert"; isData: false }
   | { id: "stempel"; format: "l"; tone: "stamp"; isData: false; href?: string }
-  | { id: "ueberstunden"; format: "l"; tone: "dusk"; isData: false };
+  | { id: "ueberstunden"; format: "l"; tone: "dusk"; isData: false }
+  | {
+      id: `contrib:${string}`;
+      kind: "custom";
+      format: TafelFormat;
+      tone: TafelTone;
+      isData: true;
+      text: string;
+      buyerName: string;
+      buyerSlug?: string;
+      design: TafelDesign;
+      expiresAt: string;
+      href?: string;
+    }
+  | {
+      id: `contrib:${string}`;
+      kind: "ranking";
+      format: TafelFormat;
+      tone: TafelTone;
+      isData: true;
+      kicker: string;
+      title: string;
+      rows: readonly ContributedRankingRow[];
+      href?: string;
+    };
 
 export interface LaufbandItem {
-  id: TafelId;
+  id: TafelEntryId;
   tone: TafelTone;
   kicker?: string;
   text: string;
@@ -202,6 +233,29 @@ export interface LaufbandItem {
   href?: string;
   copyText?: string;
   title?: string;
+}
+
+export function customColorToTone(color: TafelCustomColor): TafelTone {
+  return color === "blue" ? "accent" : color;
+}
+
+export function isContributionActive(
+  contribution: ContributedTafel,
+  nowMs: number,
+): boolean {
+  if (contribution.kind === "custom") {
+    const expiresMs = Date.parse(contribution.expiresAt);
+    return (
+      contribution.text.trim().length > 0 &&
+      contribution.buyerName.trim().length > 0 &&
+      Number.isFinite(expiresMs) &&
+      expiresMs > nowMs
+    );
+  }
+  return (
+    contribution.rows.length > 0 &&
+    contribution.rows.some((row) => row.name.trim().length > 0)
+  );
 }
 
 export function groupOf(code: number): number {
@@ -404,6 +458,7 @@ export interface BuildCatalogOptions {
   now?: Date;
   pickSeriesIndex?: (length: number) => number;
   availableRoutes?: ReadonlySet<string>;
+  contributions?: readonly ContributedTafel[];
 }
 
 export function buildTafelnByFormat(
@@ -516,7 +571,75 @@ export function buildTafelnByFormat(
     { id: "ueberstunden", format: "l", tone: "dusk", isData: false },
   ];
 
-  return { s, m, l };
+  const byFormat: Record<TafelFormat, TafelEntry[]> = { s, m, l };
+
+  if (options.contributions && options.contributions.length > 0) {
+    const nowMs = (options.now ?? new Date()).getTime();
+    const customByFormat: Record<TafelFormat, TafelEntry[]> = {
+      s: [],
+      m: [],
+      l: [],
+    };
+    const rankingByFormat: Record<TafelFormat, TafelEntry[]> = {
+      s: [],
+      m: [],
+      l: [],
+    };
+    const seenIds = new Set<string>();
+
+    for (const item of options.contributions) {
+      if (!isContributionActive(item, nowMs)) {
+        continue;
+      }
+      const entryId: `contrib:${string}` = `contrib:${item.id}`;
+      if (seenIds.has(entryId)) {
+        continue;
+      }
+      seenIds.add(entryId);
+      const href =
+        item.href && isRouteAvailable(item.href, availableRoutes)
+          ? item.href
+          : undefined;
+
+      if (item.kind === "custom") {
+        customByFormat[item.format].push({
+          id: entryId,
+          kind: "custom",
+          format: item.format,
+          tone: customColorToTone(item.design.color),
+          isData: true,
+          text: item.text.trim(),
+          buyerName: item.buyerName.trim(),
+          buyerSlug: item.buyerSlug,
+          design: item.design,
+          expiresAt: item.expiresAt,
+          href,
+        });
+      } else {
+        rankingByFormat[item.format].push({
+          id: entryId,
+          kind: "ranking",
+          format: item.format,
+          tone: "neon",
+          isData: true,
+          kicker: item.kicker.trim() || "Rangliste",
+          title: item.title.trim() || "Rangliste",
+          rows: item.rows,
+          href,
+        });
+      }
+    }
+
+    for (const format of ["s", "m", "l"] as const) {
+      byFormat[format] = [
+        ...customByFormat[format],
+        ...rankingByFormat[format],
+        ...byFormat[format],
+      ];
+    }
+  }
+
+  return byFormat;
 }
 
 export const STATIC_FALLBACK_BY_FORMAT: Record<TafelFormat, TafelEntry> = {
@@ -525,9 +648,27 @@ export const STATIC_FALLBACK_BY_FORMAT: Record<TafelFormat, TafelEntry> = {
   l: { id: "arbeit", format: "l", tone: "dots", isData: false },
 };
 
-export function hasTafelEntryData(entry: TafelEntry): boolean {
+export function hasTafelEntryData(
+  entry: TafelEntry,
+  nowMs: number = Date.now(),
+): boolean {
   if (!entry.isData) {
     return true;
+  }
+  if ("kind" in entry) {
+    if (entry.kind === "custom") {
+      const expiresMs = Date.parse(entry.expiresAt);
+      return (
+        entry.text.trim().length > 0 &&
+        entry.buyerName.trim().length > 0 &&
+        Number.isFinite(expiresMs) &&
+        expiresMs > nowMs
+      );
+    }
+    return (
+      entry.rows.length > 0 &&
+      entry.rows.some((row) => row.name.trim().length > 0)
+    );
   }
   switch (entry.id) {
     case "fresh":
@@ -549,9 +690,10 @@ export function hasTafelEntryData(entry: TafelEntry): boolean {
 export function resolveTafelEntryOrFallback(
   entry: TafelEntry,
   formatPool?: readonly TafelEntry[],
-  partnerId: TafelId | null = null,
+  partnerId: TafelEntryId | null = null,
+  nowMs: number = Date.now(),
 ): TafelEntry {
-  if (hasTafelEntryData(entry)) {
+  if (hasTafelEntryData(entry, nowMs)) {
     return entry;
   }
   const staticCandidates = (formatPool ?? []).filter(
@@ -566,8 +708,8 @@ export function resolveTafelEntryOrFallback(
 export function selectTafelForSlot(
   list: readonly TafelEntry[],
   step: number,
-  partnerId: TafelId | null,
-  currentId: TafelId | null = null,
+  partnerId: TafelEntryId | null,
+  currentId: TafelEntryId | null = null,
 ): TafelEntry | null {
   if (list.length === 0) {
     return null;
@@ -598,6 +740,28 @@ export function selectTafelForSlot(
 }
 
 export function toLaufbandItem(entry: TafelEntry): LaufbandItem {
+  if ("kind" in entry) {
+    if (entry.kind === "custom") {
+      return {
+        id: entry.id,
+        tone: entry.tone,
+        kicker: entry.buyerName,
+        text: entry.text,
+        href: entry.href,
+      };
+    }
+    const summary = entry.rows
+      .slice(0, 3)
+      .map((row) => `#${row.rank} ${row.name} (${row.value})`)
+      .join(" · ");
+    return {
+      id: entry.id,
+      tone: entry.tone,
+      kicker: entry.kicker,
+      text: entry.href ? `${summary} →` : summary,
+      href: entry.href,
+    };
+  }
   switch (entry.id) {
     case "lkw":
       return {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tafelDesignSchema, tafelTextSchema } from "./tafeln.ts";
 
 export const coinRules = {
   startingBalance: 0,
@@ -26,7 +27,9 @@ export const coinRules = {
     "name-orange": 32,
     "name-green": 32,
     employee: 75,
+    "tafel-s": 60,
     spotlight: 100,
+    "tafel-l": 150,
   },
   visibilityPulseMs: 15_000,
   visibilityMaxGapMs: 25_000,
@@ -138,16 +141,17 @@ export function defaultPersonalValues(
   return values;
 }
 
-const spotlightText = z
-  .string()
-  .trim()
-  .min(1, "Bitte gib einen Text für deine Tafel ein.")
-  .max(160, "Der Tafeltext darf höchstens 160 Zeichen lang sein.");
-
 export const purchaseSchema = z.object({
-  text: spotlightText.optional(),
+  text: tafelTextSchema.optional(),
+  design: tafelDesignSchema.optional(),
   personalization: personalizationSchema.optional(),
 });
+
+export const tafelUpdateSchema = z.object({
+  text: tafelTextSchema,
+  design: tafelDesignSchema,
+});
+export type TafelUpdateInput = z.input<typeof tafelUpdateSchema>;
 
 export const transferSchema = z.object({
   amount: z

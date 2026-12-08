@@ -1,13 +1,20 @@
 // @vitest-environment jsdom
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { TafelDataSnapshot } from "@ibso/shared";
+import {
+  type ContributedTafel,
+  type TafelCustomColor,
+  type TafelDataSnapshot,
+  tafelCustomColors,
+  tafelCustomPatterns,
+} from "@ibso/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TafelSlotProvider } from "../../core/tafel-slot";
 import { ToastProvider } from "../../ui";
 import { EMPTY_TAFEL_DATA } from "./api";
 import { buildTafelnByFormat } from "./catalog";
@@ -177,7 +184,12 @@ function mockMatchMedia(options: { wide: boolean; reducedMotion: boolean }) {
 
 function renderHarness(
   container: HTMLElement,
-  props: { initialData?: TafelDataSnapshot; initialEnabled?: boolean } = {},
+  props: {
+    initialData?: TafelDataSnapshot;
+    initialEnabled?: boolean;
+    initialContributions?: readonly ContributedTafel[];
+    availableRoutes?: ReadonlySet<string>;
+  } = {},
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -188,15 +200,19 @@ function renderHarness(
       <MemoryRouter>
         <QueryClientProvider client={client}>
           <ToastProvider>
-            <TafelnProvider
-              initialData={props.initialData ?? FULL_DATA}
-              initialEnabled={props.initialEnabled}
-            >
-              <TafelToggle />
-              <TafelLaufband />
-              <TafelMasten />
-              <TafelEinblendung />
-            </TafelnProvider>
+            <TafelSlotProvider>
+              <TafelnProvider
+                initialData={props.initialData ?? FULL_DATA}
+                initialEnabled={props.initialEnabled}
+                initialContributions={props.initialContributions}
+                availableRoutes={props.availableRoutes}
+              >
+                <TafelToggle />
+                <TafelLaufband />
+                <TafelMasten />
+                <TafelEinblendung />
+              </TafelnProvider>
+            </TafelSlotProvider>
           </ToastProvider>
         </QueryClientProvider>
       </MemoryRouter>,
@@ -1065,5 +1081,259 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
     expect(cssClean.slice(desktopMediaIdx, desktopMediaIdx + 140)).toContain(
       "display: none",
     );
+  });
+
+  it("zeigt beigesteuerte 24-h-Tafeln (Format S/M/L) und die Rangliste auf den Masten und entfernt abgelaufene Tafeln nach 24 h", () => {
+    mockMatchMedia({ wide: true, reducedMotion: false });
+    const startMs = Date.parse("2026-12-08T10:00:00.000Z");
+    vi.setSystemTime(startMs);
+
+    const contributions: ContributedTafel[] = [
+      {
+        kind: "custom",
+        id: "coins:tafel:11",
+        format: "m",
+        text: "Baustelle Sektor 4 <script>alert(1)</script>",
+        buyerName: "Tom",
+        design: { color: "blueprint", pattern: "grid", icon: "rocket" },
+        expiresAt: new Date(startMs + 24 * 60 * 60 * 1000).toISOString(),
+        href: "/muenztafel",
+      },
+      {
+        kind: "ranking",
+        id: "coins:rangliste",
+        format: "l",
+        kicker: "Münztafel",
+        title: "Coin-Rangliste",
+        rows: [
+          { rank: 1, name: "Grill", value: "180 Coins", slug: "grill" },
+          { rank: 2, name: "Tom", value: "90 Coins", slug: "tom" },
+        ],
+        href: "/muenztafel",
+      },
+    ];
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = renderHarness(container, {
+      initialData: EMPTY_TAFEL_DATA,
+      initialContributions: contributions,
+      availableRoutes: new Set(["/", "/ui", "/muenztafel"]),
+    });
+
+    try {
+      const mSlot = container.querySelector('[data-tafel-slot="left-m"]');
+      expect(mSlot?.textContent).toContain("Baustelle Sektor 4");
+      expect(mSlot?.textContent).toContain("Von Tom");
+      expect(mSlot?.innerHTML).not.toContain("<script>alert(1)</script>");
+      expect(mSlot?.innerHTML).toContain(
+        "&lt;script&gt;alert(1)&lt;/script&gt;",
+      );
+      expect(
+        mSlot?.querySelector('[data-tafel-color="blueprint"]'),
+      ).not.toBeNull();
+      expect(
+        mSlot?.querySelector('[data-tafel-pattern="grid"]'),
+      ).not.toBeNull();
+
+      const lSlot = container.querySelector('[data-tafel-slot="left-l"]');
+      expect(lSlot?.textContent).toContain("Coin-Rangliste");
+      const rows = Array.from(
+        lSlot?.querySelectorAll(".tafel-ranking__row") ?? [],
+      ).map((el) => el.textContent);
+      expect(rows).toEqual(["#1Grill180 Coins", "#2Tom90 Coins"]);
+
+      // Simulierte Zeit über die 24 Stunden vorspulen -> 24-h-Tafel verschwindet von selbst
+      act(() => {
+        vi.advanceTimersByTime(24 * 60 * 60 * 1000 + 1_000);
+      });
+
+      expect(container.textContent).not.toContain("Baustelle Sektor 4");
+      expect(
+        container.querySelector('[data-tafel-id="contrib:coins:tafel:11"]'),
+      ).toBeNull();
+    } finally {
+      act(() => root.unmount());
+    }
+  });
+
+  it("entfernt abgelaufene 24-h-Tafeln auch bei prefers-reduced-motion von selbst", () => {
+    mockMatchMedia({ wide: true, reducedMotion: true });
+    const startMs = Date.parse("2026-12-08T10:00:00.000Z");
+    vi.setSystemTime(startMs);
+
+    const contributions: ContributedTafel[] = [
+      {
+        kind: "custom",
+        id: "coins:tafel:22",
+        format: "s",
+        text: "Ruhige S-Tafel",
+        buyerName: "Tom",
+        design: { color: "yellow", pattern: "solid", icon: "bell" },
+        expiresAt: new Date(startMs + 60_000).toISOString(),
+      },
+    ];
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = renderHarness(container, {
+      initialData: EMPTY_TAFEL_DATA,
+      initialContributions: contributions,
+    });
+
+    try {
+      expect(container.textContent).toContain("Ruhige S-Tafel");
+      act(() => {
+        vi.advanceTimersByTime(61_000);
+      });
+      expect(container.textContent).not.toContain("Ruhige S-Tafel");
+    } finally {
+      act(() => root.unmount());
+    }
+  });
+
+  it("erfüllt WCAG AA (>= 4,5:1) für alle 10 gestaltbaren Farbwelten über alle Muster (inkl. Raster-Kreuzungen) und Ranglisten-Tafel", () => {
+    const css = readFileSync(
+      resolve(import.meta.dirname, "tafeln.css"),
+      "utf8",
+    );
+    const vars = parseTafelWorldVars(css);
+    const getHex = (token: string) => {
+      const value = vars[token];
+      if (!value) {
+        throw new Error(`Token ${token} fehlt in .tafel-world`);
+      }
+      return value;
+    };
+
+    const customSpec: Record<
+      TafelCustomColor,
+      { bg: string; ink: string; pattern: string }
+    > = {
+      orange: {
+        bg: "--tafel-bg-orange",
+        ink: "--tafel-ink-dark",
+        pattern: "--tafel-pattern-light-strong",
+      },
+      neon: {
+        bg: "--tafel-bg-neon",
+        ink: "--tafel-bg-paper",
+        pattern: "--tafel-pattern-light",
+      },
+      green: {
+        bg: "--tafel-bg-green",
+        ink: "--tafel-ink-dark",
+        pattern: "--tafel-pattern-dark",
+      },
+      yellow: {
+        bg: "--tafel-bg-yellow",
+        ink: "--tafel-ink-dark",
+        pattern: "--tafel-pattern-dark",
+      },
+      blue: {
+        bg: "--tafel-bg-accent",
+        ink: "--tafel-ink-dark",
+        pattern: "--tafel-pattern-light-strong",
+      },
+      blueprint: {
+        bg: "--tafel-bg-blueprint",
+        ink: "--tafel-ink-light",
+        pattern: "--tafel-pattern-light",
+      },
+      alert: {
+        bg: "--tafel-bg-alert",
+        ink: "--tafel-ink-light",
+        pattern: "--tafel-pattern-dark-strong",
+      },
+      dusk: {
+        bg: "--tafel-bg-dusk",
+        ink: "--tafel-ink-light",
+        pattern: "--tafel-pattern-light",
+      },
+      paper: {
+        bg: "--tafel-bg-paper",
+        ink: "--tafel-ink-dark",
+        pattern: "--tafel-pattern-dark",
+      },
+      pink: {
+        bg: "--tafel-bg-pink",
+        ink: "--tafel-ink-dark",
+        pattern: "--tafel-pattern-dark",
+      },
+    };
+
+    for (const color of tafelCustomColors) {
+      const spec = customSpec[color];
+      const bgHex = getHex(spec.bg);
+      const inkHex = getHex(spec.ink);
+      const singleLayerBg = blendToken(getHex(spec.pattern), bgHex);
+      const crossLayerBg = blendToken(getHex(spec.pattern), singleLayerBg);
+
+      expect(
+        contrastRatio(inkHex, bgHex),
+        `custom ${color} solid`,
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(inkHex, singleLayerBg),
+        `custom ${color} single pattern`,
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(inkHex, crossLayerBg),
+        `custom ${color} cross pattern (grid/truss)`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+
+    // Alle Musterklassen sind in tafeln.css definiert
+    for (const pattern of tafelCustomPatterns) {
+      expect(css).toContain(`.tafel-pattern--${pattern}::before`);
+    }
+
+    // Ranglisten-Zeilen auf Neon-Schwarz
+    const rankRowBg = blendToken(
+      getHex("--tafel-rank-row-bg"),
+      getHex("--tafel-bg-neon"),
+    );
+    expect(
+      contrastRatio(getHex("--tafel-bg-paper"), rankRowBg),
+      "rangliste: Name auf Zeile",
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(getHex("--tafel-neon"), rankRowBg),
+      "rangliste: Wert/Rang auf Zeile",
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("wahrt strikte Modultrennung: keine Importe zwischen tafeln und coins", () => {
+    const tafelnDir = import.meta.dirname;
+    const coinsDir = resolve(tafelnDir, "../coins");
+
+    const collectSources = (dir: string): string[] => {
+      const result: string[] = [];
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = resolve(dir, entry.name);
+        if (entry.isDirectory()) {
+          result.push(...collectSources(full));
+        } else if (
+          /\.(ts|tsx|css)$/.test(entry.name) &&
+          !/\.test\./.test(entry.name)
+        ) {
+          result.push(full);
+        }
+      }
+      return result;
+    };
+
+    for (const file of collectSources(tafelnDir)) {
+      const content = readFileSync(file, "utf8");
+      expect(content, `${file} darf coins nicht importieren`).not.toMatch(
+        /from\s+["'][^"']*\/coins(?:\/|["'])/,
+      );
+    }
+    for (const file of collectSources(coinsDir)) {
+      const content = readFileSync(file, "utf8");
+      expect(content, `${file} darf tafeln nicht importieren`).not.toMatch(
+        /from\s+["'][^"']*\/tafeln(?:\/|["'])/,
+      );
+    }
   });
 });

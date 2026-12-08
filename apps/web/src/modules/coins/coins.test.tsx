@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import type { SessionProfile } from "@ibso/shared";
+import { defaultTafelDesign, type SessionProfile } from "@ibso/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -19,6 +19,7 @@ import { buildPersonalizedSvg, escapeSvgText } from "./graphics";
 import { PrintDocumentPage } from "./print";
 import { applyCosmeticsToDom } from "./runtime";
 import { assetUrl, ShopPage } from "./shop";
+import { TafelEditorDialog } from "./tafel-editor";
 
 const SAMPLE_SESSION: SessionProfile = {
   id: 1,
@@ -173,6 +174,9 @@ const SAMPLE_SHOP: ShopData = {
       value: "bronze",
       personal: null,
       owned: false,
+      ownedEntryId: null,
+      ownedText: null,
+      ownedExpiresAt: null,
       ownedPersonalization: null,
     },
     {
@@ -184,17 +188,23 @@ const SAMPLE_SHOP: ShopData = {
       value: "pruefplakette.png",
       personal: null,
       owned: true,
+      ownedEntryId: 9,
+      ownedText: null,
+      ownedExpiresAt: null,
       ownedPersonalization: null,
     },
     {
       id: "spotlight",
-      name: "Eigene Tafel",
+      name: "Eigene Tafel (Format M)",
       description: "Dein Text auf einer IBSO-Tafel für 24 Stunden.",
       price: 100,
       kind: "spotlight",
-      value: null,
+      value: "m",
       personal: null,
       owned: false,
+      ownedEntryId: null,
+      ownedText: null,
+      ownedExpiresAt: null,
       ownedPersonalization: null,
     },
   ],
@@ -226,6 +236,8 @@ const SAMPLE_BOARD: Board = {
       slug: "tom",
       text: "Norm 1101 gilt ab sofort im gesamten Sektor!",
       expiresAt: "2026-12-08T12:00:00.000Z",
+      format: "m",
+      design: defaultTafelDesign,
     },
   ],
   cosmetics: [
@@ -460,6 +472,9 @@ describe("Web-Modul Coins & Shop", () => {
             },
           ],
           owned: false,
+          ownedEntryId: null,
+          ownedText: null,
+          ownedExpiresAt: null,
           ownedPersonalization: null,
         },
         {
@@ -479,6 +494,9 @@ describe("Web-Modul Coins & Shop", () => {
             },
           ],
           owned: false,
+          ownedEntryId: null,
+          ownedText: null,
+          ownedExpiresAt: null,
           ownedPersonalization: null,
         },
       ],
@@ -679,6 +697,99 @@ it("öffnet im Feed den Dialog „Coins schicken“ und setzt die feste Schreibw
     });
 
     expect(onDraft).toHaveBeenCalledWith("@grill +20 Coins");
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+  }
+});
+
+it("aktualisiert die Live-Vorschau im Gestaltungsdialog und blockiert leere Texte", async () => {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  const client = makeClient();
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+
+  try {
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <ToastProvider>
+            <TafelEditorDialog
+              open
+              onOpenChange={() => {}}
+              entryId={7}
+              format="m"
+              buyerName="Tom"
+              initialText="Erste Durchsage"
+              initialDesign={defaultTafelDesign}
+              expiresAt="2026-12-09T12:00:00.000Z"
+            />
+          </ToastProvider>
+        </QueryClientProvider>,
+      );
+    });
+
+    const preview = document.body.querySelector("[data-tafel-preview]");
+    expect(preview).not.toBeNull();
+    expect(preview?.textContent).toContain("Erste Durchsage");
+    expect(preview?.getAttribute("data-tafel-color")).toBe("orange");
+
+    // Farbe auf Blaupause, Muster auf Raster, Symbol auf Rakete umschalten
+    await act(async () => {
+      document.body
+        .querySelector<HTMLButtonElement>(
+          '[data-tafel-color-option="blueprint"]',
+        )
+        ?.click();
+      document.body
+        .querySelector<HTMLButtonElement>('[data-tafel-pattern-option="grid"]')
+        ?.click();
+      document.body
+        .querySelector<HTMLButtonElement>('[data-tafel-icon-option="rocket"]')
+        ?.click();
+    });
+
+    expect(preview?.getAttribute("data-tafel-color")).toBe("blueprint");
+    expect(preview?.getAttribute("data-tafel-pattern")).toBe("grid");
+    expect(preview?.getAttribute("data-tafel-icon")).toBe("rocket");
+
+    // Text leeren -> Speichern-Knopf gesperrt
+    const input = document.body.querySelector<HTMLInputElement>("input");
+    const submitBtn = Array.from(document.body.querySelectorAll("button")).find(
+      (btn) => btn.textContent === "Gestaltung speichern",
+    );
+    expect(input).not.toBeNull();
+    expect(submitBtn?.disabled).toBe(false);
+
+    await act(async () => {
+      if (!input) return;
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set;
+      setter?.call(input, "   ");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(submitBtn?.disabled).toBe(true);
+
+    // Maskierung bei Sonderzeichen in Live-Vorschau
+    await act(async () => {
+      if (!input) return;
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set;
+      setter?.call(input, "<img src=x onerror=alert(1)>");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(preview?.innerHTML).toContain("&lt;img src=x onerror=alert(1)&gt;");
+    expect(preview?.innerHTML).not.toContain("<img ");
+    expect(submitBtn?.disabled).toBe(false);
   } finally {
     await act(async () => {
       root.unmount();
