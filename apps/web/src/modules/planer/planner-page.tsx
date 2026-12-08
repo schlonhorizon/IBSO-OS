@@ -23,7 +23,7 @@ export function PlannerPage() {
     queryFn: ({ signal }) => fetchProgress(signal),
   });
   const liveProgress = useMemo(
-    () => resolveProgress(query.data ?? []),
+    () => resolveProgress(query.data?.entries ?? []),
     [query.data],
   );
 
@@ -38,9 +38,13 @@ export function PlannerPage() {
           <TabsTrigger value="calculator">Rechner</TabsTrigger>
           <TabsTrigger value="plans">Pläne</TabsTrigger>
         </TabsList>
-        <TabsContent value="progress">
+        <TabsContent
+          value="progress"
+          forceMount
+          className="data-[state=inactive]:hidden"
+        >
           {query.data ? (
-            <ProgressPanel entries={query.data} />
+            <ProgressPanel progress={query.data} />
           ) : query.isPending ? (
             <LoadingState label="Fortschritt wird geladen …" />
           ) : (

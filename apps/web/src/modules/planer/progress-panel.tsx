@@ -1,9 +1,5 @@
 import { gameData } from "@ibso/shared/gamedata";
-import {
-  type ProgressCategory,
-  type ProgressEntry,
-  progressCatalog,
-} from "@ibso/shared/planer";
+import { type ProgressCategory, progressCatalog } from "@ibso/shared/planer";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Square } from "lucide-react";
 import { useId, useState } from "react";
@@ -17,9 +13,15 @@ import {
   Panel,
   PanelTitle,
 } from "../../ui";
-import { messageFor, progressKey, updateProgress } from "./api";
+import {
+  type GroupProgress,
+  messageFor,
+  progressKey,
+  updateProgress,
+} from "./api";
 import { normalizedSearch, progressName, researchTreeNames } from "./catalog";
 import { ChoiceField } from "./fields";
+import { SaveUploadPanel } from "./save-upload-panel";
 
 const categories = [
   ["hub", "HUB-Meilensteine"],
@@ -42,25 +44,29 @@ function entryDetail(category: ProgressCategory, id: string) {
   return researchTreeNames[schematic.researchTree] ?? "";
 }
 
-export function ProgressPanel({
-  entries,
-}: {
-  entries: readonly ProgressEntry[];
-}) {
+export function ProgressPanel({ progress }: { progress: GroupProgress }) {
+  const { entries, lastUpload } = progress;
   const [search, setSearch] = useState("");
   const searchId = useId();
   const client = useQueryClient();
   const mutation = useMutation({
     mutationFn: updateProgress,
     onSuccess: ({ entry }) => {
-      client.setQueryData(progressKey, (previous: ProgressEntry[] = []) => [
-        ...previous.filter(
-          (row) =>
-            row.category !== entry.category ||
-            (entry.category !== "phase" && row.gameId !== entry.gameId),
-        ),
-        entry,
-      ]);
+      client.setQueryData<GroupProgress>(
+        progressKey,
+        (previous) =>
+          previous && {
+            ...previous,
+            entries: [
+              ...previous.entries.filter(
+                (row) =>
+                  row.category !== entry.category ||
+                  (entry.category !== "phase" && row.gameId !== entry.gameId),
+              ),
+              entry,
+            ],
+          },
+      );
       return client.invalidateQueries({ queryKey: progressKey });
     },
   });
@@ -80,6 +86,7 @@ export function ProgressPanel({
 
   return (
     <div className="grid gap-[var(--space-2)]">
+      <SaveUploadPanel lastUpload={lastUpload} />
       <Panel
         accent="orange"
         className="grid gap-[var(--space-2)] p-[var(--space-2)]"

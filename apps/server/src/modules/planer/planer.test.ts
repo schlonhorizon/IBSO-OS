@@ -6,6 +6,7 @@ import {
   type ProgressChange,
   planTotals,
   resolveProgress,
+  type SaveImport,
   toPlanRequest,
   upgradePlanInput,
 } from "@ibso/shared/planer";
@@ -101,6 +102,147 @@ describe("Fabrikplaner-API", () => {
         error: { code: "session_required" },
       });
     }
+  });
+
+  it("verlangt für den Spielstandimport eine Profilsitzung ohne Browser-Passwort-Challenge", async () => {
+    const response = await app.request("/api/planer/progress/import", {
+      method: "POST",
+    });
+    expect(response.status).toBe(401);
+    expect(response.headers.has("www-authenticate")).toBe(false);
+    expect(await response.json()).toMatchObject({
+      error: { code: "session_required" },
+    });
+  });
+
+  it("übernimmt Spielstände als Mitglied, erhält manuelle Extras und gleicht sie auf Wunsch ab", async () => {
+    const { api, profile } = await login("grill");
+    const importPath = api.progress.import;
+    const extra = "Recipe_Alternate_Screw_C";
+    const fromSave = "Recipe_Alternate_Turbofuel_C";
+    const hub = "Schematic_6-1_C";
+    const mam = "Research_Sulfur_CompactedCoal_C";
+    const request: SaveImport = {
+      reconcile: false,
+      snapshot: {
+        sessionName: "Testfabrik",
+        playDurationSeconds: 100,
+        saveDateTime: "2026-12-07T00:13:24.542Z",
+        phase: "GP_Project_Assembly_Phase_2",
+        highestPurchasedTier: 6,
+        highestAvailableTier: 6,
+        hubMilestones: [hub],
+        mamNodes: [mam],
+        alternateRecipes: [fromSave],
+        hardDriveSchematics: ["Schematic_Alternate_TurboFuel_C"],
+      },
+    };
+    expect(profile.isAdmin).toBe(false);
+    expect(
+      (
+        await importPath.$post({
+          json: {
+            ...request,
+            snapshot: { ...request.snapshot, highestAvailableTier: 5 },
+          },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await change(api, {
+          category: "alternate",
+          gameId: extra,
+          enabled: true,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await change(api, { category: "hub", gameId: hub, enabled: false }))
+        .status,
+    ).toBe(200);
+
+    const first = await importPath.$post({ json: request });
+    expect(first.status).toBe(200);
+    if (first.status !== 200) throw new Error("Import fehlgeschlagen.");
+    const { entries, lastUpload } = await first.json();
+    expect(entries).toHaveLength(5);
+    expect(entries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          category: "phase",
+          gameId: request.snapshot.phase,
+          enabled: true,
+          source: "spielstand",
+        }),
+        expect.objectContaining({
+          gameId: hub,
+          enabled: true,
+          source: "spielstand",
+        }),
+        expect.objectContaining({
+          gameId: mam,
+          enabled: true,
+          source: "spielstand",
+        }),
+        expect.objectContaining({
+          gameId: fromSave,
+          enabled: true,
+          source: "spielstand",
+        }),
+        expect.objectContaining({
+          gameId: extra,
+          enabled: true,
+          source: "manuell",
+        }),
+      ]),
+    );
+    expect(lastUpload).toMatchObject({
+      uploaderName: profile.name,
+      uploadedAt: expect.any(String),
+      snapshot: request.snapshot,
+    });
+    expect(await (await api.progress.$get()).json()).toEqual({
+      entries,
+      lastUpload,
+    });
+
+    const older = {
+      ...request,
+      reconcile: true,
+      snapshot: {
+        ...request.snapshot,
+        saveDateTime: "2026-12-07T00:13:24Z",
+        alternateRecipes: [],
+      },
+    };
+    const warning = await importPath.$post({ json: older });
+    expect(warning.status).toBe(409);
+    if (warning.status !== 409) throw new Error("Warnung fehlt.");
+    expect((await warning.json()).lastUpload).toEqual(lastUpload);
+    expect(await (await api.progress.$get()).json()).toEqual({
+      entries,
+      lastUpload,
+    });
+
+    expect((await importPath.$post({ json: request })).status).toBe(200);
+    const staleConfirm = await importPath.$post({
+      json: { ...older, confirmedUploadId: lastUpload?.id },
+    });
+    expect(staleConfirm.status).toBe(409);
+    if (staleConfirm.status !== 409) throw new Error("Neue Warnung fehlt.");
+    const { lastUpload: latest } = await staleConfirm.json();
+    const confirmed = await importPath.$post({
+      json: { ...older, confirmedUploadId: latest.id },
+    });
+    expect(confirmed.status).toBe(200);
+    if (confirmed.status !== 200)
+      throw new Error("Bestätigter Import fehlgeschlagen.");
+    const result = await confirmed.json();
+    expect(result.entries.map((entry) => entry.gameId).sort()).toEqual(
+      [older.snapshot.phase, hub, mam].sort(),
+    );
+    expect(result.lastUpload?.snapshot).toEqual(older.snapshot);
   });
 
   it("liest gemeinsamen Fortschritt und hält Profil, Zeitpunkt und Quelle je Eintrag fest", async () => {

@@ -117,7 +117,11 @@ export function createSessionAuth(db: AppDatabase, secret: string) {
 
   const requireSession = createMiddleware<AppEnv>(async (c, next) => {
     const session = await loadSession(c);
-    if (!session) return c.json(sessionRequired(), 403);
+    if (!session) {
+      const isSaveImport =
+        c.req.method === "POST" && c.req.path === "/api/planer/progress/import";
+      return c.json(sessionRequired(), isSaveImport ? 401 : 403);
+    }
 
     c.set("sessionId", session.id);
     c.set("profile", session.profile);
