@@ -443,7 +443,7 @@
   gap: var(--space-2);
   padding: var(--space-2);
   background: var(--bg);
-  color: var(--fg);
+  color: var(--text);
   border: var(--border) solid var(--line);
   box-shadow: var(--shadow-hard);
   font-size: var(--text-sm);
