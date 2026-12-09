@@ -74,18 +74,6 @@ export function topWithOthers(
   ];
 }
 
-/** Aufsummierte Rezeptzahlen je Maschine. */
-export function machineRecipeTotals(
-  machineRecipes: Record<string, Record<string, number>>,
-) {
-  return Object.fromEntries(
-    Object.entries(machineRecipes).map(([machine, recipes]) => [
-      machine,
-      sum(recipes),
-    ]),
-  );
-}
-
 const minute = 60_000;
 const hour = 60 * minute;
 const day = 24 * hour;
