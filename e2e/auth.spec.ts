@@ -38,6 +38,17 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
     "data-boot",
     "ready",
   );
+  await expect(page.locator(".boot-transcript")).toContainText(
+    "VERBINDE MIT MAINFRAME IBSO-01 …",
+  );
+  await expect(page.locator(".boot-solid")).toHaveCSS(
+    "animation-name",
+    isMobile ? "none" : "boot-solid",
+  );
+  if (isMobile) {
+    /* Reduzierte Bewegung: sofort einfarbig. */
+    await expect(page.locator(".boot-solid")).toHaveCSS("opacity", "1");
+  }
   if (isMobile) {
     if (process.env.IBSO_E2E_OUTPUT)
       await page.screenshot({ path: testInfo.outputPath("boot.png") });

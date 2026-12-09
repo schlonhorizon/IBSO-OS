@@ -671,7 +671,7 @@ export function Shell({
 
       <header
         data-theme="dark"
-        className="sticky top-0 z-20 bg-black text-white fx-truss"
+        className="sticky top-0 z-20 bg-black text-white"
       >
         {/* Zeile 1: Systemleiste */}
         <div className="mx-auto flex h-[var(--head-sys-height)] max-w-[var(--content-width)] items-center justify-between gap-1 px-2 sm:gap-4 sm:px-6">

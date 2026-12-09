@@ -2,10 +2,11 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Button } from "../../ui";
 import { fetchLoginProfiles } from "../api";
+import { MAINFRAME_NODE } from "../mainframe";
 import { loginProfilesQueryKey } from "./screens";
 
 const systemMessages = [
-  "VERBINDE MIT MAINFRAME FFM-01 …",
+  `VERBINDE MIT MAINFRAME ${MAINFRAME_NODE} …`,
   "NORMENREGISTER GELADEN",
   "RUDOLF · KÜHLUNG AKTIV",
 ];
@@ -119,6 +120,7 @@ export function Boot({ onFinish }: { onFinish: () => void }) {
                 <span>IBSO</span>
               </span>
               <span className="boot-wordmark">IBSO</span>
+              <span className="boot-solid">IBSO</span>
             </span>
             <span aria-hidden="true" className="boot-system">
               OS
