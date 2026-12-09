@@ -115,6 +115,15 @@
     animation: boot-assemble calc(var(--boot-duration) * 0.6) linear both;
   }
 
+  /* Einfarbiger Endzustand: liegt über dem Fachwerk und blendet am Ende der
+     Boot-Dauer ein. Ohne Animation (reduzierte Bewegung) steht er sofort. */
+  .boot-solid {
+    color: var(--orange);
+    will-change: opacity;
+    animation: boot-solid calc(var(--boot-duration) * 0.3) linear
+      calc(var(--boot-duration) * 0.7) both;
+  }
+
   .boot-system {
     color: var(--neon);
     font-family: var(--mono);
@@ -264,6 +273,15 @@
     }
     86%,
     100% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes boot-solid {
+    from {
+      opacity: 0;
+    }
+    to {
       opacity: 1;
     }
   }
