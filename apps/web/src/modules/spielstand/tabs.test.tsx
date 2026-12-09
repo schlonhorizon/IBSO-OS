@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { BuildingsTab } from "./buildings-tab";
 import { CollectTab } from "./collect-tab";
@@ -12,14 +12,18 @@ import { SearchTable } from "./search-table";
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 const hosts: HTMLElement[] = [];
+const roots: Root[] = [];
 function render(element: React.ReactElement) {
   const host = document.createElement("div");
   document.body.append(host);
   hosts.push(host);
-  act(() => createRoot(host).render(element));
+  const root = createRoot(host);
+  roots.push(root);
+  act(() => root.render(element));
   return host;
 }
 afterEach(() => {
+  for (const root of roots.splice(0)) act(() => root.unmount());
   for (const host of hosts.splice(0)) host.remove();
 });
 

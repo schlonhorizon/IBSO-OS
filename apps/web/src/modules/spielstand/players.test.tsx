@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { stats } from "./fixture";
 import { PlayerCard } from "./player-card";
@@ -12,14 +12,18 @@ import { PlayersTab } from "./players-tab";
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 const hosts: HTMLElement[] = [];
+const roots: Root[] = [];
 function render(element: React.ReactElement) {
   const host = document.createElement("div");
   document.body.append(host);
   hosts.push(host);
-  act(() => createRoot(host).render(element));
+  const root = createRoot(host);
+  roots.push(root);
+  act(() => root.render(element));
   return host;
 }
 afterEach(() => {
+  for (const root of roots.splice(0)) act(() => root.unmount());
   for (const host of hosts.splice(0)) host.remove();
 });
 
