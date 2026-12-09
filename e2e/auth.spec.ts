@@ -252,12 +252,14 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
       await tafelToggle.click();
       await expect(tafelToggle).toHaveAttribute("aria-pressed", "true");
 
-      // Hauptmenü-Reihenfolge: Normensystem (Dropdown) · Team · + Neue Norm rechts; Bausteine im Footer.
+      // Hauptmenü-Reihenfolge: Alle Apps · Normensystem (Dropdown) · Mitglieder (Dropdown) · + Neue Norm rechts; Bausteine im Footer.
+      const allAppsBtn = nav.getByRole("button", { name: "Alle Apps" });
       const normenTrigger = nav.getByRole("button", { name: "Normensystem" });
-      const teamLink = nav.getByRole("link", { name: "Team" });
+      const membersTrigger = nav.getByRole("button", { name: "Mitglieder" });
       const newNormLink = nav.getByRole("link", { name: "+ Neue Norm" });
+      await expect(allAppsBtn).toBeVisible();
       await expect(normenTrigger).toBeVisible();
-      await expect(teamLink).toBeVisible();
+      await expect(membersTrigger).toBeVisible();
       await expect(newNormLink).toBeVisible();
       await expect(nav.getByRole("link", { name: "Bausteine" })).toHaveCount(0);
       const footer = page.getByRole("contentinfo");
@@ -269,12 +271,14 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
       ).toBeVisible();
 
       const normenBox = await normenTrigger.boundingBox();
-      const teamBox = await teamLink.boundingBox();
+      const allAppsBox = await allAppsBtn.boundingBox();
+      const membersBox = await membersTrigger.boundingBox();
       const newNormBox = await newNormLink.boundingBox();
-      expect(normenBox && teamBox && newNormBox).toBeTruthy();
-      if (normenBox && teamBox && newNormBox) {
-        expect(normenBox.x).toBeLessThan(teamBox.x);
-        expect(teamBox.x).toBeLessThan(newNormBox.x);
+      expect(allAppsBox && normenBox && membersBox && newNormBox).toBeTruthy();
+      if (allAppsBox && normenBox && membersBox && newNormBox) {
+        expect(allAppsBox.x).toBeLessThan(normenBox.x);
+        expect(normenBox.x).toBeLessThan(membersBox.x);
+        expect(membersBox.x).toBeLessThan(newNormBox.x);
       }
       await normenTrigger.click();
       const normenMenu = page.getByRole("menu", {
@@ -288,6 +292,20 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
       ).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(normenTrigger).toBeFocused();
+
+      await membersTrigger.click();
+      const membersMenu = page.getByRole("menu", { name: "Mitglieder" });
+      await expect(
+        membersMenu.getByRole("menuitem", { name: "Team" }),
+      ).toBeVisible();
+      await expect(
+        membersMenu.getByRole("menuitem", { name: "Rangliste" }),
+      ).toBeVisible();
+      await expect(
+        membersMenu.getByRole("menuitem", { name: "Shop" }),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(membersTrigger).toBeFocused();
     }
   }
   await menu.click();
