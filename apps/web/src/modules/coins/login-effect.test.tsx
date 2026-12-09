@@ -155,10 +155,13 @@ describe("Login-Effekt beim Anmelden", () => {
         </QueryClientProvider>,
       );
     });
-    const toggle = container.querySelector<HTMLButtonElement>(
-      'button[aria-pressed="false"]',
+    const toggle = container.querySelector<HTMLInputElement>(
+      'input[type="checkbox"]',
     );
-    expect(toggle?.textContent).toContain("Login-Effekt beim Anmelden zeigen");
+    expect(toggle?.checked).toBe(false);
+    expect(toggle?.closest("label")?.textContent).toContain(
+      "Login-Effekt beim Anmelden zeigen",
+    );
     await act(async () => {
       toggle?.click();
     });

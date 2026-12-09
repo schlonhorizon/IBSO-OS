@@ -46,7 +46,6 @@ import {
   StatGrid,
   StatItem,
   Textarea,
-  Toggle,
   useOptionalToast,
 } from "../../ui";
 import {
@@ -433,15 +432,21 @@ function InventoryRow({
 }
 
 export function LoginEffectEnabledField({ enabled }: { enabled: boolean }) {
+  const id = useId();
   const save = useCoinMutation(setLoginEffectEnabled);
   return (
     <div className="mt-4">
-      <Toggle
-        label="Login-Effekt beim Anmelden zeigen"
-        pressed={enabled}
-        disabled={save.isPending}
-        onPressedChange={(pressed) => save.mutate(pressed)}
-      />
+      <label htmlFor={id} className="coin-personal-check">
+        <input
+          id={id}
+          type="checkbox"
+          className="coin-personal-checkbox"
+          checked={enabled}
+          disabled={save.isPending}
+          onChange={(event) => save.mutate(event.target.checked)}
+        />
+        <span>Login-Effekt beim Anmelden zeigen</span>
+      </label>
       <p className="mt-2 text-xs text-fg-dim" aria-live="polite">
         {save.error?.message ??
           "Gilt für dauerhafte Effekte auf allen Geräten. Einmalige Effekte zeigen sich weiterhin."}
