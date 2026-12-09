@@ -345,19 +345,29 @@ test("Dienstzeitanzeige folgt dem Serverimpuls und behält ihren Platz", async (
     });
   });
   await page.route("**/api/coins/profiles/grill", async (route) => {
-    const response = await route.fetch();
-    const account = await response.json();
-    const id = (account.statement[0]?.id ?? 0) + 1;
-    if (awarded)
-      account.statement.unshift({
-        id,
-        amount: 1,
-        kind: "tafel",
-        memo: "Tafel-Dienstzeit",
-        createdAt: new Date().toISOString(),
-      });
-    account.balance = awarded ? 100 : 99;
-    await route.fulfill({ json: account });
+    try {
+      const response = await route.fetch();
+      const account = await response.json();
+      const id = (account.statement[0]?.id ?? 0) + 1;
+      if (awarded)
+        account.statement.unshift({
+          id,
+          amount: 1,
+          kind: "tafel",
+          memo: "Tafel-Dienstzeit",
+          createdAt: new Date().toISOString(),
+        });
+      account.balance = awarded ? 100 : 99;
+      await route.fulfill({ response, body: JSON.stringify(account) });
+    } catch (error) {
+      // Endet der Test oder schließt die Seite, während die Anfrage läuft,
+      // wird die Antwort verworfen. Alle anderen Fehler bleiben sichtbar.
+      const teardown =
+        page.isClosed() ||
+        (error instanceof Error &&
+          /has been disposed|has been closed/.test(error.message));
+      if (!teardown) throw error;
+    }
   });
   await page.clock.install();
   await loginAsGrill(page, isMobile);
