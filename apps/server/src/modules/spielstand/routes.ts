@@ -1,10 +1,20 @@
 import { zValidator } from "@hono/zod-validator";
+import { pinLoginSchema } from "@ibso/shared";
 import { saveIdSchema, saveUploadSchema } from "@ibso/shared/savegame";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { AppEnv } from "../../core/app.ts";
 import { authError } from "../../core/auth/session.ts";
-import { archiveSave, deleteSave, listSaves, readSave } from "./service.ts";
+import {
+  archiveSave,
+  assignProfile,
+  clearProfile,
+  deleteSave,
+  listPlayers,
+  listSaves,
+  readSave,
+  registerPlayers,
+} from "./service.ts";
 
 const notFound = authError("save_not_found", "Spielstand nicht gefunden.");
 const invalidUpload = authError(
@@ -18,6 +28,17 @@ const validateId = zValidator("param", saveIdSchema, (result, c) => {
       400,
     );
 });
+
+const validatePlayerId = zValidator("param", saveIdSchema, (result, c) => {
+  if (!result.success)
+    return c.json(authError("invalid_input", "Ungültige Spielernummer."), 400);
+});
+const assignSchema = pinLoginSchema.pick({ slug: true }).strict();
+const adminOnly = authError(
+  "admin_required",
+  "Nur die Verwaltung darf Spieler zuordnen.",
+);
+const playerNotFound = authError("player_not_found", "Spieler nicht gefunden.");
 
 export const router = new Hono<AppEnv>()
   .post(
@@ -48,6 +69,7 @@ export const router = new Hono<AppEnv>()
               409,
             );
           }
+          registerPlayers(db, upload);
           emit("spielstand.save_uploaded", {
             actorId: profile.id,
             subjectType: "spielstand_save",
@@ -60,6 +82,50 @@ export const router = new Hono<AppEnv>()
       );
     },
   )
+  .get("/players", (c) =>
+    c.json({ players: listPlayers(c.var.db, c.var.profile.isAdmin) }),
+  )
+  .put(
+    "/players/:id/profile",
+    validatePlayerId,
+    zValidator("json", assignSchema, (result, c) => {
+      if (!result.success)
+        return c.json(authError("invalid_input", "Ungültiges Profil."), 400);
+    }),
+    (c) => {
+      const { db, profile } = c.var;
+      if (!profile.isAdmin) return c.json(adminOnly, 403);
+      const { id } = c.req.valid("param");
+      const result = assignProfile(db, id, c.req.valid("json").slug);
+      switch (result.status) {
+        case "player_not_found":
+          return c.json(playerNotFound, 404);
+        case "profile_not_found":
+          return c.json(
+            authError("profile_not_found", "Profil nicht gefunden."),
+            404,
+          );
+        case "profile_taken":
+          return c.json(
+            authError(
+              "profile_taken",
+              "Dieses Profil ist bereits einem anderen Spieler zugeordnet.",
+            ),
+            409,
+          );
+        default:
+          return c.json({ id }, 200);
+      }
+    },
+  )
+  .delete("/players/:id/profile", validatePlayerId, (c) => {
+    const { db, profile } = c.var;
+    if (!profile.isAdmin) return c.json(adminOnly, 403);
+    const { id } = c.req.valid("param");
+    return clearProfile(db, id)
+      ? c.json({ id }, 200)
+      : c.json(playerNotFound, 404);
+  })
   .get("/saves", (c) => c.json({ saves: listSaves(c.var.db) }))
   .get("/saves/:id", validateId, (c) => {
     const save = readSave(c.var.db, c.req.valid("param").id);
