@@ -30,6 +30,7 @@ export const coinKeys = {
   all: ["coins"] as const,
   shop: ["coins", "shop"] as const,
   board: ["coins", "board"] as const,
+  notices: ["coins", "notices"] as const,
   account: (slug: string) => ["coins", "account", slug] as const,
 };
 
@@ -62,6 +63,33 @@ export async function fetchBoard() {
   }
   return response.json();
 }
+
+export async function fetchNotices() {
+  const response = await coins.notices.$get();
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(response, "Meldungen nicht erreichbar."),
+    );
+  }
+  return response.json();
+}
+
+export async function acknowledgeNotices(upTo: number) {
+  const response = await coins.notices.ack.$post({ json: { upTo } });
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(
+        response,
+        "Die Meldung konnte nicht bestätigt werden.",
+      ),
+    );
+  }
+}
+
+export type Notices = Awaited<ReturnType<typeof fetchNotices>>;
+
+/** Abfrageintervall für Meldungen und Guthaben (Vorgabe: höchstens 30 s). */
+export const noticePollMs = 25_000;
 
 export type Account = Awaited<ReturnType<typeof fetchAccount>>;
 export type InventoryEntry = Account["inventory"][number];

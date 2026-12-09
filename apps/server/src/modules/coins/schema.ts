@@ -82,3 +82,10 @@ export const visibility = sqliteTable("coin_visibility", {
   lastPulse: integer("last_pulse").notNull(),
   elapsed: integer("elapsed").notNull(),
 });
+
+export const accountState = sqliteTable("coin_account_state", {
+  profileId: integer("profile_id")
+    .primaryKey()
+    .references(() => profiles.id),
+  lastNoticeLedgerId: integer("last_notice_ledger_id").notNull().default(0),
+});

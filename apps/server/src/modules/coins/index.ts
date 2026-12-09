@@ -1,7 +1,13 @@
 import type { ServerModule } from "../../modules.ts";
 import { seedCatalog } from "./catalog.ts";
 import { router } from "./routes.ts";
-import { inventory, ledger, loginEffectClaims, visibility } from "./schema.ts";
+import {
+  accountState,
+  inventory,
+  ledger,
+  loginEffectClaims,
+  visibility,
+} from "./schema.ts";
 import { processPostTransfer, rewardForEvent } from "./service.ts";
 
 export { router };
@@ -13,6 +19,7 @@ export const manifest = {
       if (event.data.area !== "coins" && event.data.area !== "all") return;
       db.delete(loginEffectClaims).run();
       db.delete(inventory).run();
+      db.delete(accountState).run();
       db.delete(ledger).run();
       db.delete(visibility).run();
     },

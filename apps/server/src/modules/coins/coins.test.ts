@@ -910,7 +910,8 @@ describe("Coins- und Shop-API (/api/coins)", () => {
       },
       {
         body: "@unbekannt +5 Coins",
-        expectedMessage: /^Empfänger @unbekannt ist unbekannt\.$/,
+        expectedMessage:
+          /^Empfänger @unbekannt ist unbekannt\. Beispiel: @Name \+5 Coins Danke$/,
       },
       {
         body: "@tom +5 Coins",
@@ -1526,5 +1527,166 @@ describe("Coins- und Shop-API (/api/coins)", () => {
     ).json();
     expect(afterUnequip.nameStyle).toBeNull();
     expect(afterUnequip.nameColor).toBe("blue");
+  });
+});
+
+describe("Überweisung per Beitrag mit Nachricht und Meldung", () => {
+  async function fund(
+    app: AppType,
+    slug: string,
+    amount: number,
+  ): Promise<void> {
+    const schlon = await createAuthenticatedClient(app, "schlon");
+    await schlon.client.api.coins.profiles[":slug"].adjust.$post({
+      param: { slug },
+      json: { amount, memo: "Testguthaben" },
+    });
+  }
+
+  async function post(
+    client: Awaited<ReturnType<typeof createAuthenticatedClient>>["client"],
+    body: string,
+  ) {
+    const res = await client.api.feed.posts.$post({ json: { body } });
+    expect(res.status).toBe(201);
+    return (await res.json()) as FeedPost;
+  }
+
+  it("überweist mit Nachricht hinter dem Betrag und nennt sie in der Bestätigung", async () => {
+    const app = createTestApp();
+    await fund(app, "tom", 50);
+    const tom = await createAuthenticatedClient(app, "tom");
+    const before = database.db.select().from(ledger).all().length;
+    const created = await post(tom.client, "@schlon +11 Coins geile sau");
+    expect(created.notice).toEqual({
+      kind: "success",
+      message: "11 Coins an Schlon überwiesen: „geile sau“",
+    });
+    expect(
+      database.db
+        .select()
+        .from(ledger)
+        .all()
+        .filter((entry) => entry.kind === "transfer" && entry.amount === 11),
+    ).toHaveLength(1);
+    expect(database.db.select().from(ledger).all().length).toBeGreaterThan(
+      before,
+    );
+  });
+
+  it("zeigt bei unvollständigen Überweisungen eine Fehlermeldung mit Beispiel, ohne Buchung", async () => {
+    const app = createTestApp();
+    await fund(app, "tom", 50);
+    const tom = await createAuthenticatedClient(app, "tom");
+    const before = database.db.select().from(ledger).all().length;
+    for (const body of [
+      "@schlon +11",
+      "@schlon +11 Danke",
+      "@schlon + Coins",
+    ]) {
+      const created = await post(tom.client, body);
+      expect(created.notice?.kind).toBe("error");
+      expect(created.notice?.message).toContain("@Name +5 Coins Danke");
+    }
+    const unknown = await post(tom.client, "@unbekannt +1 Coin");
+    expect(unknown.notice?.kind).toBe("error");
+    expect(unknown.notice?.message).toContain("@Name +5 Coins Danke");
+    expect(database.db.select().from(ledger).all()).toHaveLength(before);
+  });
+
+  it("lässt normale Beiträge mit „+1 Coin“ im Satz unberührt", async () => {
+    const app = createTestApp();
+    await fund(app, "tom", 50);
+    const tom = await createAuthenticatedClient(app, "tom");
+    const before = database.db.select().from(ledger).all().length;
+    for (const body of [
+      "Ich gebe @schlon +1 Coin für den Tipp",
+      "Gib mir +1 Coin bitte",
+      "@schlon danke für alles",
+    ]) {
+      const created = await post(tom.client, body);
+      expect(created.notice).toBeUndefined();
+    }
+    expect(database.db.select().from(ledger).all()).toHaveLength(before);
+  });
+
+  it("liefert die Meldung einmalig mit Absender, Betrag und Nachricht und fasst mehrere zusammen", async () => {
+    const app = createTestApp();
+    await fund(app, "tom", 100);
+    const tom = await createAuthenticatedClient(app, "tom");
+    const schlon = await createAuthenticatedClient(app, "schlon");
+
+    expect(await (await schlon.client.api.coins.notices.$get()).json()).toEqual(
+      { items: [], total: 0 },
+    );
+
+    await post(tom.client, "@schlon +11 Coins geile sau");
+    const first = await (await schlon.client.api.coins.notices.$get()).json();
+    expect(first.items).toHaveLength(1);
+    expect(first.items[0]).toMatchObject({
+      senderName: "Tom",
+      amount: 11,
+      message: "geile sau",
+    });
+    expect(first.total).toBe(11);
+
+    await post(tom.client, "@schlon +4 Coins");
+    await post(tom.client, "@schlon +10 Coins Danke");
+    const several = await (await schlon.client.api.coins.notices.$get()).json();
+    expect(several.items.map((item) => item.amount)).toEqual([11, 4, 10]);
+    expect(several.items[1]?.message).toBeNull();
+    expect(several.total).toBe(25);
+
+    const lastId = several.items[2]?.id ?? 0;
+    const ack = await schlon.client.api.coins.notices.ack.$post({
+      json: { upTo: lastId },
+    });
+    expect(ack.status).toBe(200);
+    expect(await (await schlon.client.api.coins.notices.$get()).json()).toEqual(
+      { items: [], total: 0 },
+    );
+
+    await post(tom.client, "@schlon +1 Coin");
+    const next = await (await schlon.client.api.coins.notices.$get()).json();
+    expect(next.items).toHaveLength(1);
+    expect(next.total).toBe(1);
+  });
+
+  it("zeigt nur eigene Meldungen und lässt fremde nicht bestätigen", async () => {
+    const app = createTestApp();
+    await fund(app, "tom", 100);
+    const tom = await createAuthenticatedClient(app, "tom");
+    const grill = await createAuthenticatedClient(app, "grill");
+    const schlon = await createAuthenticatedClient(app, "schlon");
+    await post(tom.client, "@schlon +5 Coins geheim");
+
+    expect(await (await grill.client.api.coins.notices.$get()).json()).toEqual({
+      items: [],
+      total: 0,
+    });
+    const foreignId =
+      (await (await schlon.client.api.coins.notices.$get()).json()).items[0]
+        ?.id ?? 0;
+    await grill.client.api.coins.notices.ack.$post({
+      json: { upTo: foreignId },
+    });
+    expect(
+      (await (await schlon.client.api.coins.notices.$get()).json()).items,
+    ).toHaveLength(1);
+
+    const anonymous = await app.request("/api/coins/notices");
+    expect(anonymous.status).toBe(403);
+    const anonymousAck = await app.request("/api/coins/notices/ack", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ upTo: 1 }),
+    });
+    expect(anonymousAck.status).toBe(403);
+    const invalid = await app.request("/api/coins/notices/ack", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie: tom.cookie },
+      body: JSON.stringify({ upTo: "x" }),
+    });
+    expect(invalid.status).toBe(400);
   });
 });

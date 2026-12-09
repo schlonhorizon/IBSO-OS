@@ -11,6 +11,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../../core/app.ts";
 import { authError } from "../../core/auth/session.ts";
 import {
+  acknowledgeTransferNotices,
   adjustCoins,
   CoinError,
   claimLoginEffect,
@@ -19,6 +20,7 @@ import {
   readAccount,
   readBoard,
   readShop,
+  readTransferNotices,
   reportVisibility,
   setActiveLoginEffect,
   transferCoins,
@@ -57,6 +59,23 @@ export const router = new Hono<AppEnv>()
       ),
     ),
   )
+  .get("/notices", (c) =>
+    c.json(readTransferNotices(c.var.db, c.var.profile.id)),
+  )
+  .post("/notices/ack", async (c) => {
+    const body: unknown = await c.req.json().catch(() => null);
+    const upTo =
+      typeof body === "object" && body !== null && "upTo" in body
+        ? body.upTo
+        : null;
+    if (typeof upTo !== "number" || !Number.isSafeInteger(upTo) || upTo < 0) {
+      return c.json(
+        authError("invalid_input", "Ungültige Meldungsnummer."),
+        400,
+      );
+    }
+    return c.json(acknowledgeTransferNotices(c.var.db, c.var.profile.id, upTo));
+  })
   .get("/board", (c) => c.json(readBoard(c.var.db)))
   .get("/shop", (c) => c.json(readShop(c.var.db, c.var.profile.id)))
   .post("/shop/:itemId", validateJson(purchaseSchema), (c) => {

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { normCreatedEvent } from "../../core/norm-created";
 import { Button } from "../../ui";
-import { type Account, coinKeys, fetchAccount } from "./api";
+import { type Account, coinKeys, fetchAccount, noticePollMs } from "./api";
 
 export interface DutyProgress {
   receivedAt: number;
@@ -54,7 +54,7 @@ export function BalanceControl({
   const account = useQuery({
     queryKey: coinKeys.account(slug),
     queryFn: () => fetchAccount(slug),
-    refetchInterval: 60_000,
+    refetchInterval: noticePollMs,
   });
   const lastPath = useRef(location.pathname);
   const { refetch } = account;
