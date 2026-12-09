@@ -302,12 +302,21 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
       isMobile,
     );
   }
-  for (const name of ["Konfettifreigabe", "Schneefall", "Schneefall"]) {
+  await relogin();
+  const onceDialog = page.getByRole("dialog", { name: "Konfettifreigabe" });
+  await expect(onceDialog).toBeVisible();
+  await onceDialog.getByRole("button", { name: "Weiter zum Dienst" }).click();
+  await expect(onceDialog).toBeHidden();
+  // Dauerhafter Effekt: kleiner Hinweis statt Vollbild-Popup, per Escape schließbar
+  for (let login = 0; login < 2; login++) {
     await relogin();
-    const dialog = page.getByRole("dialog", { name });
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "Weiter zum Dienst" }).click();
-    await expect(dialog).toBeHidden();
+    const effectNotice = page.getByRole("status", { name: "Schneefall" });
+    await expect(effectNotice).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Schneefall" })).toHaveCount(
+      0,
+    );
+    await page.keyboard.press("Escape");
+    await expect(effectNotice).toBeHidden();
   }
   await page.goto("/profil/grill#muenzkonto");
   await expect(effectSelect).toHaveText("Schneefall");
@@ -336,19 +345,29 @@ test("Dienstzeitanzeige folgt dem Serverimpuls und behält ihren Platz", async (
     });
   });
   await page.route("**/api/coins/profiles/grill", async (route) => {
-    const response = await route.fetch();
-    const account = await response.json();
-    const id = (account.statement[0]?.id ?? 0) + 1;
-    if (awarded)
-      account.statement.unshift({
-        id,
-        amount: 1,
-        kind: "tafel",
-        memo: "Tafel-Dienstzeit",
-        createdAt: new Date().toISOString(),
-      });
-    account.balance = awarded ? 100 : 99;
-    await route.fulfill({ json: account });
+    try {
+      const response = await route.fetch();
+      const account = await response.json();
+      const id = (account.statement[0]?.id ?? 0) + 1;
+      if (awarded)
+        account.statement.unshift({
+          id,
+          amount: 1,
+          kind: "tafel",
+          memo: "Tafel-Dienstzeit",
+          createdAt: new Date().toISOString(),
+        });
+      account.balance = awarded ? 100 : 99;
+      await route.fulfill({ response, body: JSON.stringify(account) });
+    } catch (error) {
+      // Endet der Test oder schließt die Seite, während die Anfrage läuft,
+      // wird die Antwort verworfen. Alle anderen Fehler bleiben sichtbar.
+      const teardown =
+        page.isClosed() ||
+        (error instanceof Error &&
+          /has been disposed|has been closed/.test(error.message));
+      if (!teardown) throw error;
+    }
   });
   await page.clock.install();
   await loginAsGrill(page, isMobile);

@@ -745,6 +745,7 @@ export function readAccount(
     inventory: items,
     isOwn,
     canAdjust: viewer.isAdmin,
+    loginEffectEnabled: isOwn ? readLoginEffectEnabled(db, profile.id) : null,
   };
 }
 
@@ -998,6 +999,33 @@ export function setActiveLoginEffect(
   );
 }
 
+export function readLoginEffectEnabled(
+  db: Pick<AppDatabase, "select">,
+  profileId: number,
+) {
+  const state = db
+    .select({ enabled: accountState.loginEffectEnabled })
+    .from(accountState)
+    .where(eq(accountState.profileId, profileId))
+    .get();
+  return state?.enabled ?? true;
+}
+
+export function setLoginEffectEnabled(
+  db: AppDatabase,
+  profileId: number,
+  enabled: boolean,
+) {
+  db.insert(accountState)
+    .values({ profileId, loginEffectEnabled: enabled })
+    .onConflictDoUpdate({
+      target: accountState.profileId,
+      set: { loginEffectEnabled: enabled },
+    })
+    .run();
+  return { enabled };
+}
+
 export function claimLoginEffect(
   db: AppDatabase,
   profileId: number,
@@ -1035,11 +1063,14 @@ export function claimLoginEffect(
             entry.loginEffectMode === "once" &&
             (!confettiOnly || loginEffectId(entry.item) === "confetti"),
         );
-      const permanent = confettiOnly
-        ? undefined
-        : effects.find(
-            (entry) => entry.loginEffectMode === "permanent" && entry.active,
-          );
+      // Der Schalter unterdrückt nur den automatischen dauerhaften Effekt;
+      // einmalige Effekte sind eine bewusste Aktion und zählen weiter.
+      const permanent =
+        confettiOnly || !readLoginEffectEnabled(tx, profileId)
+          ? undefined
+          : effects.find(
+              (entry) => entry.loginEffectMode === "permanent" && entry.active,
+            );
       const selected = once ?? permanent;
       if (!selected) return null;
 
@@ -1050,7 +1081,10 @@ export function claimLoginEffect(
           .where(eq(inventory.id, once.id))
           .run();
       }
-      return loginEffectId(selected.item);
+      const effectId = loginEffectId(selected.item);
+      return effectId
+        ? { effectId, mode: once ? ("once" as const) : ("permanent" as const) }
+        : null;
     },
     { behavior: "immediate" },
   );

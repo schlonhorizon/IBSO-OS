@@ -2,6 +2,7 @@ import { zValidator } from "@hono/zod-validator";
 import {
   activeLoginEffectSchema,
   adjustmentSchema,
+  loginEffectEnabledSchema,
   purchaseSchema,
   tafelUpdateSchema,
   transferSchema,
@@ -23,6 +24,7 @@ import {
   readTransferNotices,
   reportVisibility,
   setActiveLoginEffect,
+  setLoginEffectEnabled,
   transferCoins,
   updateSpotlightTafel,
 } from "./service.ts";
@@ -144,15 +146,23 @@ export const router = new Hono<AppEnv>()
       ),
     ),
   )
-  .post("/login-effect/claim", (c) =>
-    c.json({
-      effectId: claimLoginEffect(c.var.db, c.var.profile.id, c.var.sessionId),
-    }),
+  .put("/login-effect/enabled", validateJson(loginEffectEnabledSchema), (c) =>
+    c.json(
+      setLoginEffectEnabled(
+        c.var.db,
+        c.var.profile.id,
+        c.req.valid("json").enabled,
+      ),
+    ),
   )
+  .post("/login-effect/claim", (c) => {
+    const claim = claimLoginEffect(c.var.db, c.var.profile.id, c.var.sessionId);
+    return c.json(claim ?? { effectId: null });
+  })
   .post("/confetti", (c) =>
     c.json({
       confetti:
-        claimLoginEffect(c.var.db, c.var.profile.id, c.var.sessionId, true) ===
-        "confetti",
+        claimLoginEffect(c.var.db, c.var.profile.id, c.var.sessionId, true)
+          ?.effectId === "confetti",
     }),
   );

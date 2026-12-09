@@ -56,6 +56,7 @@ import {
   fetchAccount,
   type InventoryEntry,
   selectLoginEffect,
+  setLoginEffectEnabled,
   transfer,
   useCoinMutation,
 } from "./api";
@@ -430,6 +431,30 @@ function InventoryRow({
   );
 }
 
+export function LoginEffectEnabledField({ enabled }: { enabled: boolean }) {
+  const id = useId();
+  const save = useCoinMutation(setLoginEffectEnabled);
+  return (
+    <div className="mt-4">
+      <label htmlFor={id} className="coin-personal-check">
+        <input
+          id={id}
+          type="checkbox"
+          className="coin-personal-checkbox"
+          checked={enabled}
+          disabled={save.isPending}
+          onChange={(event) => save.mutate(event.target.checked)}
+        />
+        <span>Login-Effekt beim Anmelden zeigen</span>
+      </label>
+      <p className="mt-2 text-xs text-fg-dim" aria-live="polite">
+        {save.error?.message ??
+          "Gilt für dauerhafte Effekte auf allen Geräten. Einmalige Effekte zeigen sich weiterhin."}
+      </p>
+    </div>
+  );
+}
+
 function ActiveLoginEffectField({
   entries,
 }: {
@@ -513,6 +538,9 @@ export function CoinBalancePanel({ data }: { data: Account }) {
         {nextTitleInfo(data.earned)}
       </p>
       {data.isOwn && <ActiveLoginEffectField entries={data.inventory} />}
+      {data.isOwn && (
+        <LoginEffectEnabledField enabled={data.loginEffectEnabled !== false} />
+      )}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="default" asChild>
           <Link to="/shop">

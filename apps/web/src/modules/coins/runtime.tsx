@@ -6,7 +6,6 @@ import {
   type SessionProfile,
 } from "@ibso/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -25,7 +24,7 @@ import {
   useRegisterProfileTabs,
 } from "../../core/profile-tabs";
 import { useRegisterTafelContributions } from "../../core/tafel-slot";
-import { Button, ErrorState, LoadingState } from "../../ui";
+import { ErrorState, LoadingState } from "../../ui";
 import {
   CoinBalancePanel,
   CoinInventoryPanel,
@@ -42,10 +41,11 @@ import {
   fetchNotices,
   noticePollMs,
   reportVisibility,
+  setLoginEffectEnabled,
 } from "./api";
 import { BalanceControl, type DutyProgress } from "./balance-control";
-import { getLoginEffect } from "./effects";
 import { CoinFeedAction } from "./feed-action";
+import { LoginEffectNotice, LoginEffectOverlay } from "./login-effect";
 import { TransferNotice } from "./transfer-notice";
 
 interface CoinsContextValue {
@@ -162,53 +162,6 @@ export function applyCosmeticsToDom(
   }
 }
 
-function LoginEffectOverlay({
-  effectId,
-  onDismiss,
-}: {
-  effectId: string;
-  onDismiss: () => void;
-}) {
-  const effect = getLoginEffect(effectId);
-  const EffectComponent = effect.Component;
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onDismiss();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onDismiss]);
-
-  return (
-    <div
-      className="coin-confetti-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-label={effect.ariaLabel}
-    >
-      <EffectComponent onComplete={onDismiss} />
-      <div className="coin-confetti-card space-y-4">
-        <div className="flex items-center justify-center gap-2 font-mono text-xs font-bold uppercase tracking-[0.14em] text-neon">
-          <Sparkles className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
-          <span>{effect.kicker}</span>
-        </div>
-        <h2 className="text-3xl font-black font-wider uppercase text-white">
-          {effect.heading}
-        </h2>
-        <p className="text-sm text-fg-dim">{effect.description}</p>
-        <div className="pt-2">
-          <Button variant="primary" onClick={onDismiss}>
-            Weiter zum Dienst
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function CoinsProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const location = useLocation();
@@ -216,9 +169,14 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
   const [visible, setVisible] = useState(isTabVisible);
   const [progress, setProgress] = useState<DutyProgress | null>(null);
   const reportedVisible = useRef(false);
-  const [activeLoginEffect, setActiveLoginEffect] = useState<string | null>(
-    null,
-  );
+  const [activeLoginEffect, setActiveLoginEffect] = useState<{
+    effectId: string;
+    mode: "once" | "permanent";
+  } | null>(null);
+  const hideLoginEffect = useMutation({
+    mutationFn: (hide: boolean) => setLoginEffectEnabled(!hide),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: coinKeys.all }),
+  });
   const loginEffectCheckedRef = useRef(false);
 
   const boardQuery = useQuery({
@@ -550,9 +508,19 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
           onClose={() => setClosedUpTo(newestNoticeId)}
         />
       )}
-      {activeLoginEffect && (
+      {activeLoginEffect?.mode === "once" && (
         <LoginEffectOverlay
-          effectId={activeLoginEffect}
+          effectId={activeLoginEffect.effectId}
+          pending={hideLoginEffect.isPending}
+          onHideChange={(hide) => hideLoginEffect.mutate(hide)}
+          onDismiss={() => setActiveLoginEffect(null)}
+        />
+      )}
+      {activeLoginEffect?.mode === "permanent" && (
+        <LoginEffectNotice
+          effectId={activeLoginEffect.effectId}
+          pending={hideLoginEffect.isPending}
+          onHideChange={(hide) => hideLoginEffect.mutate(hide)}
           onDismiss={() => setActiveLoginEffect(null)}
         />
       )}

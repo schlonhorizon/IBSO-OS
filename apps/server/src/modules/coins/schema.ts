@@ -88,4 +88,7 @@ export const accountState = sqliteTable("coin_account_state", {
     .primaryKey()
     .references(() => profiles.id),
   lastNoticeLedgerId: integer("last_notice_ledger_id").notNull().default(0),
+  loginEffectEnabled: integer("login_effect_enabled", { mode: "boolean" })
+    .notNull()
+    .default(true),
 });
