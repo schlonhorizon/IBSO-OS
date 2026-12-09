@@ -1,0 +1,89 @@
+/* Chart-Bausteine: Serienfarben, Muster und Aufbau-Animation.
+   Serienfarben sind Tokens (Hell/Dunkel getrennt) und erreichen auf allen
+   Flächen der Skins mindestens 3:1 (Grafikkontrast, siehe charts.test.tsx).
+   Information hängt nie nur an der Farbe: jede Serie hat zusätzlich ein Muster,
+   eine Beschriftung und die genaue Zahl. */
+:where(:root),
+:where([data-theme="dark"]) {
+  --chart-series-1: #ff8a3d;
+  --chart-series-2: #4cc2ff;
+  --chart-series-3: #7be07b;
+  --chart-series-4: #ffd21f;
+  --chart-series-5: #d68bff;
+  --chart-series-6: #ff7a9c;
+  --chart-series-7: #3fe0c8;
+  --chart-series-8: #d2ad84;
+  --chart-neutral: #a3abaf;
+  --chart-pattern-ink: rgb(13 14 15 / 0.55);
+}
+
+:where([data-theme="light"]) {
+  --chart-series-1: #a84300;
+  --chart-series-2: #00669f;
+  --chart-series-3: #1b6b34;
+  --chart-series-4: #7a5d00;
+  --chart-series-5: #7a3fa8;
+  --chart-series-6: #b3234a;
+  --chart-series-7: #00796b;
+  --chart-series-8: #6b5a43;
+  --chart-neutral: #555c60;
+  --chart-pattern-ink: rgb(255 255 255 / 0.6);
+}
+
+/* Aufbau: nur transform und opacity, dosiert. */
+@keyframes chart-grow-x {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+@keyframes chart-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.chart-grow-x {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: chart-grow-x var(--dur-slow) var(--ease) both;
+}
+.chart-pop {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: chart-pop var(--dur-slow) var(--ease) both;
+}
+.chart-stagger > :nth-child(2) {
+  animation-delay: 40ms;
+}
+.chart-stagger > :nth-child(3) {
+  animation-delay: 80ms;
+}
+.chart-stagger > :nth-child(4) {
+  animation-delay: 120ms;
+}
+.chart-stagger > :nth-child(5) {
+  animation-delay: 160ms;
+}
+.chart-stagger > :nth-child(6) {
+  animation-delay: 200ms;
+}
+.chart-stagger > :nth-child(n + 7) {
+  animation-delay: 240ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-grow-x,
+  .chart-pop {
+    animation: none;
+  }
+}
