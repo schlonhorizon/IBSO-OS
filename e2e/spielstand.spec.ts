@@ -59,7 +59,7 @@ test("Spielstand-Upload verarbeitet eine abgelegte Datei und aktualisiert das Ar
     sessionStorage.setItem("ibso.booted", "1");
     localStorage.setItem("ibso.tafeln", "off");
   });
-  await page.goto("/spielstand");
+  await page.goto("/spielstand?tab=archiv");
   const upload = page
     .getByRole("heading", { name: "Spielstände hochladen" })
     .locator("..");
@@ -120,7 +120,7 @@ test("Spielstand-Upload verarbeitet eine abgelegte Datei und aktualisiert das Ar
   });
   await expect(archiveEntry).toHaveCount(1);
   await archiveEntry.click();
-  await expect(page).toHaveURL(/\/spielstand\/\d+$/);
+  await expect(page).toHaveURL(/\/spielstand\/\d+\?tab=archiv$/);
   const archiveId = new URL(page.url()).pathname.split("/").at(-1);
   const detail = await page.request.get(`/api/spielstand/saves/${archiveId}`);
   expect(detail.ok()).toBe(true);
@@ -132,6 +132,9 @@ test("Spielstand-Upload verarbeitet eine abgelegte Datei und aktualisiert das Ar
         typeof accountKey === "string" && /^[a-f0-9]{64}$/.test(accountKey),
     ),
   ).toBe(true);
+  await page
+    .getByRole("button", { name: "Detailtabellen des angezeigten Spielstands" })
+    .click();
   const progress = page.getByRole("table", {
     name: "Spielstand und Fortschritt",
   });

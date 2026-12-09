@@ -3,32 +3,11 @@ import type { ReactNode } from "react";
 import { formatPlayTime, saveDateTime } from "../../core/savegame/format";
 import { Panel, PanelTitle } from "../../ui";
 import type { ArchivedSave } from "./api";
+import { collectibles, label } from "./labels";
 
 type TableRow = [label: string, value: ReactNode, key?: string];
 
 const numbers = new Intl.NumberFormat("de-DE");
-const collectibles = {
-  Desc_Crystal_C: "Blaue Energieschnecken",
-  Desc_Crystal_mk2_C: "Gelbe Energieschnecken",
-  Desc_Crystal_mk3_C: "Violette Energieschnecken",
-  Desc_WAT1_C: "Somersloops",
-  Desc_WAT2_C: "Mercer-Sphären",
-  Desc_HardDrive_C: "Festplatten",
-};
-
-function label(id: string) {
-  return (
-    (Object.hasOwn(collectibles, id)
-      ? collectibles[id as keyof typeof collectibles]
-      : undefined) ??
-    gameData.items[id]?.nameDe ??
-    gameData.items[id]?.nameEn ??
-    gameData.buildings[id]?.nameEn ??
-    gameData.recipes[id]?.nameEn ??
-    gameData.schematics[id]?.nameEn ??
-    id
-  );
-}
 
 function Table({
   title,

@@ -1,110 +1,54 @@
-import type { SessionProfile } from "@ibso/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
-import { sessionQueryKey } from "../../core/auth/gate";
-import { formatPlayTime, saveDateTime } from "../../core/savegame/format";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useParams, useSearchParams } from "react-router";
 import { SaveUploadPanel } from "../../core/savegame/save-upload";
 import {
-  Button,
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
+  EmptyState,
   ErrorState,
   LoadingState,
-  Panel,
-  PanelTitle,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "../../ui";
-import {
-  archiveKey,
-  fetchArchive,
-  fetchSave,
-  removeSave,
-  uploadSave,
-} from "./api";
-import { SaveDetails } from "./save-details";
+import { archiveKey, fetchArchive, uploadSave } from "./api";
+import { ArchiveTab } from "./archive-tab";
+import { BuildingsTab } from "./buildings-tab";
+import { CollectTab } from "./collect-tab";
+import { sortArchive } from "./derive";
+import { OverviewTab } from "./overview-tab";
+import { PlayersTab } from "./players-tab";
+import { SaveStatus } from "./save-status";
+import { StatsGate } from "./stats-gate";
+import { TimelineTab } from "./timeline-tab";
+import { WithSave } from "./with-save";
 
-function ArchiveDetail({ id }: { id: string }) {
-  const client = useQueryClient();
-  const navigate = useNavigate();
-  const session = client.getQueryData<SessionProfile>(sessionQueryKey);
-  const detail = useQuery({
-    queryKey: [...archiveKey, id],
-    queryFn: ({ signal }) => fetchSave(id, signal),
-  });
-  const remove = useMutation({
-    mutationFn: removeSave,
-    onSuccess: async () => {
-      navigate("/spielstand");
-      client.removeQueries({ queryKey: [...archiveKey, id], exact: true });
-      await client.invalidateQueries({ queryKey: archiveKey, exact: true });
-    },
-  });
-  if (detail.isPending)
-    return <LoadingState label="Spielstand wird geladen …" />;
-  if (detail.isError)
-    return (
-      <ErrorState
-        message={detail.error.message}
-        onRetry={() => void detail.refetch()}
-      />
-    );
+export const TABS = [
+  { value: "ueberblick", label: "Überblick" },
+  { value: "bauwerke", label: "Bauwerke" },
+  { value: "sammeln", label: "Sammeln und Kampf" },
+  { value: "spieler", label: "Spieler" },
+  { value: "archiv", label: "Archiv" },
+  { value: "zeitverlauf", label: "Zeitverlauf" },
+] as const;
+type TabValue = (typeof TABS)[number]["value"];
 
-  return (
-    <section className="grid min-w-0 gap-[var(--space-2)]">
-      <div className="flex flex-wrap items-center justify-between gap-[var(--space-1)]">
-        <h2 className="wrap-anywhere text-xl font-bold">
-          {detail.data.fileName}
-        </h2>
-        {session?.isAdmin && (
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button variant="danger">Spielstand löschen</Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Spielstand löschen</DialogTitle>
-                <DialogDescription>
-                  „{detail.data.fileName}“ wird aus dem Archiv gelöscht.
-                </DialogDescription>
-              </DialogHeader>
-              {remove.isError && (
-                <p role="alert" className="text-danger">
-                  {remove.error.message}
-                </p>
-              )}
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button>Abbrechen</Button>
-                </DialogClose>
-                <Button
-                  variant="danger"
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate(id)}
-                >
-                  Löschen
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        )}
-      </div>
-      <SaveDetails save={detail.data} />
-    </section>
-  );
-}
+const isTab = (value: string | null): value is TabValue =>
+  TABS.some((tab) => tab.value === value);
 
 export function SavePage() {
   const { id } = useParams();
   const client = useQueryClient();
+  const [params, setParams] = useSearchParams();
   const archive = useQuery({
     queryKey: archiveKey,
     queryFn: ({ signal }) => fetchArchive(signal),
   });
+  const tabParam = params.get("tab");
+  const tab: TabValue = isTab(tabParam) ? tabParam : "ueberblick";
+  const saves = archive.data ? sortArchive(archive.data) : [];
+  // Ohne Auswahl in der Adresse gilt der neueste Stand nach Speicherzeitpunkt.
+  const selected = saves.find((save) => String(save.id) === id) ?? saves[0];
+  const selectedId = selected ? String(selected.id) : undefined;
 
   return (
     <div className="grid min-w-0 gap-[var(--space-3)]">
@@ -122,45 +66,83 @@ export function SavePage() {
           return result;
         }}
       />
-      <Panel className="grid min-w-0 gap-[var(--space-2)] p-[var(--space-2)]">
-        <PanelTitle>Archiv</PanelTitle>
-        {archive.isPending && <LoadingState label="Archiv wird geladen …" />}
-        {archive.isError && (
-          <ErrorState
-            message={archive.error.message}
-            onRetry={() => void archive.refetch()}
-          />
-        )}
-        {archive.data?.length === 0 && <p>Das Archiv ist leer.</p>}
-        {archive.data && archive.data.length > 0 && (
-          <ul className="grid gap-[var(--space-1)]">
-            {archive.data.map((save) => (
-              <li
-                key={save.id}
-                className="grid gap-[var(--space-1)] border-t border-line-soft pt-[var(--space-1)]"
-              >
-                <Link
-                  to={`/spielstand/${save.id}`}
-                  aria-current={id === String(save.id) ? "page" : undefined}
-                  className="wrap-anywhere font-bold underline"
-                >
-                  {save.fileName}
-                </Link>
-                <p className="wrap-anywhere text-sm text-fg-dim">
-                  <time dateTime={save.savedAt}>
-                    {saveDateTime.format(new Date(save.savedAt))}
-                  </time>
-                  {" · "}
-                  {save.sessionName}
-                  {" · "}
-                  {formatPlayTime(save.playDurationSeconds)}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
-      {id && <ArchiveDetail key={id} id={id} />}
+      {archive.isPending && <LoadingState label="Archiv wird geladen …" />}
+      {archive.isError && (
+        <ErrorState
+          message={archive.error.message}
+          onRetry={() => void archive.refetch()}
+        />
+      )}
+      {archive.data && saves.length === 0 && (
+        <EmptyState
+          title="Noch kein Spielstand"
+          description="Das Archiv ist leer. Ziehe oben eine .sav-Datei in das Feld oder wähle sie aus, dann erscheinen hier die Auswertungen."
+        />
+      )}
+      {selected && selectedId && (
+        <>
+          <SaveStatus saves={saves} selected={selected} />
+          <Tabs
+            value={tab}
+            onValueChange={(value) =>
+              setParams(
+                (current) => {
+                  const next = new URLSearchParams(current);
+                  next.set("tab", value);
+                  return next;
+                },
+                { replace: true },
+              )
+            }
+          >
+            <TabsList aria-label="Auswertungen des Spielstands">
+              {TABS.map(({ value, label }) => (
+                <TabsTrigger key={value} value={value}>
+                  {label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <TabsContent value="ueberblick">
+              <WithSave id={selectedId}>
+                {(save) => <OverviewTab save={save} />}
+              </WithSave>
+            </TabsContent>
+            <TabsContent value="bauwerke">
+              <WithSave id={selectedId}>
+                {(save) => (
+                  <StatsGate save={save}>
+                    {(stats) => <BuildingsTab stats={stats} />}
+                  </StatsGate>
+                )}
+              </WithSave>
+            </TabsContent>
+            <TabsContent value="sammeln">
+              <WithSave id={selectedId}>
+                {(save) => (
+                  <StatsGate save={save}>
+                    {(stats) => <CollectTab stats={stats} />}
+                  </StatsGate>
+                )}
+              </WithSave>
+            </TabsContent>
+            <TabsContent value="spieler">
+              <WithSave id={selectedId}>
+                {(save) => (
+                  <StatsGate save={save}>
+                    {(stats) => <PlayersTab stats={stats} />}
+                  </StatsGate>
+                )}
+              </WithSave>
+            </TabsContent>
+            <TabsContent value="archiv">
+              <ArchiveTab saves={saves} selectedId={selectedId} />
+            </TabsContent>
+            <TabsContent value="zeitverlauf">
+              <TimelineTab count={saves.length} />
+            </TabsContent>
+          </Tabs>
+        </>
+      )}
     </div>
   );
 }
