@@ -7,6 +7,12 @@ export const formatNumber = (value: number) => numbers.format(value);
 export const formatShare = (value: number, total: number) =>
   total > 0 ? `${percent.format((value / total) * 100)} %` : "–";
 
+/** Vorzeichen immer sichtbar, Minus als echtes Minuszeichen. */
+export function formatSigned(value: number) {
+  const text = numbers.format(Math.abs(value));
+  return value > 0 ? `+${text}` : value < 0 ? `−${text}` : "±0";
+}
+
 export interface ChartDatum {
   id: string;
   label: string;

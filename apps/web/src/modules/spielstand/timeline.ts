@@ -137,8 +137,4 @@ export function changes(points: ReadonlyArray<TimelinePoint>): Change[] {
   return result;
 }
 
-/** Vorzeichen immer sichtbar; Minus als echtes Minuszeichen. */
-export function signed(value: number) {
-  const text = new Intl.NumberFormat("de-DE").format(Math.abs(value));
-  return value > 0 ? `+${text}` : value < 0 ? `−${text}` : "±0";
-}
+export { formatSigned as signed } from "../../ui/charts";
