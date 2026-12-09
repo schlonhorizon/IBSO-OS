@@ -127,6 +127,12 @@ export const activeLoginEffectSchema = z.object({
     .nullable(),
 });
 
+export const loginEffectEnabledSchema = z.object({
+  enabled: z.boolean({
+    message: "Bitte wähle, ob der Login-Effekt gezeigt werden soll.",
+  }),
+});
+
 export const profileFrames = [
   "bronze",
   "silver",

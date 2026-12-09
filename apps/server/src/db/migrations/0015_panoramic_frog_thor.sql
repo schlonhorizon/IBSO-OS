@@ -1,0 +1,1 @@
+ALTER TABLE `coin_account_state` ADD `login_effect_enabled` integer DEFAULT true NOT NULL;

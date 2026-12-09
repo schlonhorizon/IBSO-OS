@@ -116,6 +116,7 @@ describe("Coins- und Shop-API (/api/coins)", () => {
       ["POST", "/api/coins/visibility", { visible: true }],
       ["POST", "/api/coins/confetti"],
       ["PUT", "/api/coins/login-effect", { effectId: null }],
+      ["PUT", "/api/coins/login-effect/enabled", { enabled: false }],
       ["POST", "/api/coins/login-effect/claim"],
     ] as const;
 
@@ -692,6 +693,7 @@ describe("Coins- und Shop-API (/api/coins)", () => {
     expect(await select.json()).toEqual({ effectId: "fireworks" });
     expect(await (await effect.claim.$post()).json()).toEqual({
       effectId: null,
+      mode: null,
     });
 
     async function nextLoginCookie() {
@@ -716,14 +718,16 @@ describe("Coins- und Shop-API (/api/coins)", () => {
       claim(nextCookie),
       claim(nextCookie),
     ]);
-    expect(concurrent).toContainEqual({ effectId: "fireworks" });
-    expect(concurrent).toContainEqual({ effectId: null });
+    expect(concurrent).toContainEqual({ effectId: "fireworks", mode: "once" });
+    expect(concurrent).toContainEqual({ effectId: null, mode: null });
     expect(await claim(await nextLoginCookie())).toEqual({
       effectId: "confetti",
+      mode: "once",
     });
     for (let i = 0; i < 2; i++) {
       expect(await claim(await nextLoginCookie())).toEqual({
         effectId: "fireworks",
+        mode: "permanent",
       });
     }
 
@@ -732,9 +736,13 @@ describe("Coins- und Shop-API (/api/coins)", () => {
     );
     expect(await claim(await nextLoginCookie())).toEqual({
       effectId: "snowfall",
+      mode: "permanent",
     });
     expect((await effect.$put({ json: { effectId: null } })).status).toBe(200);
-    expect(await claim(await nextLoginCookie())).toEqual({ effectId: null });
+    expect(await claim(await nextLoginCookie())).toEqual({
+      effectId: null,
+      mode: null,
+    });
 
     const entries = database.db.select().from(inventory).all();
     expect(
@@ -743,6 +751,117 @@ describe("Coins- und Shop-API (/api/coins)", () => {
         .map(({ loginEffectMode }) => loginEffectMode),
     ).toEqual(["once", "once"]);
     expect(entries.filter((entry) => entry.active)).toEqual([]);
+  });
+
+  it("speichert den Login-Effekt-Schalter pro Profil und unterdrückt nur dauerhafte Effekte", async () => {
+    const app = createTestApp();
+    const tom = await createAuthenticatedClient(app);
+    const grill = await createAuthenticatedClient(app, "grill");
+    const coins = tom.client.api.coins;
+    const prices = coinRules.prices.loginEffect;
+    const profile = profileId("tom");
+    database.db
+      .insert(ledger)
+      .values({
+        profileId: profile,
+        actorId: profile,
+        kind: "adjustment",
+        amount: prices.permanent + 2 * prices.once,
+        memo: "Prüfguthaben",
+      })
+      .run();
+    const buy = (itemId: string, loginEffectMode: LoginEffectMode) =>
+      coins.shop[":itemId"].$post({
+        param: { itemId },
+        json: { loginEffectMode },
+      });
+    expect((await buy("snowfall", "permanent")).status).toBe(201);
+    expect(
+      (await coins["login-effect"].$put({ json: { effectId: "snowfall" } }))
+        .status,
+    ).toBe(200);
+
+    const account = async (client: typeof tom, slug = "tom") =>
+      (
+        await client.client.api.coins.profiles[":slug"].$get({
+          param: { slug },
+        })
+      ).json();
+    const ledgerCount = () => database.db.select().from(ledger).all().length;
+
+    // Standard: an; fremde Profile sehen die Einstellung nicht.
+    expect((await account(tom)).loginEffectEnabled).toBe(true);
+    expect((await account(grill, "tom")).loginEffectEnabled).toBeNull();
+
+    // Ungültige Eingabe wird abgelehnt.
+    const invalid = await app.request("/api/coins/login-effect/enabled", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", cookie: tom.cookie },
+      body: JSON.stringify({ enabled: "nein" }),
+    });
+    expect(invalid.status).toBe(400);
+    expect((await account(tom)).loginEffectEnabled).toBe(true);
+
+    async function nextLoginCookie() {
+      const login = await app.request("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: "tom", pin: tom.personalPin }),
+      });
+      expect(login.status).toBe(200);
+      return login.headers.get("set-cookie")?.split(";")[0] ?? "";
+    }
+    const claim = async (cookie: string) => {
+      const response = await app.request("/api/coins/login-effect/claim", {
+        method: "POST",
+        headers: { cookie },
+      });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+
+    // Abschalten: nichts verfällt, nichts kostet Coins, nur dauerhafte Effekte entfallen.
+    const ledgerBefore = ledgerCount();
+    const off = await coins["login-effect"].enabled.$put({
+      json: { enabled: false },
+    });
+    expect(off.status).toBe(200);
+    expect(await off.json()).toEqual({ enabled: false });
+    expect(ledgerCount()).toBe(ledgerBefore);
+    expect((await account(tom)).loginEffectEnabled).toBe(false);
+    expect((await account(grill, "grill")).loginEffectEnabled).toBe(true);
+    expect(await claim(await nextLoginCookie())).toEqual({
+      effectId: null,
+      mode: null,
+    });
+
+    // Einmalige Effekte zählen weiter, auch bei ausgeschaltetem Schalter.
+    expect((await buy("confetti", "once")).status).toBe(201);
+    expect(await claim(await nextLoginCookie())).toEqual({
+      effectId: "confetti",
+      mode: "once",
+    });
+    expect(await claim(await nextLoginCookie())).toEqual({
+      effectId: null,
+      mode: null,
+    });
+    const active = database.db.select().from(inventory).all();
+    expect(active.some((entry) => entry.active && !entry.usedAt)).toBe(true);
+
+    // Wieder einschalten: der dauerhafte Effekt läuft weiter, auf jedem Gerät.
+    expect(
+      (await coins["login-effect"].enabled.$put({ json: { enabled: true } }))
+        .status,
+    ).toBe(200);
+    expect((await account(tom)).loginEffectEnabled).toBe(true);
+    expect(await claim(await nextLoginCookie())).toEqual({
+      effectId: "snowfall",
+      mode: "permanent",
+    });
+    expect(await claim(await nextLoginCookie())).toEqual({
+      effectId: "snowfall",
+      mode: "permanent",
+    });
   });
 
   it.each(["confetti", "altes-konfetti"])(
@@ -798,7 +917,10 @@ describe("Coins- und Shop-API (/api/coins)", () => {
       ).toBe(404);
       const response = await coins["login-effect"].claim.$post();
       expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ effectId: "confetti" });
+      expect(await response.json()).toEqual({
+        effectId: "confetti",
+        mode: "once",
+      });
       expect(await (await coins.confetti.$post()).json()).toEqual({
         confetti: false,
       });
