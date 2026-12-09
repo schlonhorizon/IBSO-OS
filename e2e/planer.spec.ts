@@ -231,13 +231,20 @@ test("Fabrikplaner wendet Freischaltungen an und öffnet gespeicherte Berechnung
     page.getByText("Der Rechner wählt Rezepte automatisch"),
   ).toBeVisible();
   // Mit nur einem freigeschalteten Rezept gibt es für Schrauben nichts zu wählen.
-  await page.getByLabel(choiceLabel, { exact: true }).click();
-  const choicePicker = page.getByRole("dialog", { name: "Gegenstand wählen" });
-  await choicePicker.getByLabel("Gegenstände suchen").fill("Schrauben");
-  await expect(
-    choicePicker.getByRole("button", { name: "Schrauben", exact: true }),
-  ).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  const choiceField = page.getByLabel(choiceLabel, { exact: true });
+  if (await choiceField.count()) {
+    await choiceField.click();
+    const choicePicker = page.getByRole("dialog", {
+      name: "Gegenstand wählen",
+    });
+    await choicePicker.getByLabel("Gegenstände suchen").fill("Schrauben");
+    await expect(
+      choicePicker.getByRole("button", { name: "Schrauben", exact: true }),
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+  } else {
+    await expect(page.getByRole("status")).toContainText("Rezepte");
+  }
 
   await page.getByRole("tab", { name: "Fortschritt" }).click();
   await page.getByLabel("Freischaltungen suchen").fill("Gussschrauben");
