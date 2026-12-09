@@ -22,3 +22,68 @@ export const saveSnapshotSchema = z
   })
   .refine((save) => save.highestAvailableTier >= save.highestPurchasedTier);
 export type SaveSnapshot = z.infer<typeof saveSnapshotSchema>;
+
+const count = z.int().nonnegative();
+const counts = z.record(gameId, count);
+const playerStats = z.strictObject({
+  name: z.string().trim().min(1).max(256),
+  accountKey: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .nullable(),
+  buildings: counts,
+  buildingTotal: count,
+  visitedAreas: z.array(gameId),
+  adaMessages: z.array(gameId),
+  crafted: counts,
+  pickedUp: counts,
+});
+
+export const saveStatsSchema = z.strictObject({
+  sinkPoints: z.array(z.string().regex(/^\d{1,20}$/)).max(32),
+  sinkLevels: z.array(count).max(32),
+  machines: counts,
+  machineRecipes: z.record(gameId, counts),
+  powerCircuits: count,
+  generators: counts,
+  vehicles: counts,
+  buildings: counts,
+  unassignedBuildings: counts,
+  built: counts,
+  dismantled: counts,
+  crafted: counts,
+  pickedUp: counts,
+  kills: counts,
+  nutsConsumed: count,
+  lootedDropPods: count,
+  dropPodsWithLootFlag: count,
+  pendingHardDrives: count,
+  destroyedPickups: count,
+  resourceDeposits: count,
+  emptiedDeposits: count,
+  visitedAreas: z.array(gameId),
+  discoveredItems: z.array(gameId),
+  players: z.array(playerStats).max(256),
+  leaderboard: z.array(
+    z.strictObject({ name: z.string().trim().min(1).max(256), points: count }),
+  ),
+});
+
+export const saveIdSchema = z.object({
+  id: z.coerce.number().int().positive(),
+});
+export const saveUploadSchema = z.strictObject({
+  fileName: z
+    .string()
+    .trim()
+    .min(5)
+    .max(255)
+    .regex(/^[^/\\]+\.sav$/i)
+    .refine((value) => [...value].every((char) => char.charCodeAt(0) >= 32)),
+  fileHash: z.string().regex(/^[a-f0-9]{64}$/),
+  snapshot: saveSnapshotSchema,
+  stats: saveStatsSchema,
+});
+
+export type SaveStats = z.infer<typeof saveStatsSchema>;
+export type SaveUpload = z.infer<typeof saveUploadSchema>;

@@ -2,13 +2,13 @@ import {
   type ProgressChange,
   type ProgressSource,
   progressCatalog,
-  type SaveImport,
   upgradePlanInput,
 } from "@ibso/shared/planer";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import type { SaveSnapshot } from "@ibso/shared/savegame";
+import { desc, eq } from "drizzle-orm";
 import type { AppDatabase } from "../../db/client.ts";
 import { profiles } from "../../db/schema.ts";
-import { gameProgress, plans, saveUploads } from "./schema.ts";
+import { gameProgress, plans, saveState } from "./schema.ts";
 
 export function setProgress(
   db: Pick<AppDatabase, "insert">,
@@ -39,121 +39,99 @@ export function setProgress(
     .get();
 }
 
-function latestUpload(db: Pick<AppDatabase, "select">) {
-  return db
-    .select({
-      id: saveUploads.id,
-      uploaderName: profiles.name,
-      uploadedAt: saveUploads.uploadedAt,
-      snapshot: saveUploads.snapshot,
-    })
-    .from(saveUploads)
-    .innerJoin(profiles, eq(saveUploads.uploadedBy, profiles.id))
-    .orderBy(desc(saveUploads.id))
-    .limit(1)
-    .get();
-}
-
 export function readProgress(db: AppDatabase) {
-  return {
-    entries: db.select().from(gameProgress).all(),
-    lastUpload: latestUpload(db),
-  };
+  const lastUpload = db
+    .select({
+      id: saveState.archiveId,
+      uploaderName: profiles.name,
+      uploadedAt: saveState.uploadedAt,
+      snapshot: saveState.snapshot,
+    })
+    .from(saveState)
+    .innerJoin(profiles, eq(saveState.uploadedBy, profiles.id))
+    .where(eq(saveState.id, 1))
+    .get();
+  return { entries: db.select().from(gameProgress).all(), lastUpload };
 }
 
-export function importSave(
-  db: AppDatabase,
-  { snapshot, reconcile, confirmedUploadId }: SaveImport,
+function applySnapshot(
+  db: Pick<AppDatabase, "select" | "insert" | "delete">,
+  snapshot: SaveSnapshot,
   profileId: number,
 ) {
-  return db.transaction(
-    (tx) => {
-      const lastUpload = latestUpload(tx);
-      if (
-        lastUpload &&
-        Date.parse(snapshot.saveDateTime) <
-          Date.parse(lastUpload.snapshot.saveDateTime) &&
-        confirmedUploadId !== lastUpload.id
-      ) {
-        return { status: "older" as const, lastUpload };
-      }
+  const manual = db
+    .select()
+    .from(gameProgress)
+    .where(eq(gameProgress.source, "manuell"))
+    .all();
+  db.delete(gameProgress).where(eq(gameProgress.source, "spielstand")).run();
 
-      const imported = {
-        hub: new Set(snapshot.hubMilestones),
-        mam: new Set(snapshot.mamNodes),
-        alternate: new Set(snapshot.alternateRecipes),
-      };
-      const obsolete = tx
-        .select()
-        .from(gameProgress)
-        .all()
-        .filter(
-          (entry) =>
-            entry.category !== "phase" &&
-            entry.gameId !== null &&
-            !imported[entry.category].has(entry.gameId) &&
-            (reconcile || entry.source === "spielstand"),
-        );
-      if (obsolete.length) {
-        tx.delete(gameProgress)
-          .where(
-            inArray(
-              gameProgress.id,
-              obsolete.map((entry) => entry.id),
-            ),
-          )
-          .run();
-      }
-
-      if (snapshot.phase !== null) {
+  if (
+    snapshot.phase !== null &&
+    !manual.some((entry) => entry.category === "phase")
+  ) {
+    setProgress(
+      db,
+      { category: "phase", gameId: snapshot.phase },
+      profileId,
+      "spielstand",
+    );
+  }
+  const categories = {
+    hub: snapshot.hubMilestones,
+    mam: snapshot.mamNodes,
+    alternate: snapshot.alternateRecipes,
+  };
+  for (const category of ["hub", "mam", "alternate"] as const) {
+    const imported = new Set(categories[category]);
+    const manualIds = new Set(
+      manual
+        .filter((entry) => entry.category === category)
+        .map((entry) => entry.gameId),
+    );
+    for (const gameId of progressCatalog[category]) {
+      if (imported.has(gameId) && !manualIds.has(gameId)) {
         setProgress(
-          tx,
-          { category: "phase", gameId: snapshot.phase },
-          profileId,
-          "spielstand",
-        );
-      } else if (reconcile) {
-        setProgress(
-          tx,
-          { category: "phase", gameId: null },
+          db,
+          { category, gameId, enabled: true },
           profileId,
           "spielstand",
         );
       }
-      for (const category of ["hub", "mam", "alternate"] as const) {
-        for (const gameId of progressCatalog[category]) {
-          if (imported[category].has(gameId)) {
-            const existing = tx
-              .select()
-              .from(gameProgress)
-              .where(
-                and(
-                  eq(gameProgress.category, category),
-                  eq(gameProgress.gameId, gameId),
-                ),
-              )
-              .get();
-            setProgress(
-              tx,
-              { category, gameId, enabled: true },
-              profileId,
-              existing?.enabled && existing.source === "manuell"
-                ? "manuell"
-                : "spielstand",
-            );
-          }
-        }
-      }
+    }
+  }
+}
 
-      const { id } = tx
-        .insert(saveUploads)
-        .values({ snapshot, uploadedBy: profileId })
-        .returning({ id: saveUploads.id })
-        .get();
-      return { status: "imported" as const, id };
-    },
-    { behavior: "immediate" },
-  );
+export function applyNewSave(
+  db: AppDatabase,
+  input: {
+    archiveId: number;
+    uploadedAt: string;
+    uploadedBy: number;
+    snapshot: SaveSnapshot;
+  },
+) {
+  const previous = db
+    .select({ savedAt: saveState.savedAt })
+    .from(saveState)
+    .where(eq(saveState.id, 1))
+    .get();
+  const savedAt = new Date(input.snapshot.saveDateTime).toISOString();
+  if (previous && Date.parse(previous.savedAt) >= Date.parse(savedAt)) return;
+
+  applySnapshot(db, input.snapshot, input.uploadedBy);
+  const values = { ...input, savedAt };
+  db.insert(saveState)
+    .values({ id: 1, ...values })
+    .onConflictDoUpdate({ target: saveState.id, set: values })
+    .run();
+}
+
+export function reconcileSave(db: AppDatabase, profileId: number) {
+  const state = db.select().from(saveState).where(eq(saveState.id, 1)).get();
+  if (!state) return;
+  applySnapshot(db, state.snapshot, profileId);
+  return state.archiveId;
 }
 
 const planFields = {
