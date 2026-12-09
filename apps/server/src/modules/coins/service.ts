@@ -32,6 +32,7 @@ import {
   sessions,
 } from "../../db/schema.ts";
 import {
+  accountState,
   inventory,
   ledger,
   loginEffectClaims,
@@ -279,6 +280,16 @@ export function transferCoins(
   );
 }
 
+const transferExample = "@Name +5 Coins Danke";
+const messageMarker = " · Nachricht: ";
+const messageMaxLength = 140;
+
+function cleanTransferMessage(raw: string | undefined) {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: Entfernt Steuerzeichen aus freien Nutzereingaben
+  const cleaned = (raw ?? "").replace(/[\u0000-\u001F\u007F\s]+/g, " ").trim();
+  return cleaned.slice(0, messageMaxLength).trim();
+}
+
 export function processPostTransfer(event: StoredEvent, db: AppDatabase) {
   const { body } = event.data;
   if (
@@ -287,10 +298,12 @@ export function processPostTransfer(event: StoredEvent, db: AppDatabase) {
     event.subjectId === null
   )
     return;
-  const command = /^@([^@+\n]+?)\s+\+(\S+)\s+Coins?$/iu.exec(body.trim());
-  if (!command) return;
-  const [, handle, rawAmount] = command;
-  if (!handle || !rawAmount) return;
+  const text = body.trim();
+  // Nur Beiträge, die mit "@Name +" beginnen, gelten als Überweisungsversuch.
+  if (!/^@[^@+\n]+?\s+\+/u.test(text)) return;
+  const command = /^@([^@+\n]+?)\s+\+(\S+)\s+Coins?(?=\s|$)([\s\S]*)$/iu.exec(
+    text,
+  );
   const senderId = event.actorId;
   db.transaction(
     (tx) => {
@@ -302,6 +315,16 @@ export function processPostTransfer(event: StoredEvent, db: AppDatabase) {
       if (!stored || stored.data.notice) return;
       let notice: FeedNotice;
       try {
+        if (!command)
+          throw new CoinError(
+            400,
+            "invalid_transfer",
+            `Überweisung nicht erkannt. Schreibe zum Beispiel: ${transferExample}`,
+          );
+        const [, handle, rawAmount, rawMessage] = command;
+        if (!handle || !rawAmount)
+          throw new Error("Überweisung unvollständig.");
+        const message = cleanTransferMessage(rawMessage);
         const amount = Number(rawAmount);
         if (
           !/^\d+$/.test(rawAmount) ||
@@ -322,7 +345,7 @@ export function processPostTransfer(event: StoredEvent, db: AppDatabase) {
           throw new CoinError(
             404,
             "profile_not_found",
-            `Empfänger @${handle} ist unbekannt.`,
+            `Empfänger @${handle} ist unbekannt. Beispiel: ${transferExample}`,
           );
         const sender = people.find((person) => person.id === senderId);
         if (!sender) throw new Error("Absenderprofil fehlt.");
@@ -331,11 +354,11 @@ export function processPostTransfer(event: StoredEvent, db: AppDatabase) {
           sender,
           recipient.slug,
           amount,
-          ` · Feed-Beitrag #${event.subjectId}`,
+          ` · Feed-Beitrag #${event.subjectId}${message ? `${messageMarker}${message}` : ""}`,
         );
         notice = {
           kind: "success",
-          message: `${amount} ${amount === 1 ? "Coin" : "Coins"} an ${recipient.name} überwiesen.`,
+          message: `${amount} ${amount === 1 ? "Coin" : "Coins"} an ${recipient.name} überwiesen${message ? `: „${message}“` : "."}`,
         };
       } catch (error) {
         if (!(error instanceof CoinError)) throw error;
@@ -345,6 +368,85 @@ export function processPostTransfer(event: StoredEvent, db: AppDatabase) {
         .set({ data: { ...stored.data, notice } })
         .where(eq(events.id, event.id))
         .run();
+    },
+    { behavior: "immediate" },
+  );
+}
+
+export interface TransferNotice {
+  id: number;
+  senderName: string;
+  amount: number;
+  message: string | null;
+}
+
+function ownTransferWhere(profileId: number) {
+  return and(
+    eq(ledger.profileId, profileId),
+    eq(ledger.kind, "transfer"),
+    gt(ledger.amount, 0),
+  );
+}
+
+export function readTransferNotices(db: AppDatabase, profileId: number) {
+  const state = db
+    .select({ last: accountState.lastNoticeLedgerId })
+    .from(accountState)
+    .where(eq(accountState.profileId, profileId))
+    .get();
+  const rows = db
+    .select({
+      id: ledger.id,
+      amount: ledger.amount,
+      memo: ledger.memo,
+      senderName: profiles.name,
+    })
+    .from(ledger)
+    .innerJoin(profiles, eq(profiles.id, ledger.actorId))
+    .where(and(ownTransferWhere(profileId), gt(ledger.id, state?.last ?? 0)))
+    .orderBy(asc(ledger.id))
+    .all();
+  const items: TransferNotice[] = rows.map((row) => {
+    const at = row.memo.indexOf(messageMarker);
+    const message =
+      at >= 0 ? row.memo.slice(at + messageMarker.length).trim() : "";
+    return {
+      id: row.id,
+      senderName: row.senderName,
+      amount: row.amount,
+      message: message || null,
+    };
+  });
+  return {
+    items,
+    total: items.reduce((sum, item) => sum + item.amount, 0),
+  };
+}
+
+export function acknowledgeTransferNotices(
+  db: AppDatabase,
+  profileId: number,
+  upTo: number,
+) {
+  return db.transaction(
+    (tx) => {
+      // Nur eigene Überweisungseinträge zählen: fremde IDs wirken nicht.
+      const own = tx
+        .select({ id: sql<number>`coalesce(max(${ledger.id}), 0)` })
+        .from(ledger)
+        .where(and(ownTransferWhere(profileId), sql`${ledger.id} <= ${upTo}`))
+        .get();
+      const confirmed = own?.id ?? 0;
+      tx.insert(accountState)
+        .values({ profileId, lastNoticeLedgerId: confirmed })
+        .onConflictDoUpdate({
+          target: accountState.profileId,
+          set: {
+            lastNoticeLedgerId: sql`max(${accountState.lastNoticeLedgerId}, ${confirmed})`,
+          },
+        })
+        .run();
+      return { ok: true as const };
     },
     { behavior: "immediate" },
   );
