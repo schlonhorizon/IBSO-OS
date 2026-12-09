@@ -29,27 +29,28 @@ Die drei letzten Subsysteme enthalten die eigentlichen Statistiken, Senkenpunkte
 
 | Statistik | Quelle im `.sav` | Beispielwert | Pro Spieler | Zuverlässigkeit |
 | --- | --- | --- | --- | --- |
-| Spielzeit und Speicherzeitpunkt | Header `playDurationSeconds`, `saveDateTime`; `BP_GameState_C.mPlayDurationWhenLoaded` | 151.956 s bzw. 42 h 12 min 36 s; Save um 00:13:24 UTC | Nein | Hoch für Weltspielzeit und Zeitpunkt des Saves |
-| Spieler und aktueller Standort | `BP_GameState_C.mPlayerInfoCache`, `BP_PlayerState_C.mOwnedPawn`, Transform von `Char_Player_C` | Vier Spieler; Spieler A bei ca. (−2.467,45, −565,84, 23,98) m in Weltkoordinaten | Ja | Hoch für den Snapshot |
-| Inventar und Ausrüstung | `Char_Player_C.mInventory` und Equipment-Komponenten; `mInventoryStacks` | Je 54 Hauptinventarslots; Spieler B hat einen Drahtstapel mit 336 Stück | Ja | Hoch für gespeicherte Stacks und Slots |
-| Ersteller aktuell vorhandener Bauobjekte | Actor-Property `BuiltBy`; Lightweight-`builtBy` | 32.872 zuordenbar von 36.875 regulär und lightweight gezählten Buildables | Ja, bei gültigem Handle | Hoch für gespeicherten Ersteller; 4.003 nicht zuordenbar |
-| Kumulativ gebaut und abgerissen | `FGStatisticsSubsystem.mActorsBuiltCount` | 53.259 `Total`, 6.523 `TotalDismantled` über 200 Typschlüssel | Teilweise | Hoch als Summe der Save-Zähler; Coverage und Abweichung vom Objektbestand beachten |
-| Werkbank-/Handwerksmengen | `mItemsManuallyCraftedCount` → `ItemAmounts` | 8.132 Stück über alle Einträge; bei Spieler A 504 Eisenplatten | Teilweise | Hoch für gespeicherte Mengen; 5.187 Stück mit leerem Spielerverweis |
-| Aufgehobene Gegenstände | `mItemsPickedUp` → `ItemAmounts` | 12.939 Stück; Spieler A 1.206 Blätter; insgesamt 4.200 FICSMAS-Geschenke | Teilweise | Hoch für Save-Zähler; kein Nachweis eindeutiger Fundorte |
-| Verbrauch und Kreaturen | `mConsumablesConsumedCount`, `mCreaturesKilledCount` | 490 Nüsse verbraucht; 186 Kills über 12 Typen, davon 70 normale Hogs | Nein | Hoch als Weltzähler; Schlüssel sind Gegenstands- bzw. Kreaturenklassen |
-| Slugs, Somersloops und Mercer-Sphären | Gegenstandsschlüssel in `mItemsPickedUp` | 47 blaue, 19 gelbe und 5 violette Slugs; 2 Somersloops, 9 Mercer-Sphären | Teilweise | Hoch als Aufhebezähler; die Zahlen stehen für Mengen und keine eindeutigen Weltfunde |
-| Festplatten und Absturzstellen | `mItemsPickedUp`, `mLootedDropPods`, `BP_DropPod_C.mHasBeenLooted`, MAM | 7 aufgehobene Festplatten, davon 1 Spieler A zugeordnet; 7 GUIDs geplünderter Pods, 6 Actors mit Loot-Flag | Teilweise für aufgehobene Festplatten | Unterschiedliche Quellen, nicht addieren; 2 MAM-Analysen warten auf Rezeptwahl |
-| Brocken und Rohstoffe | `BP_ResourceDeposit_C`; `mItemsPickedUp` | 618 Deposit-Actors, 42 mit `mIsEmptied`; ein Deposit mit 56 Restmenge; 469 Stein im Aufhebezähler, davon 371 Spieler A | Teilweise für aufgehobene Rohstoffe | Der Deposit-Zustand hat keinen Sammlerverweis; Stein zählt Stücke, nicht geleerte Brocken |
-| Entfernte Weltobjekte | `FGScannableSubsystem.mDestroyedPickups`; gesonderte Level-Referenzlisten | 113 Pickup-GUIDs; in den Referenzlisten u. a. 9 `BP_MercerShrine_C`, 5 `BP_Crystal_C`, 4 `BP_Crystal_mk2_C` und 1 `BP_Crystal_mk3_C` | Nein | Hoch für Listenlängen; für Typ/Gesamtquote braucht es Weltreferenzen, GUIDs und Deduplizierung |
+| Spielzeit und Speicherzeitpunkt | Header `playDurationSeconds`, `saveDateTime` und `BP_GameState_C.mPlayDurationWhenLoaded` | 151.956 s bzw. 42 h 12 min 36 s. Der Save entstand um 00:13:24 UTC. | Nein | Hoch für Weltspielzeit und Zeitpunkt des Saves |
+| Spieler und aktueller Standort | `BP_GameState_C.mPlayerInfoCache`, `BP_PlayerState_C.mOwnedPawn`, Transform von `Char_Player_C` | Vier Spieler. Spieler A bei ca. (−2.467,45, −565,84, 23,98) m in Weltkoordinaten. | Ja | Hoch für den Snapshot |
+| Inventar und Ausrüstung | `mInventoryStacks` im Hauptinventar `Char_Player_C.mInventory` und in Equipment-Komponenten | Je 54 Hauptinventarslots, bei Spieler B ein Drahtstapel mit 336 Stück | Ja | Hoch für gespeicherte Stacks und Slots |
+| Ersteller aktuell vorhandener Bauobjekte | Actor-Property `BuiltBy` und Lightweight-`builtBy` | 32.872 zuordenbar von 36.875 regulär und lightweight gezählten Buildables | Ja, bei gültigem Handle | Hoch für gespeicherten Ersteller. 4.003 Handles fehlen oder sind ungültig. |
+| Kumulativ gebaut und abgerissen | `FGStatisticsSubsystem.mActorsBuiltCount` | 53.259 `Total`, 6.523 `TotalDismantled` über 200 Typschlüssel | Teilweise | Hoch als Summe der Save-Zähler. Siehe Vergleich mit dem Objektbestand unten. |
+| Werkbank-/Handwerksmengen | `mItemsManuallyCraftedCount` → `ItemAmounts` | 8.132 Stück über alle Einträge, bei Spieler A z. B. 504 Eisenplatten | Teilweise | Hoch für gespeicherte Mengen. 5.187 Stück mit leerem Spielerverweis. |
+| Aufgehobene Gegenstände | `mItemsPickedUp` → `ItemAmounts` | 12.939 Stück, darunter 1.206 Blätter bei Spieler A und insgesamt 4.200 FICSMAS-Geschenke | Teilweise | Hoch für Save-Zähler. Eindeutige Fundorte erfordern einen Weltabgleich. |
+| Verbrauch und Kreaturen | `mConsumablesConsumedCount`, `mCreaturesKilledCount` | 490 Nüsse verbraucht und 186 Kills über 12 Typen, davon 70 normale Hogs | Nein | Hoch als Weltzähler nach Gegenstands- bzw. Kreaturenklasse |
+| Slugs, Somersloops und Mercer-Sphären | Gegenstandsschlüssel in `mItemsPickedUp` | 47 blaue, 19 gelbe und 5 violette Slugs sowie 2 Somersloops und 9 Mercer-Sphären | Teilweise | Hoch als Summe der aufgehobenen Stücke |
+| Festplatten und Absturzstellen | `mItemsPickedUp`, `mLootedDropPods`, `BP_DropPod_C.mHasBeenLooted`, MAM | 7 aufgehobene Festplatten, davon 1 Spieler A zugeordnet. 7 GUIDs geplünderter Pods und 6 Actors mit Loot-Flag. | Teilweise für aufgehobene Festplatten | Drei separate Zählungen. 2 MAM-Analysen warten auf Rezeptwahl. |
+| Brocken und Rohstoffe | `BP_ResourceDeposit_C` und `mItemsPickedUp` | 618 Deposit-Actors, 42 mit `mIsEmptied` und ein Beispiel mit 56 Restmenge. 469 Stein im Aufhebezähler, davon 371 bei Spieler A. | Teilweise für aufgehobene Rohstoffe | Der Deposit-Zustand gilt der Welt. Der Stein-Zähler erfasst Stückzahlen. |
+| Entfernte Weltobjekte | `FGScannableSubsystem.mDestroyedPickups` und Level-Referenzlisten | 113 Pickup-GUIDs. In den Referenzlisten u. a. 9 `BP_MercerShrine_C`, 5 `BP_Crystal_C`, 4 `BP_Crystal_mk2_C` und 1 `BP_Crystal_mk3_C`. | Nein | Hoch für Listenlängen. Für Typ und Gesamtquote braucht es Weltreferenzen, GUIDs und Deduplizierung. |
 | Sink-Punkte und Stufen | `FGResourceSinkSubsystem.mTotalPoints` (`Int64[]`), `mCurrentPointLevels` (`Int[]`) | Punkte [13.567.382, 147.000], Stufen [114, 28] in Save-Reihenfolge | Nein | Hoch für beide Kanäle. Stufen und Couponbestand sind eigene Größen |
-| Phasen, Meilensteine und Forschung | `BP_GamePhaseManager_C`, `BP_SchematicManager_C`, `BP_ResearchManager_C`, `FGRecipeManager` | Phase 2, Zielphase 3, Tier 6; 27 Progressions-Schematics, 55 MAM-Knoten, 405 Rezepte | Nein | Hoch für gespeicherte Freischaltungen; Kategorien über Assetpfade |
-| Fahrzeuge und Fahrzeuglogistik | `BP_Tractor_C`, `BP_Explorer_C`, `Build_TruckStation_C`, `Build_VehiclePath_Tractor_C` | 8 Traktoren, 1 Explorer, 11 Lkw-Stationen, 139 Traktor-Pfadsegmente | Teilweise | Hoch für Actors; ein Traktor hat `mOwningPlayerState`. Stationsersteller über `BuiltBy`; Pfadsegmente sind keine Routenanzahl |
-| Züge, Drohnen und Teleporter | Histogramme für Actors und Lightweight-Instanzen, `BP_RailroadSubsystem_C` | 0 Lokomotiven, Waggons, Drohnen oder Portal-Actors; Eisenbahn-Subsystem existiert ohne Properties | Nein für diesen Save | Hoch für die geprüften Klassen im Snapshot; keine Aussage über Verkehrshistorie |
-| Dimensionales Depot | `FGCentralStorageSubsystem`, `Char_Player_C.mUploadInventory`, `mUploadTimer` | Subsystem ohne gespeicherte Properties; 4 leere Upload-Inventare und Timer −1 | Ja für die Upload-Warteschlange | Kein globaler Depotbestand oder Upload-Gesamtzähler in diesem Save beobachtet |
-| Netzwerk und Stromzustand | `FGPowerCircuit`, `FGPowerInfoComponent` | 8 Stromkreise; 468 Komponenten mit `mTargetConsumption`, 40 mit `mDynamicProductionCapacity` | Nein | Hoch für den gespeicherten Zustand; Live-Netzgraph nicht belegt |
-| Maschinenauslegung und Produktivität | `mCurrentRecipe`, `mCurrentPotential`, `mLastProductivityMeasurementDuration`, `mLastProductivityMeasurementProduceDuration` | 312 Maschinen mit 34 Rezepten, 50 davon mit Betonrezept; am Beispiel-Kohlegenerator 300,01 von 300,01 im letzten Fenster | Ja nach Ersteller der Maschine | Hoch für Konfiguration und Messfenster, abgeleitete Raten benötigen Rezeptdaten |
+| Phasen, Meilensteine und Forschung | `BP_GamePhaseManager_C`, `BP_SchematicManager_C`, `BP_ResearchManager_C`, `FGRecipeManager` | Phase 2, Zielphase 3, Tier 6. 27 Progressions-Schematics, 55 MAM-Knoten und 405 Rezepte. | Nein | Hoch für gespeicherte Freischaltungen. Kategorien folgen aus den Assetpfaden. |
+| Fahrzeuge und Fahrzeuglogistik | `BP_Tractor_C`, `BP_Explorer_C`, `Build_TruckStation_C`, `Build_VehiclePath_Tractor_C` | 8 Traktoren, 1 Explorer, 11 Lkw-Stationen, 139 Traktor-Pfadsegmente | Teilweise | Hoch für Actors. Ein Traktor hat `mOwningPlayerState`. Der Stationsersteller steht in `BuiltBy`. |
+| Züge, Drohnen und Teleporter | Histogramme für Actors und Lightweight-Instanzen, `BP_RailroadSubsystem_C` | 0 Lokomotiven, Waggons, Drohnen oder Portal-Actors. Eisenbahn-Subsystem ohne Properties. | Nein für diesen Save | Hoch für die geprüften Klassen im Snapshot |
+| Dimensionales Depot | `FGCentralStorageSubsystem`, `Char_Player_C.mUploadInventory`, `mUploadTimer` | Subsystem ohne gespeicherte Properties. 4 leere Upload-Inventare und Timer −1. | Ja für die Upload-Warteschlange | Kein globaler Depotbestand oder Upload-Gesamtzähler in diesem Save beobachtet |
+| Netzwerk und Stromzustand | `FGPowerCircuit`, `FGPowerInfoComponent` | 8 Stromkreise, 468 Komponenten mit `mTargetConsumption` und 40 mit `mDynamicProductionCapacity` | Nein | Hoch für den gespeicherten Zustand |
+| Maschinenauslegung und Produktivität | `mCurrentRecipe`, `mCurrentPotential`, `mLastProductivityMeasurementDuration`, `mLastProductivityMeasurementProduceDuration` | 312 Maschinen mit 34 Rezepten, 50 davon mit Betonrezept. Beim Beispiel-Kohlegenerator 300,01 von 300,01 im letzten Fenster. | Ja nach Ersteller der Maschine | Hoch für Konfiguration und Messfenster. Abgeleitete Raten benötigen Rezeptdaten. |
+| Erkannte Gegenstandsarten und Gebiete | `BP_GameState_C.mPickedUpItems`, `mVisitedMapAreas`, `BP_PlayerState_C.mVisitedAreas` | Weltweit 27 erfasste Gegenstandsklassen und 11 Gebiete. Spieler B hat 11 persönliche Gebietseinträge. | Ja für Gebiete | Hoch für gespeicherte Referenzen. Mengen kommen aus den separaten Aufhebezählern. |
 | Minispiel | `BP_GameState_C.mTetrominoLeaderBoard` → `PlayerInfoHandle`, `Points`, `LevelName`, `PlayerName` | Spieler C 950, Spieler A 614 Punkte | Ja | Hoch für zwei gespeicherte Einträge |
-| Todesfälle | `Char_Player_C`, Gesundheitskomponenten, `BP_Crate_C`, Statistik-Subsystem | 7 allgemeine Kisten mit `mCrateType`; kein Todeszähler oder Ereignisprotokoll in diesen Quellen | Nein | Kisten liefern keine belastbare Todeszahl |
+| Todesfälle | `Char_Player_C`, Gesundheitskomponenten, `BP_Crate_C`, Statistik-Subsystem | 7 allgemeine Kisten mit `mCrateType` | Nein | Kisten liefern keine belastbare Todeszahl |
 
 Die Item-IDs für die Slugs sind `Desc_Crystal_C`, `Desc_Crystal_mk2_C` und `Desc_Crystal_mk3_C`. `Desc_WAT1_C` ist der Somersloop, `Desc_WAT2_C` die Mercer-Sphäre. Die geladenen Welt-Actors liefern eine andere Sicht. Im Histogramm stehen 129, 81 und 52 Slug-Actors sowie 25 `BP_WAT1_C`, 71 `BP_WAT2_C` und 71 `BP_MercerShrine_C`. Diese Zahlen erfassen serialisierte Actors und sind kein Nenner für den Anteil aller Funde. [Item-Klassen](https://satisfactory.wiki.gg/wiki/Template:DocsItems.json) · [Somersloop](https://satisfactorybase.com/wiki/collectibles/somersloops) · [Mercer-Sphäre](https://satisfactorybase.com/wiki/collectibles/mercer-spheres) · [Serialisierung von Collectibles](https://github.com/etothepii4/satisfactory-file-parser/blob/main/GUIDE.md)
 
@@ -73,10 +74,10 @@ Die folgenden Tabellen listen die Vereinigung aller beobachteten Properties der 
 | `mLastSafeCharacterLocation` | Vector-Struct | Spieler A, ca. (−246.745, −56.584, 2.308) cm | A, C |
 | `mMaterialSubCategoryDefaultMatDesc` | Array von Structs | 3 Einträge, z. B. Böden mit Standard-Fundamentmaterial | A–D |
 | `mNumObservedInventorySlots` | Int | 54 | A–D |
-| `mOpenedWidgetsPersistent` | Array von Refs | 57, 7, 44, 2 Einträge für A–D; Klassen können mehrfach vorkommen | A–D |
+| `mOpenedWidgetsPersistent` | Array von Refs | 57, 7, 44, 2 Einträge für A–D mit möglichen Mehrfachnennungen | A–D |
 | `mOwnedPawn` | Ref | Spieler A → zugehöriger `Char_Player_C` | A–D |
 | `mPlatformPlayerInfoHandle` | `PlayerInfoHandle`-Struct | Spieler A mit Service 6 und Index 0 | A–D |
-| `mPlayedMessages` | Array von Refs | 136, 144, 116, 122 Einträge für A–D; darunter ADA-Meldungen zu Forschung und Funden | A–D |
+| `mPlayedMessages` | Array von Refs | 136, 144, 116, 122 Einträge für A–D, darunter ADA-Meldungen zu Forschung und Funden | A–D |
 | `mPlayerCustomizationData` | `PlayerCustomizationData`-Struct | Helm, Farben und Buildgun-Skin, z. B. gestreifter Skin bei Spieler A | A–D |
 | `mPlayerHotbars` | Array von Refs | 10 `FGPlayerHotbar`-Referenzen je Spieler | A–D |
 | `mPlayerRules` | `PlayerRules`-Struct | `HasInitialized = true` | A–D |
@@ -84,16 +85,16 @@ Die folgenden Tabellen listen die Vereinigung aller beobachteten Properties der 
 | `mRememberedFirstTimeEquipmentClasses` | Array von Refs | 11 bei Spieler A, u. a. Ressourcenscanner | A–D |
 | `mShoppingListComponent` | Ref | Je eine Komponente | A–D |
 | `mShoppingListSettings` | `ShoppingListSettings`-Struct | `Size` (Float) = 450 bei Spieler A | A–D |
-| `mVisitedAreas` | Array von Refs | 7, 11, 7, 7 Einträge für A–D; u. a. Rocky Desert | A–D |
+| `mVisitedAreas` | Array von Refs | 7, 11, 7, 7 Einträge für A–D, u. a. Rocky Desert | A–D |
 
 Je PlayerState gibt es außerdem das klassenspezifische `PlayerSpecialProperties.flag = 241` und 38 Trailer-Bytes, die die Parser-Version für dieses Flag nicht dekodiert. Die Aussagen zu Feldpräsenz gelten für die dekodierten Daten. Sichtbare Hinweise auf individuelle Spielzeit, Todeszahl oder abgeschlossene Meilensteine gibt es dort nicht.
 
 | Feld am Pawn | Typ | Beispielwert | Vorhanden |
 | --- | --- | --- | --- |
-| Actor-Transform | Translation, Quaternion, Skalierung | Spieler A, ca. (−246.745, −56.584, 2.398) cm; Maßstab (1, 1, 1) | A–D |
+| Actor-Transform | Translation, Quaternion, Skalierung | Spieler A bei ca. (−246.745, −56.584, 2.398) cm mit Maßstab (1, 1, 1) | A–D |
 | `mPlayerInfoHandle` | `PlayerInfoHandle`-Struct | 6, 0 bei Spieler A | A–D |
 | `mCachedPlayerName` | String | Spieler A (anonymisiert) | A–D |
-| `mCachedPlayerCustomizationData` | Struct | Spieler A mit gestreiftem Buildgun-Skin; auch Helm, Farben und Trinket | A–D |
+| `mCachedPlayerCustomizationData` | Struct | Spieler A mit gestreiftem Buildgun-Skin sowie Helm, Farben und Trinket | A–D |
 | `mInventory`, `mUploadInventory` | je Ref | Spieler A → Hauptinventar (54 Stacks oder leere Slots) und leere Upload-Komponente | A–D |
 | `mArmsEquipmentSlot`, `mBackEquipmentSlot`, `mBodyEquipmentSlot`, `mHeadEquipmentSlot`, `mLegsEquipmentSlot` | je Ref | Fünf Equipment-Komponenten je Pawn | A–D |
 | `mBuildGun`, `mResourceMiner`, `mResourceScanner`, `mHealthComponent` | je Ref | Je ein Objekt der entsprechenden Klasse pro Pawn | A–D |
@@ -107,13 +108,13 @@ Je PlayerState gibt es außerdem das klassenspezifische `PlayerSpecialProperties
 
 | Klasse | Alle in den verbundenen Objekten beobachteten Properties mit Typ und Beispiel | Pro Spieler |
 | --- | --- | --- |
-| `FGInventoryComponent` | `mAdjustedSizeDiff` (Int); `mAllowedItemDescriptors` (Ref-Array); `mArbitrarySlotSizes` (Int-Array); `mInventoryStacks` (Struct-Array, `Item` mit Item-Referenz/Item-State und `NumItems` als Int, z. B. 100 Treibstoff bei A). Die vier Upload-Komponenten sind ohne Properties. | Ja, über Pawn |
+| `FGInventoryComponent` | `mAdjustedSizeDiff` (Int), `mAllowedItemDescriptors` (Ref-Array), `mArbitrarySlotSizes` (Int-Array) und `mInventoryStacks` (Struct-Array mit `Item`-Struct und `NumItems` als Int, z. B. 100 Treibstoff bei A). Die vier Upload-Komponenten sind ohne Properties. | Ja, über Pawn |
 | `FGInventoryComponentEquipment` | `mActiveEquipmentIndex` (Int, z. B. 2), `mAdjustedSizeDiff` (Int, z. B. 4), `mAllowedItemDescriptors` (Ref-Array), `mArbitrarySlotSizes` (Int-Array), `mInventoryStacks` (Struct-Array, bis zu fünf Einträge in den Beispielen), `mEquipmentInSlot` (Ref), `mSlottedInEquipments` (Ref-Array) | Ja, 20 Komponenten |
 | `FGInventoryComponentTrash`, `FGHealthComponent` | Je vier Komponenten ohne dekodierte Properties | Ja für Komponentenpräsenz |
-| `FGPlayerHotbar`, `FGRecipeShortcut`, `FGEmoteShortcut` | `mShortcuts` (Ref-Array, 40 Hotbars); `mRecipeToActivate` (Ref, z. B. Förderband Mk.3) und `mShortcutIndex` (Int, z. B. 2) bei 29 Rezept-Shortcuts; `mEmoteToActivate` (Ref, z. B. Herz) bei vier Emote-Shortcuts | Ja, über Hotbar |
+| `FGPlayerHotbar`, `FGRecipeShortcut`, `FGEmoteShortcut` | `mShortcuts` (Ref-Array) in 40 Hotbars. `mRecipeToActivate` (Ref, z. B. Förderband Mk.3) und `mShortcutIndex` (Int, z. B. 2) bei 29 Rezept-Shortcuts. `mEmoteToActivate` (Ref, z. B. Herz) bei vier Emote-Shortcuts. | Ja, über Hotbar |
 | `FGShoppingListComponent` | `mShoppingListBlueprints` (Struct-Array) in einer von vier Komponenten, mit `Amount` (Int) = 12 und ausgeblendetem `BlueprintName` (String) | Ja |
-| `Equip_JetPack_C`, `Equip_Chainsaw_C` | Jetpack mit `mCurrentFuel` (Float, z. B. 1), `mCurrentFuelType` und optional `mSelectedFuelType` (Int, z. B. 2); Kettensäge mit `mEnergyStored` (Float) | Ja, über Equipment-Slot |
-| `Equip_NobeliskDetonator_C`, `Equip_RebarGun_Projectile_C`, `Equip_ObjectScanner_C` | Waffen mit `mCurrentAmmoCount` (Int, z. B. 1), `mCurrentAmmunitionClass` und `mDesiredAmmoClass` (Refs, z. B. Nobelisk); Scanner mit `mCurrentScannableDescriptor` (Ref) | Ja, über Equipment-Slot |
+| `Equip_JetPack_C`, `Equip_Chainsaw_C` | Jetpack mit `mCurrentFuel` (Float, z. B. 1), `mCurrentFuelType` und optional `mSelectedFuelType` (Int, z. B. 2). Kettensäge mit `mEnergyStored` (Float, z. B. 398,79). | Ja, über Equipment-Slot |
+| `Equip_NobeliskDetonator_C`, `Equip_RebarGun_Projectile_C`, `Equip_ObjectScanner_C` | Waffen mit `mCurrentAmmoCount` (Int, z. B. 1), `mCurrentAmmunitionClass` und `mDesiredAmmoClass` (Refs, z. B. Nobelisk). Scanner mit `mCurrentScannableDescriptor` (Ref). | Ja, über Equipment-Slot |
 | Weitere Ausrüstung | Keine dekodierten Properties bei den verbundenen Buildguns, Verbrauchsgegenstands-Actors, Bechern, Stelzen, tragbaren Minern bzw. deren Dispenser, Ressourcenscannern, Schlagwaffen und Ziplines | Ja für die Ausstattung |
 
 ## Gebäude und Bauzähler
