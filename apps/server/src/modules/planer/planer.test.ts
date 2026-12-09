@@ -6,10 +6,10 @@ import {
   type ProgressChange,
   planTotals,
   resolveProgress,
-  type SaveImport,
   toPlanRequest,
   upgradePlanInput,
 } from "@ibso/shared/planer";
+import type { SaveUpload } from "@ibso/shared/savegame";
 import { hc } from "hono/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../../../test/database.ts";
@@ -33,6 +33,58 @@ const input: LegacyPlanInput = {
   targets: [{ itemId: ironPlate, perMinute: 20 }],
   modifiers: { minerTier: 1, purity: "normal", beltTier: 1, stages: {} },
   recipeChoices: {},
+};
+
+const manualRecipe = "Recipe_Alternate_Screw_C";
+const recipe = "Recipe_Alternate_Turbofuel_C";
+const hub = "Schematic_6-1_C";
+const blockedHub = "Schematic_5-1_C";
+const mam = "Research_Sulfur_CompactedCoal_C";
+const upload: SaveUpload = {
+  fileName: "Test.sav",
+  fileHash: "a".repeat(64),
+  snapshot: {
+    sessionName: "Testfabrik",
+    playDurationSeconds: 100,
+    saveDateTime: "2026-12-07T00:13:24.542Z",
+    phase: "GP_Project_Assembly_Phase_2",
+    highestPurchasedTier: 6,
+    highestAvailableTier: 6,
+    hubMilestones: [hub, blockedHub],
+    mamNodes: [mam],
+    alternateRecipes: [recipe],
+    hardDriveSchematics: ["Schematic_Alternate_TurboFuel_C"],
+  },
+  stats: {
+    sinkPoints: ["1000"],
+    sinkLevels: [2],
+    machines: {},
+    machineRecipes: {},
+    powerCircuits: 0,
+    powerConsumers: 0,
+    dynamicPowerProducers: 0,
+    generators: {},
+    vehicles: {},
+    buildings: {},
+    unassignedBuildings: {},
+    built: {},
+    dismantled: {},
+    crafted: {},
+    pickedUp: {},
+    kills: {},
+    nutsConsumed: 0,
+    lootedDropPods: 0,
+    dropPodsWithLootFlag: 0,
+    pendingHardDrives: 0,
+    destroyedPickups: 0,
+    resourceDeposits: 0,
+    emptiedDeposits: 0,
+    visitedAreas: [],
+    discoveredItems: [],
+    researchTrees: [],
+    players: [],
+    leaderboard: [],
+  },
 };
 
 let pinHash: string;
@@ -68,7 +120,12 @@ async function login(slug = "tom") {
       return app.request(url, { ...init, headers });
     },
   });
-  return { api: client.api.planer, profile };
+  return {
+    api: client.api.planer,
+    archive: client.api.spielstand.saves,
+    profile,
+    cookie,
+  };
 }
 
 type PlannerApi = Awaited<ReturnType<typeof login>>["api"];
@@ -95,7 +152,7 @@ describe("Fabrikplaner-API", () => {
       ["POST", "plans"],
       ["GET", "plans/1"],
       ["DELETE", "plans/1"],
-      ["POST", "progress/import"],
+      ["POST", "progress/reconcile"],
     ]) {
       const response = await app.request(`/api/planer/${suffix}`, { method });
       expect(response.status, `${method} ${suffix}`).toBe(403);
@@ -109,35 +166,25 @@ describe("Fabrikplaner-API", () => {
     }
   });
 
-  it("übernimmt Spielstände als Mitglied, erhält manuelle Extras und gleicht sie auf Wunsch ab", async () => {
-    const { api, profile } = await login("grill");
-    const importPath = api.progress.import;
-    const extra = "Recipe_Alternate_Screw_C";
-    const fromSave = "Recipe_Alternate_Turbofuel_C";
-    const hub = "Schematic_6-1_C";
-    const mam = "Research_Sulfur_CompactedCoal_C";
-    const request: SaveImport = {
-      reconcile: false,
+  it("archiviert jeden unterschiedlichen Spielstand und übernimmt nur einen neueren", async () => {
+    const { api, archive, profile, cookie } = await login("grill");
+    const older = {
+      ...upload,
+      fileHash: "b".repeat(64),
       snapshot: {
-        sessionName: "Testfabrik",
-        playDurationSeconds: 100,
-        saveDateTime: "2026-12-07T00:13:24.542Z",
-        phase: "GP_Project_Assembly_Phase_2",
-        highestPurchasedTier: 6,
-        highestAvailableTier: 6,
-        hubMilestones: [hub],
-        mamNodes: [mam],
-        alternateRecipes: [fromSave],
-        hardDriveSchematics: ["Schematic_Alternate_TurboFuel_C"],
+        ...upload.snapshot,
+        saveDateTime: "2026-12-07T00:13:24Z",
+        alternateRecipes: [],
       },
     };
     expect(profile.isAdmin).toBe(false);
+    expect((await api.progress.reconcile.$post()).status).toBe(404);
     expect(
       (
-        await importPath.$post({
+        await archive.$post({
           json: {
-            ...request,
-            snapshot: { ...request.snapshot, highestAvailableTier: 5 },
+            ...upload,
+            snapshot: { ...upload.snapshot, highestAvailableTier: 5 },
           },
         })
       ).status,
@@ -146,26 +193,32 @@ describe("Fabrikplaner-API", () => {
       (
         await change(api, {
           category: "alternate",
-          gameId: extra,
+          gameId: manualRecipe,
           enabled: true,
         })
       ).status,
     ).toBe(200);
     expect(
-      (await change(api, { category: "hub", gameId: hub, enabled: false }))
-        .status,
+      (
+        await change(api, {
+          category: "hub",
+          gameId: blockedHub,
+          enabled: false,
+        })
+      ).status,
     ).toBe(200);
 
-    const first = await importPath.$post({ json: request });
-    expect(first.status).toBe(200);
-    if (first.status !== 200) throw new Error("Import fehlgeschlagen.");
-    const { entries, lastUpload } = await first.json();
-    expect(entries).toHaveLength(5);
-    expect(entries).toEqual(
+    const saved = await archive.$post({ json: upload });
+    expect(saved.status).toBe(201);
+    if (saved.status !== 201) throw new Error("Archivierung fehlgeschlagen.");
+    const { id } = await saved.json();
+    const progress = await (await api.progress.$get()).json();
+    expect(progress.entries).toHaveLength(6);
+    expect(progress.entries).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           category: "phase",
-          gameId: request.snapshot.phase,
+          gameId: upload.snapshot.phase,
           enabled: true,
           source: "spielstand",
         }),
@@ -180,90 +233,130 @@ describe("Fabrikplaner-API", () => {
           source: "spielstand",
         }),
         expect.objectContaining({
-          gameId: fromSave,
+          gameId: recipe,
           enabled: true,
           source: "spielstand",
         }),
         expect.objectContaining({
-          gameId: extra,
+          gameId: manualRecipe,
           enabled: true,
+          source: "manuell",
+        }),
+        expect.objectContaining({
+          gameId: blockedHub,
+          enabled: false,
           source: "manuell",
         }),
       ]),
     );
-    expect(lastUpload).toMatchObject({
+    expect(progress.lastUpload).toMatchObject({
+      id,
       uploaderName: profile.name,
       uploadedAt: expect.any(String),
-      snapshot: request.snapshot,
+      snapshot: upload.snapshot,
     });
-    expect(await (await api.progress.$get()).json()).toEqual({
-      entries,
-      lastUpload,
-    });
+    expect((await archive.$post({ json: older })).status).toBe(201);
+    expect(
+      (
+        await archive.$post({
+          json: {
+            ...older,
+            fileHash: "c".repeat(64),
+            snapshot: {
+              ...older.snapshot,
+              saveDateTime: upload.snapshot.saveDateTime,
+            },
+          },
+        })
+      ).status,
+    ).toBe(201);
+    expect(await (await api.progress.$get()).json()).toEqual(progress);
+    expect(
+      (
+        await app.request("/api/planer/progress/import", {
+          method: "POST",
+          headers: { Cookie: cookie },
+        })
+      ).status,
+    ).toBe(404);
 
-    const older = {
-      ...request,
-      reconcile: true,
-      snapshot: {
-        ...request.snapshot,
-        saveDateTime: "2026-12-07T00:13:24Z",
-        alternateRecipes: [],
-      },
-    };
-    const warning = await importPath.$post({ json: older });
-    expect(warning.status).toBe(409);
-    if (warning.status !== 409) throw new Error("Warnung fehlt.");
-    expect((await warning.json()).lastUpload).toEqual(lastUpload);
-    expect(await (await api.progress.$get()).json()).toEqual({
-      entries,
-      lastUpload,
-    });
+    const { archive: adminArchive, profile: admin } = await login("schlon");
+    expect(admin.isAdmin).toBe(true);
+    expect(
+      (await archive[":id"].$delete({ param: { id: String(id) } })).status,
+    ).toBe(403);
+    expect(
+      (await adminArchive[":id"].$delete({ param: { id: String(id) } })).status,
+    ).toBe(200);
+    expect(
+      (await archive[":id"].$get({ param: { id: String(id) } })).status,
+    ).toBe(404);
+    expect(
+      (await adminArchive[":id"].$delete({ param: { id: String(id) } })).status,
+    ).toBe(404);
 
-    expect((await importPath.$post({ json: request })).status).toBe(200);
-    const staleConfirm = await importPath.$post({
-      json: { ...older, confirmedUploadId: lastUpload?.id },
-    });
-    expect(staleConfirm.status).toBe(409);
-    if (staleConfirm.status !== 409) throw new Error("Neue Warnung fehlt.");
-    const { lastUpload: latest } = await staleConfirm.json();
-    const confirmed = await importPath.$post({
-      json: { ...older, confirmedUploadId: latest.id },
-    });
-    expect(confirmed.status).toBe(200);
-    if (confirmed.status !== 200)
-      throw new Error("Bestätigter Import fehlgeschlagen.");
-    const result = await confirmed.json();
-    expect(result.entries.map((entry) => entry.gameId).sort()).toEqual(
-      [older.snapshot.phase, hub, mam].sort(),
+    setProgress(
+      database.db,
+      { category: "alternate", gameId: recipe, enabled: false },
+      profile.id,
+      "spielstand",
     );
-    expect(result.lastUpload?.snapshot).toEqual(older.snapshot);
+    const obsolete = "Recipe_Alternate_EnrichedCoal_C";
+    setProgress(
+      database.db,
+      { category: "alternate", gameId: obsolete, enabled: true },
+      profile.id,
+      "spielstand",
+    );
+    const reconciled = await api.progress.reconcile.$post();
+    expect(reconciled.status).toBe(200);
+    if (reconciled.status !== 200) throw new Error("Abgleich fehlgeschlagen.");
+    const result = await reconciled.json();
+    expect(result.lastUpload).toEqual(progress.lastUpload);
+    expect(
+      result.entries.find((entry) => entry.gameId === recipe),
+    ).toMatchObject({ enabled: true, source: "spielstand" });
+    expect(result.entries.some((entry) => entry.gameId === obsolete)).toBe(
+      false,
+    );
+    expect(
+      result.entries.filter((entry) => entry.source === "manuell"),
+    ).toEqual(progress.entries.filter((entry) => entry.source === "manuell"));
   });
 
-  it("behält eine manuelle Phase, wenn der Spielstand keine Phase enthält", async () => {
-    const { api, profile } = await login("grill");
-    const phase = "GP_Project_Assembly_Phase_2";
+  it("behält manuelle Phase und Quelle bei weiteren Uploads und räumt überholte Spielstand-Einträge auf", async () => {
+    const { api, archive, profile } = await login("grill");
+    expect((await archive.$post({ json: upload })).status).toBe(201);
+    const phase = "GP_Project_Assembly_Phase_4";
     expect(
       (await change(api, { category: "phase", gameId: phase })).status,
     ).toBe(200);
+    expect(
+      (
+        await change(api, {
+          category: "alternate",
+          gameId: recipe,
+          enabled: true,
+        })
+      ).status,
+    ).toBe(200);
 
-    const snapshot: SaveImport["snapshot"] = {
-      sessionName: "Testfabrik",
-      playDurationSeconds: 100,
-      saveDateTime: "2026-12-07T00:13:24.542Z",
+    const snapshot = {
+      ...upload.snapshot,
+      saveDateTime: "2026-12-08T00:00:00Z",
       phase: null,
-      highestPurchasedTier: 6,
-      highestAvailableTier: 6,
       hubMilestones: [],
       mamNodes: [],
-      alternateRecipes: [],
-      hardDriveSchematics: [],
     };
-    const response = await api.progress.import.$post({
-      json: { snapshot, reconcile: false },
-    });
-    expect(response.status).toBe(200);
-    if (response.status !== 200) throw new Error("Import fehlgeschlagen.");
-    const { entries } = await response.json();
+    expect(
+      (
+        await archive.$post({
+          json: { ...upload, snapshot, fileHash: "d".repeat(64) },
+        })
+      ).status,
+    ).toBe(201);
+    const { entries, lastUpload } = await (await api.progress.$get()).json();
+    expect(lastUpload?.snapshot).toEqual(snapshot);
     expect(entries).toEqual([
       expect.objectContaining({
         category: "phase",
@@ -272,50 +365,78 @@ describe("Fabrikplaner-API", () => {
         source: "manuell",
         updatedBy: profile.id,
       }),
-    ]);
-  });
-
-  it("behält die manuelle Quelle eines aktiven Eintrags, wenn der Spielstand ihn enthält", async () => {
-    const { api, profile } = await login("grill");
-    const alternate = "Recipe_Alternate_Screw_C";
-    expect(
-      (
-        await change(api, {
-          category: "alternate",
-          gameId: alternate,
-          enabled: true,
-        })
-      ).status,
-    ).toBe(200);
-
-    const response = await api.progress.import.$post({
-      json: {
-        reconcile: false,
-        snapshot: {
-          sessionName: "Testfabrik",
-          playDurationSeconds: 100,
-          saveDateTime: "2026-12-07T00:13:24.542Z",
-          phase: null,
-          highestPurchasedTier: 6,
-          highestAvailableTier: 6,
-          hubMilestones: [],
-          mamNodes: [],
-          alternateRecipes: [alternate],
-          hardDriveSchematics: [],
-        },
-      },
-    });
-    expect(response.status).toBe(200);
-    if (response.status !== 200) throw new Error("Import fehlgeschlagen.");
-    expect((await response.json()).entries).toEqual([
       expect.objectContaining({
         category: "alternate",
-        gameId: alternate,
+        gameId: recipe,
         enabled: true,
         source: "manuell",
         updatedBy: profile.id,
       }),
     ]);
+  });
+
+  it("validiert Archiv-Routen, listet Kopfdaten und erkennt gleichzeitige Duplikate", async () => {
+    for (const [method, suffix] of [
+      ["POST", ""],
+      ["GET", ""],
+      ["GET", "/1"],
+      ["DELETE", "/1"],
+    ]) {
+      const response = await app.request(`/api/spielstand/saves${suffix}`, {
+        method,
+      });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        error: { code: "session_required" },
+      });
+    }
+    const { archive, cookie } = await login("grill");
+    expect(
+      (await archive[":id"].$get({ param: { id: "kaputt" } })).status,
+    ).toBe(400);
+    expect(
+      (
+        await app.request("/api/spielstand/saves", {
+          method: "POST",
+          headers: { Cookie: cookie, "Content-Type": "application/json" },
+          body: JSON.stringify({ fileName: "x".repeat(1024 * 1024) }),
+        })
+      ).status,
+    ).toBe(413);
+    const responses = await Promise.all([
+      archive.$post({ json: upload }),
+      archive.$post({ json: upload }),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([
+      201, 409,
+    ]);
+    const [saved, duplicate] = await Promise.all(
+      responses.map((response) => response.json()),
+    );
+    const result = [saved, duplicate].find((item) => "error" in item);
+    expect(result).toMatchObject({ id: 1, error: { code: "duplicate_save" } });
+    const recent = {
+      ...upload,
+      fileHash: "b".repeat(64),
+      snapshot: { ...upload.snapshot, saveDateTime: "2026-12-08T00:00:00Z" },
+    };
+    const recentResponse = await archive.$post({ json: recent });
+    expect(recentResponse.status).toBe(201);
+    if (recentResponse.status !== 201)
+      throw new Error("Archivierung fehlgeschlagen.");
+    const recentId = (await recentResponse.json()).id;
+    const { saves } = await (await archive.$get()).json();
+    expect(saves.map((save) => save.id)).toEqual([recentId, 1]);
+    expect(saves[1]).toMatchObject({
+      savedAt: upload.snapshot.saveDateTime,
+      fileName: upload.fileName,
+      fileHash: upload.fileHash,
+    });
+    expect(saves[1]).not.toHaveProperty("stats");
+    expect(saves[1]).not.toHaveProperty("snapshot");
+    const detail = await archive[":id"].$get({ param: { id: "1" } });
+    expect(detail.status).toBe(200);
+    expect(await detail.json()).toMatchObject({ save: { ...upload } });
   });
 
   it("liest gemeinsamen Fortschritt und hält Profil, Zeitpunkt und Quelle je Eintrag fest", async () => {

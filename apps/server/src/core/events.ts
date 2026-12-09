@@ -26,7 +26,12 @@ export function createEventEmitter(
         .values({ ...input, type })
         .returning()
         .get();
-    if (type === "admin.reset_requested" || type === "feed.post_created") {
+    if (
+      type === "admin.reset_requested" ||
+      type === "feed.post_created" ||
+      type === "spielstand.save_uploaded" ||
+      type === "spielstand.save_deleted"
+    ) {
       return db.$client
         .transaction(() => {
           const event = storeEvent();

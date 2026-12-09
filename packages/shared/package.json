@@ -18,6 +18,11 @@
       "types": "./src/planer.ts",
       "development": "./src/planer.ts",
       "default": "./dist/planer.js"
+    },
+    "./savegame": {
+      "types": "./src/savegame.ts",
+      "development": "./src/savegame.ts",
+      "default": "./dist/savegame.js"
     }
   },
   "files": [

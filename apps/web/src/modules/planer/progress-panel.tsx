@@ -21,7 +21,7 @@ import {
 } from "./api";
 import { normalizedSearch, progressName, researchTreeNames } from "./catalog";
 import { ChoiceField } from "./fields";
-import { SaveUploadPanel } from "./save-upload-panel";
+import { PlannerSaveUpload } from "./save-upload-panel";
 
 const categories = [
   ["hub", "HUB-Meilensteine"],
@@ -86,7 +86,7 @@ export function ProgressPanel({ progress }: { progress: GroupProgress }) {
 
   return (
     <div className="grid gap-[var(--space-2)]">
-      <SaveUploadPanel lastUpload={lastUpload} />
+      <PlannerSaveUpload lastUpload={lastUpload} />
       <Panel
         accent="orange"
         className="grid gap-[var(--space-2)] p-[var(--space-2)]"

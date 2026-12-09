@@ -98,7 +98,7 @@ ibso-os/
 | `sessions` | `id` (zufällig), `profile_id`, `created_at`, `expires_at`, `last_seen_at`, `user_agent` |
 | `events` | `id`, `type`, `actor_id`, `subject_type`, `subject_id`, `data` (JSON), `created_at` |
 
-Modul-Tabellen (Plan): Normen `groups`, `series`, `norms`, `normen_meta` (Seed-Zustand; ohne Status: jede eingetragene Norm ist gültig); Team `profile_details` (Akte, 1:1 zu `profiles`); später Coins `ledger`, Shop `shop_items`, `inventory`; Feed `posts`, `reactions`, `mentions`; Medien `media_files`; Gebäude `buildings`; Planer `game_progress`. Fremdschlüssel aus Modulen zeigen nur auf Kern-Tabellen oder auf Tabellen desselben Moduls.
+Modul-Tabellen (Plan): Normen `groups`, `series`, `norms`, `normen_meta` (Seed-Zustand; ohne Status: jede eingetragene Norm ist gültig); Team `profile_details` (Akte, 1:1 zu `profiles`); später Coins `ledger`, Shop `shop_items`, `inventory`; Feed `posts`, `reactions`, `mentions`; Medien `media_files`; Gebäude `buildings`; Planer `game_progress`, `plans`, `planer_save_state`; Spielstand `spielstand_saves`. Fremdschlüssel aus Modulen zeigen nur auf Kern-Tabellen oder auf Tabellen desselben Moduls.
 
 ## 6. Module
 
@@ -114,6 +114,14 @@ Regeln:
 
 - Module importieren nur aus `core`, `ui`, `styles` und `packages/shared`, nie aus anderen Modulen.
 - Daten eines anderen Moduls holt man über dessen API oder reagiert auf seine Ereignisse.
+
+### Spielstand und Fabrikplaner
+
+Beide Web-Module nutzen die Mehrfachauswahl und den Browser-Worker in `apps/web/src/core/savegame`. Die Module reichen den typisierten Aufruf von `POST /api/spielstand/saves` an die gemeinsame Komponente weiter. Der Worker liest jede Datei in einem Durchlauf, verarbeitet Dateien nacheinander und übergibt den SHA-256-Hash, Kopfdaten, Fortschritt und zusammengefasste Statistiken nach `packages/shared/src/savegame.ts`. Die Rohdatei bleibt im Browser. Konto-Schlüssel bestehen aus dem Hash von Plattform und Konto-ID.
+
+Das Archiv speichert jeden unterschiedlichen Hash und listet die Einträge nach Speicherzeitpunkt. Ein wiederholter Upload liefert `409 duplicate_save`. Bei migrierten Einträgen sind Hash und Statistik leer. Löschen erfordert ein Admin-Profil mit eigener PIN.
+
+Upload, `spielstand.save_uploaded` und die Reaktion des Planers laufen synchron in einer SQLite-Transaktion. Der Planer übernimmt nur neuere Speicherzeitpunkte und hält seine eigene Snapshot-Kopie samt Archiv-ID in `planer_save_state`. `POST /api/planer/progress/reconcile` wendet diese Kopie erneut an. Beide Vorgänge ersetzen ausschließlich Spielstand-Fortschritt und erhalten manuelle Einstellungen. Ein Löschen im Archiv protokolliert `spielstand.save_deleted`. Die Planer-Kopie hat keinen Fremdschlüssel zum Archiv.
 
 ## 7. Ereignisse
 

@@ -85,6 +85,13 @@
       "when": 1796771586498,
       "tag": "0011_login_effekte",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796812891075,
+      "tag": "0012_spielstand_archiv",
+      "breakpoints": true
     }
   ]
 }

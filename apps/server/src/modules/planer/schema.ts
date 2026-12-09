@@ -5,8 +5,8 @@ import type {
   Progress,
   ProgressCategory,
   ProgressSource,
-  SaveSnapshot,
 } from "@ibso/shared/planer";
+import type { SaveSnapshot } from "@ibso/shared/savegame";
 import { sql } from "drizzle-orm";
 import {
   integer,
@@ -40,12 +40,14 @@ export const gameProgress = sqliteTable(
   ],
 );
 
-export const saveUploads = sqliteTable("planer_save_uploads", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const saveState = sqliteTable("planer_save_state", {
+  id: integer("id").primaryKey(),
+  archiveId: integer("archive_id").notNull(),
   uploadedBy: integer("uploaded_by")
     .notNull()
     .references(() => profiles.id),
-  uploadedAt: text("uploaded_at").notNull().default(utcNow),
+  uploadedAt: text("uploaded_at").notNull(),
+  savedAt: text("saved_at").notNull(),
   snapshot: text("snapshot", { mode: "json" }).$type<SaveSnapshot>().notNull(),
 });
 

@@ -11,7 +11,7 @@ import {
   type SaveObject,
   SaveReader,
 } from "@etothepii/satisfactory-file-parser";
-import type { SaveSnapshot } from "@ibso/shared/planer";
+import type { SaveSnapshot } from "@ibso/shared/savegame";
 
 const gameState =
   "/Game/FactoryGame/-Shared/Blueprint/BP_GameState.BP_GameState_C";
@@ -146,6 +146,7 @@ function* readProgressObjects(
   reader: SaveReader,
   mapName: string,
   report: (progress: number) => void,
+  observe?: (object: SaveObject) => void,
 ): Generator<ProgressObject> {
   const version = reader.context.saveVersion.header;
   if (version >= SaveCustomVersion.UnrealEngine5) reader.readInt32();
@@ -164,11 +165,12 @@ function* readProgressObjects(
   const levelCount = reader.readInt32();
   if (levelCount < 0) throw new SaveReadError(damagedFile);
 
-  // Release each level once its progress managers have been read.
+  // Report observations while each parsed level is still in memory.
   for (let index = 0; index <= levelCount; index++) {
     const name = index === levelCount ? mapName : reader.readString();
     const level = Level.Read(reader, name);
     for (const object of level.objects) {
+      observe?.(object);
       if (
         object.typePath === gameState ||
         object.typePath === phaseManager ||
@@ -196,6 +198,7 @@ function* readProgressObjects(
 export function readSaveSnapshot(
   bytes: ArrayBufferLike,
   report: (progress: number) => void,
+  observe?: (object: SaveObject) => void,
 ): SaveSnapshot {
   if (bytes.byteLength < 12) throw new SaveReadError(damagedFile);
   const bytesView = new DataView(bytes);
@@ -232,7 +235,7 @@ export function readSaveSnapshot(
     report(progress);
     return extractSaveSnapshot(
       header,
-      readProgressObjects(reader, header.mapName, report),
+      readProgressObjects(reader, header.mapName, report, observe),
     );
   } catch {
     throw new SaveReadError(damagedFile);

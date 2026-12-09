@@ -1,13 +1,11 @@
 import type { AppType } from "@ibso/server";
-import type {
-  PlanInput,
-  Progress,
-  ProgressChange,
-  SaveImport,
-} from "@ibso/shared/planer";
+import type { PlanInput, Progress, ProgressChange } from "@ibso/shared/planer";
+import type { SaveUpload } from "@ibso/shared/savegame";
 import { hc } from "hono/client";
 
-const api = hc<AppType>("/").api.planer;
+import { uploadResult } from "../../core/savegame/use-save-batch";
+
+const { planer: api, spielstand } = hc<AppType>("/").api;
 
 export const progressKey = ["planer", "progress"];
 export const plansKey = ["planer", "plans"];
@@ -36,14 +34,14 @@ export async function fetchProgress(signal: AbortSignal) {
 export type GroupProgress = Awaited<ReturnType<typeof fetchProgress>>;
 export type LastUpload = NonNullable<GroupProgress["lastUpload"]>;
 
-export async function uploadSave(input: SaveImport) {
-  const response = await api.progress.import.$post({ json: input });
-  if (response.status === 409) {
-    const { lastUpload } = await response.json();
-    return { status: "older" as const, lastUpload };
-  }
+export async function uploadSave(input: SaveUpload) {
+  return uploadResult(await spielstand.saves.$post({ json: input }));
+}
+
+export async function reconcileSave() {
+  const response = await api.progress.reconcile.$post();
   if (response.status !== 200) throw await readError(response);
-  return { status: "imported" as const, progress: await response.json() };
+  return response.json();
 }
 
 export async function updateProgress(change: ProgressChange) {

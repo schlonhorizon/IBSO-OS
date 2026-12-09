@@ -7,20 +7,18 @@ import {
   planTotals,
   progressChangeSchema,
   resolveProgress,
-  saveImportSchema,
   toPlanRequest,
 } from "@ibso/shared/planer";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import type { AppEnv } from "../../core/app.ts";
 import { authError } from "../../core/auth/session.ts";
 import { gameProgress, plans } from "./schema.ts";
 import {
-  importSave,
   listPlans,
   readPlan,
   readProgress,
+  reconcileSave,
   setProgress,
 } from "./service.ts";
 
@@ -58,42 +56,28 @@ export const router = new Hono<AppEnv>()
     });
     return c.json({ entry }, 200);
   })
-  .post(
-    "/progress/import",
-    bodyLimit({
-      maxSize: 512 * 1024,
-      onError: (c) =>
-        c.json(
-          authError("invalid_input", "Der Spielstand-Auszug ist zu groß."),
-          413,
+  .post("/progress/reconcile", async (c) => {
+    const { db, profile, emit } = c.var;
+    const id = db.transaction(() => reconcileSave(db, profile.id), {
+      behavior: "immediate",
+    });
+    if (id === undefined) {
+      return c.json(
+        authError(
+          "save_not_found",
+          "Es wurde noch kein Spielstand übernommen.",
         ),
-    }),
-    validateJson(saveImportSchema),
-    async (c) => {
-      const { db, profile, emit } = c.var;
-      const input = c.req.valid("json");
-      const result = importSave(db, input, profile.id);
-      if (result.status === "older") {
-        return c.json(
-          {
-            ...authError(
-              "older_save",
-              "Dieser Spielstand ist älter als der zuletzt übernommene.",
-            ),
-            lastUpload: result.lastUpload,
-          },
-          409,
-        );
-      }
-      await emit("planer.progress_updated", {
-        actorId: profile.id,
-        subjectType: "planer_save_upload",
-        subjectId: result.id,
-        data: { source: "spielstand", reconcile: input.reconcile },
-      });
-      return c.json(readProgress(db), 200);
-    },
-  )
+        404,
+      );
+    }
+    await emit("planer.progress_updated", {
+      actorId: profile.id,
+      subjectType: "planer_save_state",
+      subjectId: 1,
+      data: { source: "spielstand", archiveId: id },
+    });
+    return c.json(readProgress(db), 200);
+  })
   .get("/plans", (c) => {
     const { db, profile } = c.var;
     return c.json({

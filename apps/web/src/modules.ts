@@ -4,6 +4,7 @@ import { manifest as coins } from "./modules/coins";
 import { manifest as feed } from "./modules/feed";
 import { manifest as normen } from "./modules/normen";
 import { manifest as planer } from "./modules/planer";
+import { manifest as spielstand } from "./modules/spielstand";
 import { manifest as tafeln } from "./modules/tafeln";
 import { manifest as team } from "./modules/team";
 
@@ -68,4 +69,5 @@ export const modules: readonly WebModule[] = [
   coins,
   tafeln,
   planer,
+  spielstand,
 ];

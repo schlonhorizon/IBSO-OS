@@ -5,6 +5,8 @@ export type EventType =
   | "norm.deleted"
   | "series.created"
   | "group.renamed"
+  | "spielstand.save_uploaded"
+  | "spielstand.save_deleted"
   | "planer.progress_updated"
   | "planer.plan_created"
   | "planer.plan_deleted"

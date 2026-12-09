@@ -10,6 +10,7 @@ import * as feed from "../modules/feed/index.ts";
 import * as normen from "../modules/normen/index.ts";
 import * as ping from "../modules/ping/index.ts";
 import * as planer from "../modules/planer/index.ts";
+import * as spielstand from "../modules/spielstand/index.ts";
 import * as team from "../modules/team/index.ts";
 import type { BrowserCredentials } from "./auth/basic.ts";
 import {
@@ -109,7 +110,8 @@ export function createApp({
     .route("/api/team", team.router)
     .route("/api/feed", feed.router)
     .route("/api/coins", coins.router)
-    .route("/api/planer", planer.router);
+    .route("/api/planer", planer.router)
+    .route("/api/spielstand", spielstand.router);
   routes.onError((error, c) => {
     if (error instanceof HTTPException) {
       if (error.status === 401) return error.getResponse();
