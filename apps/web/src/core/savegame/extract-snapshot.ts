@@ -11,7 +11,7 @@ import {
   type SaveObject,
   SaveReader,
 } from "@etothepii/satisfactory-file-parser";
-import type { SaveSnapshot } from "@ibso/shared/planer";
+import type { SaveSnapshot } from "@ibso/shared/savegame";
 
 const gameState =
   "/Game/FactoryGame/-Shared/Blueprint/BP_GameState.BP_GameState_C";

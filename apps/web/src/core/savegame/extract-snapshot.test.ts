@@ -3,7 +3,7 @@ import {
   extractSaveSnapshot,
   readSaveBool,
   readSaveSnapshot,
-} from "./save-extract";
+} from "./extract-snapshot";
 
 const header = {
   sessionName: "Testfabrik",

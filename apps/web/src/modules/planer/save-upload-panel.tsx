@@ -1,6 +1,7 @@
 import type { SaveImport } from "@ibso/shared/planer";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
+import type { SaveWorkerResult } from "../../core/savegame/worker";
 import {
   Button,
   Dialog,
@@ -17,7 +18,6 @@ import {
   Toggle,
 } from "../../ui";
 import { type LastUpload, messageFor, progressKey, uploadSave } from "./api";
-import type { SaveWorkerResult } from "./save-worker";
 
 const dateTime = new Intl.DateTimeFormat("de-DE", {
   dateStyle: "medium",
@@ -64,9 +64,12 @@ export function SaveUploadPanel({ lastUpload }: { lastUpload?: LastUpload }) {
     setNotice("");
     setOlder(undefined);
     try {
-      const worker = new Worker(new URL("./save-worker.ts", import.meta.url), {
-        type: "module",
-      });
+      const worker = new Worker(
+        new URL("../../core/savegame/worker.ts", import.meta.url),
+        {
+          type: "module",
+        },
+      );
       workerRef.current = worker;
       setPercent(0);
       const finish = () => {

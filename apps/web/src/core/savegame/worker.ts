@@ -1,5 +1,5 @@
-import type { SaveSnapshot } from "@ibso/shared/planer";
-import { readSaveSnapshot, SaveReadError } from "./save-extract";
+import type { SaveSnapshot } from "@ibso/shared/savegame";
+import { readSaveSnapshot, SaveReadError } from "./extract-snapshot";
 
 export type SaveWorkerResult =
   | { type: "progress"; percent: number }
