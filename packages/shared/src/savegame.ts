@@ -25,6 +25,7 @@ export type SaveSnapshot = z.infer<typeof saveSnapshotSchema>;
 
 const count = z.int().nonnegative();
 const counts = z.record(gameId, count);
+const recipeCounts = z.record(gameId, counts);
 const playerStats = z.strictObject({
   name: z.string().trim().min(1).max(256),
   accountKey: z
@@ -35,6 +36,11 @@ const playerStats = z.strictObject({
   buildingTotal: count,
   visitedAreas: z.array(gameId),
   adaMessages: z.array(gameId),
+  favoriteSchematics: z.array(gameId),
+  built: counts,
+  dismantled: counts,
+  ownedVehicles: counts,
+  machineRecipes: recipeCounts,
   crafted: counts,
   pickedUp: counts,
 });
@@ -43,8 +49,10 @@ export const saveStatsSchema = z.strictObject({
   sinkPoints: z.array(z.string().regex(/^\d{1,20}$/)).max(32),
   sinkLevels: z.array(count).max(32),
   machines: counts,
-  machineRecipes: z.record(gameId, counts),
+  machineRecipes: recipeCounts,
   powerCircuits: count,
+  powerConsumers: count,
+  dynamicPowerProducers: count,
   generators: counts,
   vehicles: counts,
   buildings: counts,
@@ -63,6 +71,7 @@ export const saveStatsSchema = z.strictObject({
   emptiedDeposits: count,
   visitedAreas: z.array(gameId),
   discoveredItems: z.array(gameId),
+  researchTrees: z.array(gameId),
   players: z.array(playerStats).max(256),
   leaderboard: z.array(
     z.strictObject({ name: z.string().trim().min(1).max(256), points: count }),

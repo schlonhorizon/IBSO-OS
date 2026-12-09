@@ -10,8 +10,6 @@ import type {
   Progress,
 } from "./planer-engine/types.ts";
 
-import { saveSnapshotSchema } from "./savegame.ts";
-
 export { calculatePlan, compareUnlock } from "./planer-engine/index.ts";
 export type * from "./planer-engine/types.ts";
 export { type SaveSnapshot, saveSnapshotSchema } from "./savegame.ts";
@@ -69,13 +67,6 @@ export const progressChangeSchema = z
     "Dieser Eintrag gehört nicht zur ausgewählten Fortschrittskategorie.",
   );
 export type ProgressChange = z.infer<typeof progressChangeSchema>;
-
-export const saveImportSchema = z.strictObject({
-  snapshot: saveSnapshotSchema,
-  reconcile: z.boolean(),
-  confirmedUploadId: z.int().positive().optional(),
-});
-export type SaveImport = z.infer<typeof saveImportSchema>;
 
 export interface ProgressEntry {
   category: ProgressCategory;

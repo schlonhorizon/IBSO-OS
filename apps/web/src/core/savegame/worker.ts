@@ -1,9 +1,11 @@
-import type { SaveSnapshot } from "@ibso/shared/savegame";
+import { type SaveUpload, saveUploadSchema } from "@ibso/shared/savegame";
 import { readSaveSnapshot, SaveReadError } from "./extract-snapshot";
+import { SaveStatsCollector } from "./extract-stats";
+import { sha256 } from "./hash";
 
 export type SaveWorkerResult =
   | { type: "progress"; percent: number }
-  | { type: "snapshot"; snapshot: SaveSnapshot }
+  | { type: "summary"; upload: SaveUpload }
   | { type: "error"; message: string };
 
 function send(message: SaveWorkerResult) {
@@ -19,10 +21,25 @@ self.onmessage = async ({ data: file }: MessageEvent<File>) => {
     }
     send({ type: "progress", percent: 5 });
     const bytes = await file.arrayBuffer();
-    const snapshot = readSaveSnapshot(bytes, (percent) =>
-      send({ type: "progress", percent }),
+    const fileHash = await sha256(bytes);
+    const statistics = new SaveStatsCollector();
+    const snapshot = readSaveSnapshot(
+      bytes,
+      (percent) => send({ type: "progress", percent }),
+      (object) => statistics.observe(object),
     );
-    send({ type: "snapshot", snapshot });
+    const stats = await statistics.result();
+    const upload = saveUploadSchema.safeParse({
+      fileHash,
+      fileName: file.name,
+      snapshot,
+      stats,
+    });
+    if (!upload.success)
+      throw new SaveReadError(
+        "Der Spielstand-Auszug konnte nicht erstellt werden.",
+      );
+    send({ type: "summary", upload: upload.data });
   } catch (error) {
     send({
       type: "error",

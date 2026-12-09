@@ -79,6 +79,63 @@ describe("Spielstand-Auszug", () => {
     });
   });
 
+  it("liest die Referenzgrößen aus synthetischen Freischaltungslisten", () => {
+    const snapshot = extractSaveSnapshot(header, [
+      {
+        typePath:
+          "/Game/FactoryGame/Schematics/Progression/BP_GamePhaseManager.BP_GamePhaseManager_C",
+        properties: {
+          mCurrentGamePhase: {
+            type: "ObjectProperty",
+            value: {
+              levelName: "",
+              pathName: "/Game/Test.GP_Project_Assembly_Phase_2_C",
+            },
+          },
+        },
+      },
+      {
+        typePath:
+          "/Game/FactoryGame/Schematics/Progression/BP_SchematicManager.BP_SchematicManager_C",
+        properties: {
+          mPurchasedSchematics: objectRefs(
+            ...Array.from(
+              { length: 33 },
+              (_, index) =>
+                `/Schematics/Progression/Hub.Schematic_6-${index + 1}_C`,
+            ),
+            ...Array.from(
+              { length: 55 },
+              (_, index) =>
+                `/Schematics/Research/Mam.Research_Test_${index + 1}_C`,
+            ),
+          ),
+        },
+      },
+      {
+        typePath: "/Script/FactoryGame.FGRecipeManager",
+        properties: {
+          mAvailableRecipes: objectRefs(
+            ...Array.from(
+              { length: 7 },
+              (_, index) =>
+                `/Recipes/AlternateRecipes/Test.Recipe_Alternate_Test_${index + 1}_C`,
+            ),
+          ),
+        },
+      },
+    ]);
+    expect(snapshot).toMatchObject({
+      phase: "GP_Project_Assembly_Phase_2",
+      highestPurchasedTier: 6,
+      highestAvailableTier: 6,
+      saveDateTime: "2026-12-07T00:13:24.542Z",
+    });
+    expect(snapshot.hubMilestones).toHaveLength(33);
+    expect(snapshot.mamNodes).toHaveLength(55);
+    expect(snapshot.alternateRecipes).toHaveLength(7);
+  });
+
   it("erkennt die fertige Einführung über das korrigierte Aufzug-Flag", () => {
     expect(
       extractSaveSnapshot(header, [
