@@ -40,6 +40,11 @@ import { useTheme } from "./theme";
 
 export const MAX_INLINE_NAV_ITEMS = 6;
 
+/** Beschriftung der Navigationsgruppen; Module verweisen nur über die Id darauf. */
+export const NAV_GROUP_LABELS: Readonly<Record<string, string>> = {
+  members: "Mitglieder",
+};
+
 export interface ShellProps {
   children: ReactNode;
   modules?: readonly WebModule[];
@@ -115,6 +120,7 @@ export interface NavSubEntry {
   label: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
+  moduleId?: string;
 }
 
 export interface NavEntry {
@@ -126,6 +132,8 @@ export interface NavEntry {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
   accent?: boolean;
+  logo?: ComponentType<SVGProps<SVGSVGElement>>;
+  group?: string;
   position?: ModuleMenuPosition;
   items?: readonly NavSubEntry[];
 }
@@ -139,6 +147,42 @@ export interface LauncherEntry {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
   accent?: boolean;
+}
+
+/**
+ * Fasst Einträge mit gleicher Gruppen-Id zu einem Dropdown zusammen. Die Gruppen
+ * stehen am Ende der linken Reihe, in der Reihenfolge ihres ersten Eintrags.
+ */
+function applyNavGroups(entries: readonly NavEntry[]): NavEntry[] {
+  const plain: NavEntry[] = [];
+  const groups = new Map<string, NavSubEntry[]>();
+  for (const entry of entries) {
+    if (entry.group && entry.to && entry.position !== "right") {
+      const items = groups.get(entry.group) ?? [];
+      items.push({
+        key: entry.key,
+        to: entry.to,
+        label: entry.label,
+        icon: entry.icon,
+        end: entry.end,
+        moduleId: entry.moduleId,
+      });
+      groups.set(entry.group, items);
+    } else {
+      plain.push(entry);
+    }
+  }
+  const grouped: NavEntry[] = [...groups].map(([id, items]) => ({
+    key: `group:${id}`,
+    label: NAV_GROUP_LABELS[id] ?? id,
+    icon: items[0]?.icon ?? LayoutGrid,
+    position: "left",
+    items,
+  }));
+  const rightStart = plain.findIndex((entry) => entry.position === "right");
+  return rightStart < 0
+    ? [...plain, ...grouped]
+    : [...plain.slice(0, rightStart), ...grouped, ...plain.slice(rightStart)];
 }
 
 export function buildNavEntries(modules: readonly WebModule[]): NavEntry[] {
@@ -175,6 +219,7 @@ export function buildNavEntries(modules: readonly WebModule[]): NavEntry[] {
             order: item.order,
             end: item.end ?? item.to === "/",
             accent: item.accent,
+            group: item.group,
             position: item.position ?? "left",
           });
         }
@@ -198,15 +243,18 @@ export function buildNavEntries(modules: readonly WebModule[]): NavEntry[] {
         order: navConfig.order,
         end: module.nav?.end ?? to === "/",
         accent: module.nav?.accent,
+        logo: module.nav?.logo,
+        group: navConfig.group,
         position: "left",
       });
     }
   }
 
   collected.sort((a, b) => a.order - b.order);
-  const fromModules: NavEntry[] = collected.map(
+  const sorted: NavEntry[] = collected.map(
     ({ order: _order, ...entry }) => entry,
   );
+  const fromModules = applyNavGroups(sorted);
 
   const hasRootModule = fromModules.some(
     (entry) => entry.to === "/" || entry.items?.some((sub) => sub.to === "/"),
@@ -282,6 +330,17 @@ function isRouteActiveForModule(
   return false;
 }
 
+function isSubEntryActive(
+  sub: NavSubEntry,
+  pathname: string,
+  moduleById: ReadonlyMap<string, WebModule>,
+): boolean {
+  return (
+    Boolean(matchPath({ path: sub.to, end: sub.end ?? false }, pathname)) ||
+    isRouteActiveForModule(sub.moduleId, pathname, moduleById)
+  );
+}
+
 function isNavEntryActive(
   entry: NavEntry,
   pathname: string,
@@ -289,7 +348,7 @@ function isNavEntryActive(
 ): boolean {
   if (entry.items && entry.items.length > 0) {
     return entry.items.some((sub) =>
-      Boolean(matchPath({ path: sub.to, end: sub.end ?? false }, pathname)),
+      isSubEntryActive(sub, pathname, moduleById),
     );
   }
   if (
@@ -315,11 +374,11 @@ function isLauncherEntryActive(
 function NavGroupMenu({
   entry,
   active,
-  pathname,
+  isSubActive,
 }: {
   entry: NavEntry;
   active: boolean;
-  pathname: string;
+  isSubActive: (sub: NavSubEntry) => boolean;
 }) {
   return (
     <DropdownMenu>
@@ -328,9 +387,7 @@ function NavGroupMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent data-theme="dark">
         {entry.items?.map((sub) => {
-          const subActive = Boolean(
-            matchPath({ path: sub.to, end: sub.end ?? false }, pathname),
-          );
+          const subActive = isSubActive(sub);
           return (
             <DropdownMenuItem
               key={sub.key}
@@ -511,8 +568,6 @@ export function Shell({
   const clampedVisibleCount = Math.min(visibleCount, leftEntries.length);
   const visibleEntries = leftEntries.slice(0, clampedVisibleCount);
   const hiddenEntries = leftEntries.slice(clampedVisibleCount);
-  const showAllApps =
-    leftEntries.length > MAX_INLINE_NAV_ITEMS || hiddenEntries.length > 0;
   const hasActiveHiddenEntry = hiddenEntries.some((entry) =>
     isNavEntryActive(entry, location.pathname, moduleById),
   );
@@ -530,7 +585,9 @@ export function Shell({
           key={entry.key}
           entry={entry}
           active={active}
-          pathname={location.pathname}
+          isSubActive={(sub) =>
+            isSubEntryActive(sub, location.pathname, moduleById)
+          }
         />
       );
     }
@@ -539,13 +596,14 @@ export function Shell({
       return null;
     }
 
+    const Logo = entry.logo;
     return (
       <NavLink
         key={entry.key}
         to={entry.to}
         end={entry.end}
         className={cn(
-          "inline-flex h-11 shrink-0 items-center whitespace-nowrap border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none no-underline hover:no-underline fx-transition-fast",
+          "group inline-flex h-11 shrink-0 items-center whitespace-nowrap border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none no-underline hover:no-underline fx-transition-fast",
           entry.accent
             ? active
               ? "border-neon bg-orange text-on-orange fx-glow"
@@ -555,6 +613,7 @@ export function Shell({
               : "border-transparent text-white hover:border-anthracite",
         )}
       >
+        {Logo && <Logo className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />}
         {entry.label}
       </NavLink>
     );
@@ -699,29 +758,27 @@ export function Shell({
               className="relative flex w-full min-w-0 flex-nowrap items-center justify-end gap-1 md:justify-start"
             >
               <div className="hidden min-w-0 flex-nowrap items-center gap-1 md:flex">
-                {visibleEntries.map(renderNavEntry)}
+                <button
+                  type="button"
+                  onClick={openLauncher}
+                  aria-haspopup="dialog"
+                  aria-expanded={launcherOpen}
+                  className={cn(
+                    "inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none text-white fx-transition-fast",
+                    hasActiveHiddenEntry
+                      ? "border-neon fx-glow-active"
+                      : "border-anthracite hover:border-neon hover:fx-glow-soft",
+                  )}
+                >
+                  <LayoutGrid
+                    className="h-4 w-4 text-orange"
+                    strokeWidth={2.25}
+                    aria-hidden="true"
+                  />
+                  <span>Alle Apps</span>
+                </button>
 
-                {showAllApps && (
-                  <button
-                    type="button"
-                    onClick={openLauncher}
-                    aria-haspopup="dialog"
-                    aria-expanded={launcherOpen}
-                    className={cn(
-                      "inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none text-white fx-transition-fast",
-                      hasActiveHiddenEntry
-                        ? "border-neon fx-glow-active"
-                        : "border-anthracite hover:border-neon hover:fx-glow-soft",
-                    )}
-                  >
-                    <LayoutGrid
-                      className="h-4 w-4 text-orange"
-                      strokeWidth={2.25}
-                      aria-hidden="true"
-                    />
-                    <span>Alle Apps</span>
-                  </button>
-                )}
+                {visibleEntries.map(renderNavEntry)}
               </div>
 
               {rightEntries.length > 0 && (
@@ -756,6 +813,9 @@ export function Shell({
                         )}
                       >
                         <span>{entry.label}</span>
+                        {entry.logo && (
+                          <span className="mr-2 inline-block w-4" />
+                        )}
                         {hasDropdown && <span className="inline-block w-4" />}
                       </span>
                     );

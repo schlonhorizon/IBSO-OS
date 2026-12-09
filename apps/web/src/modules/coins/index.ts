@@ -16,8 +16,20 @@ export const manifest: WebModule = {
     { path: "/shop/druck/:itemId", Component: PrintDocumentPage },
   ],
   menuItems: [
-    { to: "/shop", label: "Shop", order: 4, icon: ShoppingBag },
-    { to: "/muenztafel", label: "Rangliste", order: 5, icon: Trophy },
+    {
+      to: "/shop",
+      label: "Shop",
+      order: 5,
+      icon: ShoppingBag,
+      group: "members",
+    },
+    {
+      to: "/muenztafel",
+      label: "Rangliste",
+      order: 4,
+      icon: Trophy,
+      group: "members",
+    },
   ],
   shell: {
     Provider: CoinsProvider,

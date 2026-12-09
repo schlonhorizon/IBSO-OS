@@ -120,6 +120,20 @@
     opacity: 0.25;
   }
 }
+@keyframes fx-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+  40% {
+    opacity: 0.35;
+    scale: 1.6;
+  }
+}
+@utility fx-pulse {
+  animation: fx-pulse var(--dur-slow) var(--ease) 2;
+}
 @keyframes fx-shake {
   0%,
   100% {
