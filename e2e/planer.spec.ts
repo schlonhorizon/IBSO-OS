@@ -243,7 +243,9 @@ test("Fabrikplaner wendet Freischaltungen an und öffnet gespeicherte Berechnung
     ).toHaveCount(0);
     await page.keyboard.press("Escape");
   } else {
-    await expect(page.getByRole("status")).toContainText("Rezepte");
+    await expect(
+      page.getByText("Derzeit gibt es keinen Gegenstand"),
+    ).toBeVisible();
   }
 
   await page.getByRole("tab", { name: "Fortschritt" }).click();
