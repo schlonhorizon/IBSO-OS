@@ -172,4 +172,39 @@ describe("Spielstand-Statistik", () => {
       ).toBe(false);
     }
   });
+
+  it("hasht binäre Epic-Konto-IDs aus dem Spielstand", async () => {
+    const statistics = new SaveStatsCollector();
+    const id = Array.from({ length: 33 }, (_, index) => index);
+    statistics.observe(
+      actor("/Game/Test.BP_GameState_C", "Game", {
+        mPlayerInfoCache: list(
+          struct({
+            LastSeenPlatformName: property("Epic"),
+            PerPlatformInfo: list(
+              struct({
+                PlayerName: property("Epic-Spielname"),
+                UniqueNetId: property({
+                  rawData: [241, 1, 33, 0, 0, 0, ...id],
+                }),
+              }),
+            ),
+          }),
+        ),
+      }),
+    );
+    const hexadecimal = id
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("");
+    const stats = await statistics.result();
+    expect(stats.players).toMatchObject([
+      {
+        name: "Epic-Spielname",
+        accountKey: await sha256(
+          new TextEncoder().encode(`epic:${hexadecimal}`),
+        ),
+      },
+    ]);
+    expect(JSON.stringify(stats)).not.toContain(hexadecimal);
+  });
 });

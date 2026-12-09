@@ -101,12 +101,21 @@ function account(value: unknown) {
   // the Steam and Epic forms observed in the 1.2 save format.
   if (!Array.isArray(raw) || raw[0] !== 241) return;
   const bytes = Uint8Array.from(raw);
-  if (bytes[1] === 6 && bytes.length === 14) {
-    return `steam:${new DataView(bytes.buffer).getBigUint64(6, true)}`;
+  if (bytes.length < 6) return;
+  const data = new DataView(bytes.buffer);
+  const payload = bytes.subarray(6);
+  if (data.getUint32(2, true) !== payload.length || !payload.some(Boolean))
+    return;
+
+  if (bytes[1] === 6 && payload.length === 8) {
+    return `steam:${data.getBigUint64(6, true)}`;
   }
-  if (bytes[1] === 1 && bytes.length === 39) {
-    const id = new TextDecoder().decode(bytes.subarray(6, 38));
-    if (/^[a-f0-9]{32}$/i.test(id)) return `epic:${id.toLowerCase()}`;
+  if (bytes[1] === 1 && payload.length === 33) {
+    // Preserve the complete binary Epic identity from the save. Only its hash leaves the worker.
+    const id = Array.from(payload, (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    return `epic:${id}`;
   }
 }
 

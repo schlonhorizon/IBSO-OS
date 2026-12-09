@@ -120,6 +120,18 @@ test("Spielstand-Upload verarbeitet eine abgelegte Datei und aktualisiert das Ar
   });
   await expect(archiveEntry).toHaveCount(1);
   await archiveEntry.click();
+  await expect(page).toHaveURL(/\/spielstand\/\d+$/);
+  const archiveId = new URL(page.url()).pathname.split("/").at(-1);
+  const detail = await page.request.get(`/api/spielstand/saves/${archiveId}`);
+  expect(detail.ok()).toBe(true);
+  const { save } = await detail.json();
+  expect(save.stats.players).toHaveLength(4);
+  expect(
+    save.stats.players.every(
+      ({ accountKey }: { accountKey: string | null }) =>
+        typeof accountKey === "string" && /^[a-f0-9]{64}$/.test(accountKey),
+    ),
+  ).toBe(true);
   const progress = page.getByRole("table", {
     name: "Spielstand und Fortschritt",
   });
