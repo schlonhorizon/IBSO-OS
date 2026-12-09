@@ -193,7 +193,25 @@ export async function reportVisibility(visible: boolean) {
 export async function claimLoginEffect() {
   const response = await coins["login-effect"].claim.$post();
   if (!response.ok) return null;
-  return (await response.json()).effectId;
+  const claim = await response.json();
+  return claim.effectId && "mode" in claim
+    ? { effectId: claim.effectId, mode: claim.mode }
+    : null;
+}
+
+export async function setLoginEffectEnabled(enabled: boolean) {
+  const response = await coins["login-effect"].enabled.$put({
+    json: { enabled },
+  });
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(
+        response,
+        "Die Einstellung konnte nicht gespeichert werden.",
+      ),
+    );
+  }
+  return response.json();
 }
 
 export async function selectLoginEffect(effectId: LoginEffectId | null) {

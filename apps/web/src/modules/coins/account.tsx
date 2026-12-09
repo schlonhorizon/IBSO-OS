@@ -46,6 +46,7 @@ import {
   StatGrid,
   StatItem,
   Textarea,
+  Toggle,
   useOptionalToast,
 } from "../../ui";
 import {
@@ -56,6 +57,7 @@ import {
   fetchAccount,
   type InventoryEntry,
   selectLoginEffect,
+  setLoginEffectEnabled,
   transfer,
   useCoinMutation,
 } from "./api";
@@ -430,6 +432,24 @@ function InventoryRow({
   );
 }
 
+export function LoginEffectEnabledField({ enabled }: { enabled: boolean }) {
+  const save = useCoinMutation(setLoginEffectEnabled);
+  return (
+    <div className="mt-4">
+      <Toggle
+        label="Login-Effekt beim Anmelden zeigen"
+        pressed={enabled}
+        disabled={save.isPending}
+        onPressedChange={(pressed) => save.mutate(pressed)}
+      />
+      <p className="mt-2 text-xs text-fg-dim" aria-live="polite">
+        {save.error?.message ??
+          "Gilt für dauerhafte Effekte auf allen Geräten. Einmalige Effekte zeigen sich weiterhin."}
+      </p>
+    </div>
+  );
+}
+
 function ActiveLoginEffectField({
   entries,
 }: {
@@ -513,6 +533,9 @@ export function CoinBalancePanel({ data }: { data: Account }) {
         {nextTitleInfo(data.earned)}
       </p>
       {data.isOwn && <ActiveLoginEffectField entries={data.inventory} />}
+      {data.isOwn && (
+        <LoginEffectEnabledField enabled={data.loginEffectEnabled !== false} />
+      )}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="default" asChild>
           <Link to="/shop">

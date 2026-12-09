@@ -42,6 +42,7 @@ const SAMPLE_ACCOUNT: Account = {
   frame: "gold",
   nameColor: "orange",
   nameStyle: null,
+  loginEffectEnabled: true,
   statement: [
     {
       id: 2,
@@ -326,6 +327,7 @@ describe("Web-Modul Coins & Shop", () => {
     expect(html).toContain("Goldrahmen");
     expect(html).toContain("Angelegt");
     expect(html).toContain("Korrektur buchen");
+    expect(html).toContain("Login-Effekt beim Anmelden zeigen");
   });
 
   it("rendert die Rangliste als Daten-Tafel mit aktiven 24-h-Tafeln", () => {

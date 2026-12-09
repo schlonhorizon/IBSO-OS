@@ -444,7 +444,9 @@
   .tafel-laufband,
   .tafel-einblendung,
   .coin-print-controls,
-  .coin-confetti-overlay {
+  .coin-confetti-overlay,
+  .coin-effect-layer,
+  .coin-effect-notice {
     /* biome-ignore lint/complexity/noImportantStyles: Blendet Shell-Elemente beim Ausdrucken zuverlässig aus */
     display: none !important;
   }
@@ -567,8 +569,42 @@
   font-weight: 700;
 }
 
+/* Dauerhafter Login-Effekt: Animation ohne Sperre, kleiner Hinweis darüber */
+.coin-effect-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.coin-effect-notice {
+  position: fixed;
+  top: var(--space-8);
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: min(var(--toast-width), calc(100% - var(--space-4)));
+  translate: -50% 0;
+  border: var(--border-mid) solid var(--neon);
+  background: var(--black);
+  color: var(--white);
+  padding: var(--space-2);
+  box-shadow: var(--shadow-hard-accent);
+  animation: fx-enter var(--dur) var(--ease) backwards;
+}
+
+.coin-effect-notice-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .coin-notice {
+  .coin-notice,
+  .coin-effect-notice {
     animation: none;
   }
 }

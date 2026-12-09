@@ -157,10 +157,7 @@ export const router = new Hono<AppEnv>()
   )
   .post("/login-effect/claim", (c) => {
     const claim = claimLoginEffect(c.var.db, c.var.profile.id, c.var.sessionId);
-    return c.json({
-      effectId: claim?.effectId ?? null,
-      mode: claim?.mode ?? null,
-    });
+    return c.json(claim ?? { effectId: null });
   })
   .post("/confetti", (c) =>
     c.json({

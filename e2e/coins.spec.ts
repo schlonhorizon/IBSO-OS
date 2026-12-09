@@ -302,12 +302,21 @@ test("Coins & Shop: Norm-Prämie, Shop-Kauf, Profil-Konto, Kosmetik im Feed, Ran
       isMobile,
     );
   }
-  for (const name of ["Konfettifreigabe", "Schneefall", "Schneefall"]) {
+  await relogin();
+  const onceDialog = page.getByRole("dialog", { name: "Konfettifreigabe" });
+  await expect(onceDialog).toBeVisible();
+  await onceDialog.getByRole("button", { name: "Weiter zum Dienst" }).click();
+  await expect(onceDialog).toBeHidden();
+  // Dauerhafter Effekt: kleiner Hinweis statt Vollbild-Popup, per Escape schließbar
+  for (let login = 0; login < 2; login++) {
     await relogin();
-    const dialog = page.getByRole("dialog", { name });
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "Weiter zum Dienst" }).click();
-    await expect(dialog).toBeHidden();
+    const effectNotice = page.getByRole("status", { name: "Schneefall" });
+    await expect(effectNotice).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Schneefall" })).toHaveCount(
+      0,
+    );
+    await page.keyboard.press("Escape");
+    await expect(effectNotice).toBeHidden();
   }
   await page.goto("/profil/grill#muenzkonto");
   await expect(effectSelect).toHaveText("Schneefall");

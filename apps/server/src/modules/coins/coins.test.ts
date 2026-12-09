@@ -693,7 +693,6 @@ describe("Coins- und Shop-API (/api/coins)", () => {
     expect(await select.json()).toEqual({ effectId: "fireworks" });
     expect(await (await effect.claim.$post()).json()).toEqual({
       effectId: null,
-      mode: null,
     });
 
     async function nextLoginCookie() {
@@ -719,7 +718,7 @@ describe("Coins- und Shop-API (/api/coins)", () => {
       claim(nextCookie),
     ]);
     expect(concurrent).toContainEqual({ effectId: "fireworks", mode: "once" });
-    expect(concurrent).toContainEqual({ effectId: null, mode: null });
+    expect(concurrent).toContainEqual({ effectId: null });
     expect(await claim(await nextLoginCookie())).toEqual({
       effectId: "confetti",
       mode: "once",
@@ -741,7 +740,6 @@ describe("Coins- und Shop-API (/api/coins)", () => {
     expect((await effect.$put({ json: { effectId: null } })).status).toBe(200);
     expect(await claim(await nextLoginCookie())).toEqual({
       effectId: null,
-      mode: null,
     });
 
     const entries = database.db.select().from(inventory).all();
@@ -832,7 +830,6 @@ describe("Coins- und Shop-API (/api/coins)", () => {
     expect((await account(grill, "grill")).loginEffectEnabled).toBe(true);
     expect(await claim(await nextLoginCookie())).toEqual({
       effectId: null,
-      mode: null,
     });
 
     // Einmalige Effekte zählen weiter, auch bei ausgeschaltetem Schalter.
@@ -843,7 +840,6 @@ describe("Coins- und Shop-API (/api/coins)", () => {
     });
     expect(await claim(await nextLoginCookie())).toEqual({
       effectId: null,
-      mode: null,
     });
     const active = database.db.select().from(inventory).all();
     expect(active.some((entry) => entry.active && !entry.usedAt)).toBe(true);
