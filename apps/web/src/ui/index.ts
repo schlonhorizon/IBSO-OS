@@ -52,6 +52,7 @@ export {
   NavMenuTrigger,
   type NavMenuTriggerProps,
 } from "./dropdown-menu";
+export { FeedLogo, type FeedLogoProps } from "./feed-logo";
 export { Field, type FieldProps } from "./field";
 export { Input, type InputProps } from "./input";
 export {

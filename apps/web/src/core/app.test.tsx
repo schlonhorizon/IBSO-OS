@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { WebModule } from "../modules";
+import { FeedLogo } from "../ui";
 import { App } from "./app";
 import { sessionQueryKey } from "./auth/gate";
 import { MainframeStatus } from "./mainframe-status";
@@ -124,13 +125,17 @@ describe("App & Shell", () => {
     const navStart = html.indexOf('aria-label="Hauptnavigation"');
     const navEnd = html.indexOf("</nav>", navStart);
     const navHtml = html.slice(navStart, navEnd);
-    const normenPos = navHtml.indexOf("Normensystem");
-    const teamPos = navHtml.indexOf("Team");
-    const newNormPos = navHtml.indexOf("+ Neue Norm");
+    const order = [
+      "Alle Apps",
+      "Normensystem",
+      "Feed",
+      "Fabrikplaner",
+      "Mitglieder",
+      "+ Neue Norm",
+    ].map((label) => navHtml.indexOf(label));
 
-    expect(normenPos).toBeGreaterThan(-1);
-    expect(teamPos).toBeGreaterThan(normenPos);
-    expect(newNormPos).toBeGreaterThan(teamPos);
+    expect(order[0]).toBeGreaterThan(-1);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
     expect(navHtml).not.toContain("Bausteine");
 
     const footerStart = html.indexOf("<footer");
@@ -142,7 +147,7 @@ describe("App & Shell", () => {
     expect(html).toContain('data-slot="tafel-control"');
   });
 
-  it("markiert Normensystem als aktiv auf / und /verzeichnis und Team als normalen Link ohne Dropdown", () => {
+  it("markiert Normensystem als aktiv auf / und /verzeichnis und Mitglieder als aktiv auf /team", () => {
     for (const path of ["/", "/verzeichnis"]) {
       const html = renderApp([path]);
       const navStart = html.indexOf('aria-label="Hauptnavigation"');
@@ -161,8 +166,10 @@ describe("App & Shell", () => {
       /<button[^>]*border-neon[^>]*><span>Normensystem<\/span>/,
     );
     expect(navHtml).toMatch(
-      /<a[^>]*border-neon[^>]*href="\/team"[^>]*>Team<\/a>/,
+      /<button[^>]*border-neon[^>]*><span>Mitglieder<\/span>/,
     );
+    // Team, Rangliste und Shop stehen nur im Dropdown, nicht in der Reihe.
+    expect(navHtml).not.toContain('href="/team"');
   });
 
   it("rendert die Bausteine-Übersicht /ui mit allen Varianten", () => {
@@ -309,6 +316,98 @@ describe("App & Shell", () => {
     expect(visibleNavHtml).toContain("App 6");
     expect(visibleNavHtml).not.toContain("App 7");
     expect(visibleNavHtml).toContain("Alle Apps");
+  });
+
+  it("setzt „Alle Apps“ an den Anfang und fasst Gruppen-Einträge datengetrieben in ein Dropdown am Reihenende", () => {
+    const groupModules: WebModule[] = [
+      {
+        id: "a",
+        title: "A",
+        icon: DummyIcon,
+        routes: [{ path: "/", element: null }],
+        nav: { label: "Erste", order: 1 },
+      },
+      {
+        id: "b",
+        title: "B",
+        icon: DummyIcon,
+        routes: [{ path: "/b", element: null }],
+        nav: { label: "Gruppe B", order: 2, group: "members" },
+      },
+      {
+        id: "c",
+        title: "C",
+        icon: DummyIcon,
+        routes: [{ path: "/c", element: null }],
+        menuItems: [
+          { to: "/c", label: "Gruppe C", order: 3, group: "members" },
+          { to: "/neu", label: "Rechts", order: 90, position: "right" },
+        ],
+      },
+      {
+        id: "d",
+        title: "D",
+        icon: DummyIcon,
+        routes: [{ path: "/d", element: null }],
+        nav: { label: "Letzte", order: 4 },
+      },
+    ];
+
+    const entries = buildNavEntries(groupModules);
+    expect(entries.map((entry) => entry.label)).toEqual([
+      "Erste",
+      "Letzte",
+      "Mitglieder",
+      "Rechts",
+    ]);
+    expect(entries[2]?.items?.map((sub) => sub.label)).toEqual([
+      "Gruppe B",
+      "Gruppe C",
+    ]);
+
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/c"]}>
+        <ThemeProvider initialTheme="dark">
+          <Shell modules={groupModules}>
+            <div>Inhalt</div>
+          </Shell>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+    const navStart = html.indexOf('aria-label="Hauptnavigation"');
+    const nav = html.slice(
+      navStart,
+      html.indexOf("data-measure-item", navStart),
+    );
+    expect(nav.indexOf("Alle Apps")).toBeGreaterThan(-1);
+    expect(nav.indexOf("Alle Apps")).toBeLessThan(nav.indexOf("Erste"));
+    expect(nav.indexOf("Letzte")).toBeLessThan(nav.indexOf("Mitglieder"));
+    // Aktiver Zustand des Auslösers auf einer Gruppen-Seite.
+    expect(nav).toMatch(/<button[^>]*fx-glow-active[^>]*>.*?Mitglieder/s);
+  });
+
+  it("rendert das Feed-Logo dekorativ vor der Beschriftung", () => {
+    const logoModules: WebModule[] = [
+      {
+        id: "feed",
+        title: "Feed",
+        icon: DummyIcon,
+        routes: [{ path: "/feed", element: null }],
+        nav: { label: "Feed", order: 1, logo: FeedLogo },
+      },
+    ];
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/"]}>
+        <ThemeProvider initialTheme="dark">
+          <Shell modules={logoModules}>
+            <div>Inhalt</div>
+          </Shell>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+    expect(html).toMatch(
+      /<a[^>]*href="\/feed"[^>]*><svg[^>]*aria-hidden="true"/,
+    );
   });
 
   it("sammelt Routen ohne Wildcards und reicht availableRoutes an Shell-Provider weiter", () => {

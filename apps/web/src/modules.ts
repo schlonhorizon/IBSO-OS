@@ -24,6 +24,8 @@ export interface ModuleMenuItem {
   end?: boolean;
   accent?: boolean;
   position?: ModuleMenuPosition;
+  /** Id einer Navigationsgruppe; die Kopfzeile fasst Einträge mit gleicher Id in einem Dropdown zusammen. */
+  group?: string;
   icon?: ComponentType<SVGProps<SVGSVGElement>>;
   items?: readonly ModuleMenuSubItem[];
 }
@@ -34,6 +36,10 @@ export interface ModuleNavEntry {
   to?: string;
   end?: boolean;
   accent?: boolean;
+  /** Id einer Navigationsgruppe (siehe `ModuleMenuItem.group`). */
+  group?: string;
+  /** Kleines Logo vor der Beschriftung in der Kopfzeile (dekorativ). */
+  logo?: ComponentType<SVGProps<SVGSVGElement>>;
 }
 
 export interface ShellProviderProps {
@@ -56,7 +62,7 @@ export interface WebModule {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   routes: RouteObject[];
   nav?: ModuleNavEntry;
-  menu?: { label: string; order: number };
+  menu?: { label: string; order: number; group?: string };
   menuItems?: readonly ModuleMenuItem[];
   menuComponent?: ComponentType<{ label: string }>;
   shell?: ShellSlots;

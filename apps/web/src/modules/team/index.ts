@@ -12,5 +12,5 @@ export const manifest: WebModule = {
     { path: "/team", element: createElement(TeamPage) },
     { path: "/profil/:slug", element: createElement(ProfilePage) },
   ],
-  menu: { label: "Team", order: 2 },
+  menu: { label: "Team", order: 2, group: "members" },
 };
