@@ -3,6 +3,9 @@
 @import "./effects.css";
 @import "./auth.css";
 @import "./skins/standard.css";
+@import "./skins/amtsstube.css";
+@import "./skins/winterdienst.css";
+@import "./skins/login.css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));

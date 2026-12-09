@@ -8,7 +8,7 @@ import { createApp } from "./app.ts";
 import { setStartPin } from "./auth/pins.ts";
 import { listUnlockedSkins, resetSkins, unlockSkin } from "./skins.ts";
 
-// Nur in Tests existierender Skin: Der Kern kennt noch keine echten Skins.
+// Nur in Tests existierender Skin.
 const testSkin = "pruefstand";
 
 let database: ReturnType<typeof createTestDatabase>;
@@ -91,11 +91,18 @@ it("lehnt einen nicht freigeschalteten Skin ab und ändert nichts", async () => 
   expect((await request("PUT", "/skin", {}, cookie)).status).toBe(400);
 });
 
-it("wählt einen freigeschalteten Skin nur für das eigene Profil und meldet profile.updated", async () => {
+it("wählt den eigenen Skin ohne Feed-Aktivität und protokolliert profile.skin_changed", async () => {
   const cookie = await session("tom");
   const other = profileId("grill");
   unlockSkin(database.db, profileId("tom"), testSkin);
   unlockSkin(database.db, other, testSkin);
+  const feedActivity = () =>
+    app.request("/api/feed/activity", {
+      headers: { cookie },
+    });
+  const before = await feedActivity();
+  expect(before.status).toBe(200);
+  const activity = await before.json();
 
   const response = await request("PUT", "/skin", { skin: testSkin }, cookie);
   expect(response.status).toBe(200);
@@ -112,19 +119,22 @@ it("wählt einen freigeschalteten Skin nur für das eigene Profil und meldet pro
   expect(profilesList.find((p) => p.slug === "tom")?.skin).toBe(testSkin);
   expect(profilesList.find((p) => p.slug === "grill")?.skin).toBe("standard");
   expect(JSON.stringify(profilesList)).not.toContain("unlocked");
+  const after = await feedActivity();
+  expect(after.status).toBe(200);
+  expect(await after.json()).toEqual(activity);
 
   expect(
     database.db
       .select()
       .from(events)
-      .where(eq(events.type, "profile.updated"))
+      .where(eq(events.type, "profile.skin_changed"))
       .all()
       .map(({ actorId, subjectId, data }) => ({ actorId, subjectId, data })),
   ).toEqual([
     {
       actorId: profileId("tom"),
       subjectId: profileId("tom"),
-      data: { field: "skin", skin: testSkin },
+      data: { skin: testSkin },
     },
   ]);
 

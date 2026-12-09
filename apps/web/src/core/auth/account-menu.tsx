@@ -33,6 +33,7 @@ import {
   createProfile,
   fetchLoginProfiles,
   fetchOwnSkins,
+  ownSkinsQueryKey,
   resetPin,
   selectOwnSkin,
   unlockProfile,
@@ -51,8 +52,6 @@ const titles: Record<View, string> = {
   pin: "PIN ändern",
   skin: "Anmelde-Skin",
 };
-
-const ownSkinsQueryKey = ["own-skins"];
 
 export function AccountMenu({
   profile,

@@ -1,0 +1,63 @@
+[data-skin="winterdienst"] {
+  --bg: #152e47;
+  --surface: #203d56;
+  --hover: #2a4964;
+  --text: #f1f8ff;
+  --text-dim: #c9e0f1;
+  --strong: #acc9dd;
+  --line: #7598b5;
+  --orange: #882a42;
+  --on-orange: #fff;
+  --neon: #f9d078;
+  --blue: #b0e1fc;
+  --accent-text: #f9d078;
+  --skin-title: #7e293d;
+  --skin-title-ink: #fff;
+  --skin-key-ink-hover: #f9d078;
+  --skin-key-face: #244761;
+  --skin-relief-light: #86a6bf;
+  --skin-relief-dark: #132c41;
+  --skin-panel-shadow: var(--border) var(--border) var(--skin-relief-dark);
+  --skin-display: #102539;
+  --pinpad-segment: #b0e1fc;
+  --pinpad-glass: none;
+  --winter-snow-opacity: 0.26;
+  --winter-lamp-red: #ff9aab;
+  --winter-lamp-gold: #ffe192;
+  --winter-wire: #efb8b2;
+  --winter-chain:
+    radial-gradient(
+      circle at 25% 60%,
+      var(--winter-lamp-red) var(--border),
+      transparent calc(var(--border) + var(--border-thin))
+    ),
+    radial-gradient(
+      circle at 75% 60%,
+      var(--winter-lamp-gold) var(--border),
+      transparent calc(var(--border) + var(--border-thin))
+    ),
+    linear-gradient(
+      transparent var(--border-mid),
+      var(--winter-wire) var(--border-mid) var(--border),
+      transparent var(--border)
+    );
+  --winter-chain-cycle: calc(var(--dur-slow) * 9);
+}
+
+[data-theme="light"] [data-skin="winterdienst"] {
+  --bg: #c9e5f5;
+  --surface: #f1f8ff;
+  --hover: #dbeefa;
+  --text: #142f45;
+  --text-dim: #304b61;
+  --strong: #274c66;
+  --line: #4a6379;
+  --neon: #785007;
+  --blue: #134a72;
+  --accent-text: #785007;
+  --skin-key-ink-hover: #6b4400;
+  --skin-key-face: #dfedf7;
+  --skin-relief-light: #fff;
+  --skin-relief-dark: #5b7a91;
+  --winter-snow-opacity: 0.18;
+}

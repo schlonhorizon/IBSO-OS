@@ -1,0 +1,67 @@
+[data-skin="amtsstube"] {
+  --bg: #193e3a;
+  --surface: #34464a;
+  --hover: #3e5657;
+  --text: #f3fbf9;
+  --text-dim: #d3ebe4;
+  --strong: #aab8b8;
+  --line: #778f8d;
+  --orange: #20534b;
+  --on-orange: #fff;
+  --neon: #abe9d8;
+  --blue: #a9eaff;
+  --accent-text: #abe9d8;
+  --skin-title: #183e39;
+  --skin-title-ink: #fff;
+  --skin-profile-ink: var(--skin-title-ink);
+  --skin-key-ink-hover: #c6ffed;
+  --skin-key-face: #405457;
+  --skin-relief-light: #b6c4c6;
+  --skin-relief-dark: #162326;
+  --skin-panel-shadow:
+    inset var(--border-mid) var(--border-mid) var(--skin-relief-light),
+    inset calc(-1 * var(--border-mid)) calc(-1 * var(--border-mid))
+    var(--skin-relief-dark);
+  --pinpad-segment: #abe9d8;
+  --pinpad-segment-glow: none;
+  --pinpad-segment-glow-hot: none;
+  --pinpad-glass: none;
+  --skin-display: #152623;
+}
+
+@layer components {
+  [data-skin="amtsstube"] .auth-profile-picker {
+    padding: var(--space-1);
+    border: var(--border) solid var(--line);
+    background: var(--surface);
+    box-shadow: var(--skin-panel-shadow);
+  }
+
+  [data-skin="amtsstube"] .auth-profile-title {
+    padding: var(--border) var(--space-1);
+    background: var(--skin-title);
+  }
+
+  [data-skin="amtsstube"] .pinpad-heading {
+    padding: var(--border) var(--space-1);
+    background: var(--skin-title);
+    color: var(--skin-title-ink);
+  }
+}
+
+[data-theme="light"] [data-skin="amtsstube"] {
+  --bg: #9dcac0;
+  --surface: #d6dfdd;
+  --hover: #c4d6d2;
+  --text: #142a27;
+  --text-dim: #314844;
+  --strong: #344946;
+  --line: #566d68;
+  --neon: #164b42;
+  --blue: #084b76;
+  --accent-text: #164b42;
+  --skin-key-ink-hover: #15473f;
+  --skin-key-face: #c7d2d0;
+  --skin-relief-light: #f5faf9;
+  --skin-relief-dark: #536462;
+}

@@ -5,6 +5,7 @@ import {
   type FeedPost,
   type FeedPostsResponse,
   type LoginEffectMode,
+  skinProducts,
   tafelTextMaxLength,
   titleForEarned,
 } from "@ibso/shared";
@@ -317,6 +318,66 @@ describe("Coins- und Shop-API (/api/coins)", () => {
       total: 2,
     });
   });
+
+  it.each(skinProducts)(
+    "kauft $name einmalig und schaltet die Auswahl frei",
+    async ({ id }) => {
+      const app = createTestApp();
+      const { client } = await createAuthenticatedClient(app);
+      const tom = profileId("tom");
+      const price = coinRules.prices[id];
+      const buy = () =>
+        client.api.coins.shop[":itemId"].$post({
+          param: { itemId: id },
+          json: {},
+        });
+      const choose = () => client.api.auth.skin.$put({ json: { skin: id } });
+
+      expect((await choose()).status).toBe(403);
+      expect((await buy()).status).toBe(409);
+      expect(
+        (await (await client.api.auth.skins.$get()).json()).unlocked,
+      ).toEqual(["standard"]);
+      database.db
+        .insert(ledger)
+        .values({
+          profileId: tom,
+          actorId: tom,
+          kind: "adjustment",
+          amount: price * 2,
+          memo: "Testguthaben",
+        })
+        .run();
+
+      const results = await Promise.all([buy(), buy()]);
+      results.sort((first, second) => first.status - second.status);
+      expect(results.map((result) => result.status)).toEqual([201, 409]);
+      expect(await results[1]?.json()).toMatchObject({
+        error: { code: "item_owned" },
+      });
+      expect(readShop(database.db, tom)).toMatchObject({
+        balance: price,
+        items: expect.arrayContaining([
+          expect.objectContaining({ id, price, owned: true }),
+        ]),
+      });
+      expect(database.db.select().from(inventory).all()).toHaveLength(1);
+      expect(await (await client.api.auth.skins.$get()).json()).toEqual({
+        selected: "standard",
+        unlocked: ["standard", id],
+      });
+      expect((await choose()).status).toBe(200);
+      const loginProfiles = await (
+        await app.request("/api/auth/profiles")
+      ).json();
+      expect(loginProfiles.profiles).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ slug: "tom", skin: id }),
+          expect.objectContaining({ slug: "grill", skin: "standard" }),
+        ]),
+      );
+    },
+  );
 
   it("verhindert negative Käufe, bucht Käufe, rüstet Schmuck aus und unterstützt reine Daten-Artikel", async () => {
     const app = createTestApp();

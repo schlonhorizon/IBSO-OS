@@ -109,6 +109,8 @@ export async function resetGame(
   return response.json();
 }
 
+export const ownSkinsQueryKey = ["own-skins"];
+
 export async function fetchOwnSkins() {
   const response = await auth.skins.$get();
   if (!response.ok) throw await readAuthError(response);

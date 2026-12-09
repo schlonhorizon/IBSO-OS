@@ -20,6 +20,7 @@ export interface PinPadProps {
   statusMessage?: string;
   disabled?: boolean;
   autoFocus?: boolean;
+  inheritTheme?: boolean;
   ref?: RefObject<HTMLElement | null>;
   label?: string;
   className?: string;
@@ -157,6 +158,7 @@ export function PinPad({
   statusMessage,
   disabled = false,
   autoFocus = false,
+  inheritTheme = false,
   ref,
   label = "PIN-Eingabe",
   className,
@@ -237,7 +239,7 @@ export function PinPad({
       ref={panel}
       tabIndex={-1}
       aria-label={label}
-      data-theme="dark"
+      data-theme={inheritTheme ? undefined : "dark"}
       data-pin-status={status}
       onKeyDown={handleKeyDown}
       onKeyUp={() => setPressed(undefined)}
