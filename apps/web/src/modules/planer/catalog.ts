@@ -156,3 +156,42 @@ export function normalizedSearch(text: string) {
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "");
 }
+
+/** Only items where the player has a real choice: two or more unlocked recipes. */
+export function choiceOptions(options: ReadonlyMap<string, string[]>) {
+  return new Map([...options].filter(([, recipes]) => recipes.length >= 2));
+}
+
+export interface RecipeFlow {
+  itemId: string;
+  perMinute: number;
+  byproduct: boolean;
+}
+
+export interface RecipeDetails {
+  machines: string[];
+  inputs: RecipeFlow[];
+  outputs: RecipeFlow[];
+}
+
+/**
+ * Inputs and outputs per minute at 100 % clock, straight from the recipe data.
+ * The first output is the main product, as in the flow diagram. Returns
+ * undefined when the data has no duration, so nothing is guessed.
+ */
+export function recipeDetails(recipeId: string): RecipeDetails | undefined {
+  const recipe = gameData.recipes[recipeId];
+  if (!recipe || recipe.seconds === null) return undefined;
+  const { seconds } = recipe;
+  const flows = (list: typeof recipe.inputs, mainFirst: boolean) =>
+    list.map(({ id, amount }, index) => ({
+      itemId: id,
+      perMinute: (amount * 60) / seconds,
+      byproduct: mainFirst && index > 0,
+    }));
+  return {
+    machines: recipe.machines,
+    inputs: flows(recipe.inputs, false),
+    outputs: flows(recipe.outputs, true),
+  };
+}

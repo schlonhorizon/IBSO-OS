@@ -18,10 +18,17 @@ import {
   PanelTitle,
 } from "../../ui";
 import type { SavedPlan } from "./api";
-import { itemName, plannerItems, recipeName, recipeOptions } from "./catalog";
+import {
+  choiceOptions,
+  itemName,
+  plannerItems,
+  recipeName,
+  recipeOptions,
+} from "./catalog";
 import { ChoiceField, ItemField, NumberField } from "./fields";
 import { ItemIcon } from "./item-icon";
 import { PlanNameDialog } from "./plans-panel";
+import { RecipeDetails } from "./recipe-details";
 import { ResultPanel } from "./result-panel";
 import { newSource, SourceFields } from "./source-fields";
 
@@ -131,25 +138,34 @@ function RateRows({
 
 function RecipeChoices({
   options,
+  unlocked,
   choices,
   onChange,
 }: {
   options: ReadonlyMap<string, string[]>;
+  unlocked: boolean;
   choices: PlanInput["recipeChoices"];
   onChange: (id: string, value: string) => void;
 }) {
   const [item, setItem] = useState("");
   const available = options.get(item);
+  const selected = available ? (choices[item] ?? "auto") : "auto";
   return (
     <Collapsible>
       <CollapsibleTrigger variant="bar" className="font-bold">
         Rezeptwahl
       </CollapsibleTrigger>
       <CollapsibleContent className="mt-[var(--space-2)] grid gap-[var(--space-2)]">
+        <p>
+          Der Rechner wählt Rezepte automatisch. Hier kannst du für einen
+          Gegenstand ein bestimmtes Rezept erzwingen, etwa ein Alternativrezept
+          mit anderen Nebenprodukten. Zur Auswahl stehen nur Gegenstände mit
+          mindestens zwei freigeschalteten Rezepten.
+        </p>
         {options.size ? (
           <div className="grid gap-[var(--space-1)] sm:grid-cols-2">
             <ItemField
-              label="Produkt oder Zwischenprodukt"
+              label="Gegenstand mit mehreren Rezepten"
               value={options.has(item) ? item : ""}
               options={[...options.keys()]}
               onChange={setItem}
@@ -157,7 +173,7 @@ function RecipeChoices({
             {available && (
               <ChoiceField
                 label="Rezept"
-                value={choices[item] ?? "auto"}
+                value={selected}
                 options={[
                   { value: "auto", label: "Automatisch" },
                   ...available.map((id) => ({
@@ -169,30 +185,58 @@ function RecipeChoices({
               />
             )}
           </div>
+        ) : unlocked ? (
+          <p role="status">
+            Derzeit gibt es keinen Gegenstand mit mehreren freigeschalteten
+            Rezepten. Schalte im Reiter Fortschritt weitere Rezepte frei, dann
+            erscheint hier eine Auswahl.
+          </p>
         ) : (
-          <p>Schalte Maschinen und Rezepte im Reiter Fortschritt frei.</p>
+          <p role="status">
+            Es sind noch keine Rezepte freigeschaltet. Schalte Maschinen und
+            Rezepte im Reiter Fortschritt frei.
+          </p>
+        )}
+        {available && selected === "auto" && (
+          <p className="text-fg-dim">
+            Automatisch: Der Rechner entscheidet selbst, welches Rezept er für{" "}
+            {itemName(item)} nutzt.
+          </p>
+        )}
+        {available && (
+          <div className="grid gap-[var(--space-1)] border-t border-line pt-[var(--space-1)]">
+            <h3 className="font-bold">Rezepte für {itemName(item)}</h3>
+            <ul className="grid gap-[var(--space-2)]">
+              {available.map((id) => (
+                <li key={id} className="grid gap-[var(--space-1)]">
+                  <span className="font-bold">{recipeName(id)}</span>
+                  <RecipeDetails recipeId={id} />
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         {Object.keys(choices).length > 0 && (
-          <ul className="grid gap-[var(--space-1)]">
+          <ul className="grid gap-[var(--space-2)]">
             {Object.entries(choices).map(([id, recipe]) => (
-              <li
-                className="flex flex-wrap items-center justify-between gap-[var(--space-1)] wrap-anywhere"
-                key={id}
-              >
-                <span className="flex items-center gap-[var(--space-1)]">
-                  <ItemIcon id={id} name={itemName(id)} />
-                  <span>
-                    {itemName(id)} · {recipeName(recipe)}
+              <li className="grid gap-[var(--space-1)]" key={id}>
+                <div className="flex flex-wrap items-center justify-between gap-[var(--space-1)] wrap-anywhere">
+                  <span className="flex items-center gap-[var(--space-1)]">
+                    <ItemIcon id={id} name={itemName(id)} />
+                    <span>
+                      {itemName(id)} · {recipeName(recipe)}
+                    </span>
                   </span>
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Rezeptwahl für ${itemName(id)} zurücksetzen`}
-                  onClick={() => onChange(id, "auto")}
-                >
-                  Zurücksetzen
-                </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Rezeptwahl für ${itemName(id)} zurücksetzen`}
+                    onClick={() => onChange(id, "auto")}
+                  >
+                    Zurücksetzen
+                  </Button>
+                </div>
+                <RecipeDetails recipeId={recipe} />
               </li>
             ))}
           </ul>
@@ -283,6 +327,7 @@ export function Calculator({
   const [error, setError] = useState("");
   const progress = useSnapshot && opened ? opened.progress : liveProgress;
   const options = useMemo(() => recipeOptions(progress), [progress]);
+  const selectable = useMemo(() => choiceOptions(options), [options]);
   const calculation = useMemo(() => {
     if (!submitted) return undefined;
     try {
@@ -467,7 +512,8 @@ export function Calculator({
             />
           </section>
           <RecipeChoices
-            options={options}
+            options={selectable}
+            unlocked={options.size > 0}
             choices={choices}
             onChange={(id, value) => {
               const recipeChoices = { ...choices };
