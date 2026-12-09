@@ -533,3 +533,42 @@
     animation: none;
   }
 }
+
+.coin-notice {
+  position: fixed;
+  bottom: var(--space-8);
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: min(var(--toast-width), calc(100% - var(--space-4)));
+  translate: -50% 0;
+  border: var(--border-mid) solid var(--neon);
+  background: var(--black);
+  color: var(--white);
+  padding: var(--space-2);
+  box-shadow: var(--shadow-hard-accent);
+  animation: fx-enter var(--dur) var(--ease) backwards;
+}
+
+.coin-notice-icon {
+  width: var(--space-3);
+  height: var(--space-3);
+  flex-shrink: 0;
+  color: var(--neon);
+}
+
+.coin-notice-text {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin-notice {
+    animation: none;
+  }
+}

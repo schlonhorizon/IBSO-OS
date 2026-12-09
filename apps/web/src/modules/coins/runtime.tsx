@@ -5,7 +5,7 @@ import {
   normalizeTafelFormat,
   type SessionProfile,
 } from "@ibso/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
 import {
   createContext,
@@ -33,16 +33,20 @@ import {
   CoinTransferPanel,
 } from "./account";
 import {
+  acknowledgeNotices,
   type Board,
   claimLoginEffect,
   coinKeys,
   fetchAccount,
   fetchBoard,
+  fetchNotices,
+  noticePollMs,
   reportVisibility,
 } from "./api";
 import { BalanceControl, type DutyProgress } from "./balance-control";
 import { getLoginEffect } from "./effects";
 import { CoinFeedAction } from "./feed-action";
+import { TransferNotice } from "./transfer-notice";
 
 interface CoinsContextValue {
   progress: DutyProgress | null;
@@ -224,6 +228,34 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
     refetchInterval: 60_000,
     retry: false,
   });
+
+  // Meldungen über erhaltene Überweisungen: beim Laden und im Intervall
+  const noticesQuery = useQuery({
+    queryKey: coinKeys.notices,
+    queryFn: fetchNotices,
+    refetchInterval: noticePollMs,
+    retry: false,
+  });
+  const [closedUpTo, setClosedUpTo] = useState(0);
+  const seenNoticeId = useRef<number | null>(null);
+  const acknowledge = useMutation({
+    mutationFn: acknowledgeNotices,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: coinKeys.notices }),
+  });
+  const notices = noticesQuery.data;
+  const newestNoticeId = notices?.items.at(-1)?.id ?? 0;
+  useEffect(() => {
+    // Neue Eingänge: Guthaben und Konto ohne Neuladen aktualisieren.
+    if (!notices) return;
+    const previous = seenNoticeId.current;
+    seenNoticeId.current = newestNoticeId;
+    if (previous !== null && newestNoticeId > previous) {
+      void queryClient.invalidateQueries({ queryKey: coinKeys.all });
+    }
+  }, [notices, newestNoticeId, queryClient]);
+  const openNotices =
+    notices && newestNoticeId > closedUpTo ? notices : undefined;
 
   // 1. data-tafeln Attribut beobachten
   useEffect(() => {
@@ -510,6 +542,14 @@ export function CoinsProvider({ children }: { children: ReactNode }) {
       <FeedActionContext.Provider value={CoinFeedAction}>
         {children}
       </FeedActionContext.Provider>
+      {openNotices && (
+        <TransferNotice
+          notices={openNotices}
+          pending={acknowledge.isPending}
+          onAcknowledge={() => acknowledge.mutate(newestNoticeId)}
+          onClose={() => setClosedUpTo(newestNoticeId)}
+        />
+      )}
       {activeLoginEffect && (
         <LoginEffectOverlay
           effectId={activeLoginEffect}
