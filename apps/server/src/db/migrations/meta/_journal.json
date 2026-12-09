@@ -92,6 +92,13 @@
       "when": 1796812891075,
       "tag": "0012_spielstand_archiv",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796817726641,
+      "tag": "0013_spielstand_spieler",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
-import { MeterBar, Panel } from "../../ui";
+import type { ReactNode } from "react";
+import { Avatar, MeterBar, Panel } from "../../ui";
 import {
   formatNumber,
   formatShare,
@@ -7,6 +8,7 @@ import {
   useChartUid,
 } from "../../ui/charts";
 import type { PlayerStats } from "./derive";
+import { type Assignment, GameNameNote, identityName } from "./player-identity";
 
 export interface PlayerCardProps {
   player: PlayerStats;
@@ -19,6 +21,10 @@ export interface PlayerCardProps {
   /** Minispiel-Punkte und Platz, falls der Spieler in der Rangliste steht. */
   points?: number;
   rank?: number;
+  /** Zugeordnetes IBSO-Profil; der Spielname bleibt als Zusatz. */
+  assignment?: Assignment;
+  /** Zuordnungsauswahl, nur für Admins übergeben. */
+  assign?: ReactNode;
 }
 
 function Progress({
@@ -57,6 +63,8 @@ export function PlayerCard({
   adaTotal,
   points,
   rank,
+  assignment,
+  assign,
 }: PlayerCardProps) {
   const uid = useChartUid();
   return (
@@ -66,10 +74,22 @@ export function PlayerCard({
     >
       <div className="flex min-w-0 items-center gap-[var(--space-1)]">
         <SeriesSwatch uid={uid} tone={tone} />
-        <h3 className="min-w-0 wrap-anywhere text-lg font-extrabold font-wide">
-          {player.name}
-        </h3>
+        {assignment?.profile && (
+          <Avatar
+            src={assignment.profile.photo}
+            alt=""
+            fallback={assignment.profile.name}
+            size="sm"
+          />
+        )}
+        <div className="grid min-w-0">
+          <h3 className="min-w-0 wrap-anywhere text-lg font-extrabold font-wide">
+            {identityName(player, assignment)}
+          </h3>
+          <GameNameNote player={player} assignment={assignment} />
+        </div>
       </div>
+      {assign}
       <ProgressRing
         label="Anteil an allen Gebäuden"
         value={player.buildingTotal}

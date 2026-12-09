@@ -1,5 +1,7 @@
+import type { SessionProfile } from "@ibso/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router";
+import { sessionQueryKey } from "../../core/auth/gate";
 import { SaveUploadPanel } from "../../core/savegame/save-upload";
 import {
   EmptyState,
@@ -49,6 +51,8 @@ export function SavePage() {
   // Ohne Auswahl in der Adresse gilt der neueste Stand nach Speicherzeitpunkt.
   const selected = saves.find((save) => String(save.id) === id) ?? saves[0];
   const selectedId = selected ? String(selected.id) : undefined;
+  const isAdmin =
+    client.getQueryData<SessionProfile>(sessionQueryKey)?.isAdmin === true;
 
   return (
     <div className="grid min-w-0 gap-[var(--space-3)]">
@@ -129,7 +133,13 @@ export function SavePage() {
               <WithSave id={selectedId}>
                 {(save) => (
                   <StatsGate save={save}>
-                    {(stats) => <PlayersTab stats={stats} />}
+                    {(stats) => (
+                      <PlayersTab
+                        stats={stats}
+                        assignments={save.assignments}
+                        canAssign={isAdmin}
+                      />
+                    )}
                   </StatsGate>
                 )}
               </WithSave>
