@@ -57,6 +57,12 @@ export function PlannerSaveUpload({ lastUpload }: { lastUpload?: LastUpload }) {
               {lastUpload.snapshot.highestPurchasedTier} gekauft ·{" "}
               {lastUpload.snapshot.highestAvailableTier} verfügbar
             </dd>
+            <dt>Freischaltungen im Spielstand</dt>
+            <dd>
+              {lastUpload.snapshot.hubMilestones.length} HUB-Meilensteine ·{" "}
+              {lastUpload.snapshot.mamNodes.length} MAM-Knoten ·{" "}
+              {lastUpload.snapshot.alternateRecipes.length} Alternativrezepte
+            </dd>
           </dl>
           <Button
             type="button"

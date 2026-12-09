@@ -55,7 +55,10 @@ test("Spielstand-Upload verarbeitet eine abgelegte Datei und aktualisiert das Ar
     data: { slug: "grill", pin: process.env.IBSO_E2E_START_PIN ?? "" },
   });
   expect(login.status()).toBe(200);
-  await page.addInitScript(() => sessionStorage.setItem("ibso.booted", "1"));
+  await page.addInitScript(() => {
+    sessionStorage.setItem("ibso.booted", "1");
+    localStorage.setItem("ibso.tafeln", "off");
+  });
   await page.goto("/spielstand");
   const upload = page
     .getByRole("heading", { name: "Spielstände hochladen" })
@@ -84,11 +87,9 @@ test("Spielstand-Upload verarbeitet eine abgelegte Datei und aktualisiert das Ar
     "Die Spielstanddatei ist beschädigt oder unvollständig.",
   );
   await expect(upload.getByText("Archiviert", { exact: true })).toHaveCount(2);
-  const links = page
-    .getByRole("link")
-    .filter({
-      hasText: isMobile ? /^(Neu|Alt) Handy\.sav$/ : /^(Neu|Alt) Desktop\.sav$/,
-    });
+  const links = page.getByRole("link").filter({
+    hasText: isMobile ? /^(Neu|Alt) Handy\.sav$/ : /^(Neu|Alt) Desktop\.sav$/,
+  });
   await expect(links).toHaveText([newer, older]);
   await page.getByLabel("Spielstanddateien").setInputFiles({
     name: newer,
@@ -137,6 +138,13 @@ test("Spielstand-Upload verarbeitet eine abgelegte Datei und aktualisiert das Ar
   await expect(
     page.getByRole("heading", { name: "Übernommener Spielstand" }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Letzte abgeschlossene Phase" }),
+  ).toHaveText("Phase 2 abgeschlossen");
+  await expect(
+    page.getByText("33 HUB-Meilensteine · 55 MAM-Knoten · 7 Alternativrezepte"),
+  ).toBeVisible();
+  await expect(page.getByText("6 gekauft · 6 verfügbar")).toBeVisible();
   await page.getByRole("button", { name: "Mit Spielstand abgleichen" }).click();
   await expect(page.getByText("Spielstand abgeglichen.")).toBeVisible();
 });
