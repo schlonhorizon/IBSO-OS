@@ -3,17 +3,19 @@ import { formatPlayTime, saveDateTime } from "../../core/savegame/format";
 import { SaveUploadPanel } from "../../core/savegame/save-upload";
 import { Button } from "../../ui";
 import {
+  applyArchivedSave,
+  archiveKey,
   type LastUpload,
   messageFor,
   progressKey,
-  reconcileSave,
   uploadSave,
 } from "./api";
+import { ArchiveList } from "./archive-list";
 
 export function PlannerSaveUpload({ lastUpload }: { lastUpload?: LastUpload }) {
   const client = useQueryClient();
   const reconcile = useMutation({
-    mutationFn: reconcileSave,
+    mutationFn: applyArchivedSave,
     onSuccess: (progress) => {
       client.setQueryData(progressKey, progress);
       return client.invalidateQueries({ queryKey: progressKey });
@@ -23,16 +25,19 @@ export function PlannerSaveUpload({ lastUpload }: { lastUpload?: LastUpload }) {
     <SaveUploadPanel
       upload={async (summary) => {
         const result = await uploadSave(summary);
-        if (result === "saved")
+        if (result === "saved" || result === "skipped") {
           void client.invalidateQueries({ queryKey: progressKey });
+          void client.invalidateQueries({ queryKey: archiveKey });
+        }
         return result;
       }}
     >
+      <ArchiveList activeId={lastUpload?.id} />
       {lastUpload && (
         <div className="grid min-w-0 justify-items-start gap-[var(--space-1)] border-t border-line-soft pt-[var(--space-1)]">
           <h3 className="font-bold">Übernommener Spielstand</h3>
           <dl className="grid gap-x-[var(--space-2)] text-sm sm:grid-cols-[auto_1fr] [&_dt]:text-fg-dim [&_dd]:wrap-anywhere">
-            <dt>Hochgeladen von</dt>
+            <dt>Übernommen von</dt>
             <dd>{lastUpload.uploaderName}</dd>
             <dt>Übernommen am</dt>
             <dd>
@@ -68,7 +73,7 @@ export function PlannerSaveUpload({ lastUpload }: { lastUpload?: LastUpload }) {
             type="button"
             variant="default"
             disabled={reconcile.isPending}
-            onClick={() => reconcile.mutate()}
+            onClick={() => reconcile.mutate(lastUpload.id)}
           >
             Mit Spielstand abgleichen
           </Button>

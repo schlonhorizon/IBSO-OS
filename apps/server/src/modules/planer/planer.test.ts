@@ -15,7 +15,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../../../test/database.ts";
 import { type AppType, createApp } from "../../core/app.ts";
 import { hashPin } from "../../core/auth/pins.ts";
-import { events, profiles } from "../../db/schema.ts";
+import { events, events as eventsTable, profiles } from "../../db/schema.ts";
 import { seedProfiles } from "../../db/seed.ts";
 import { plans } from "./schema.ts";
 import { setProgress } from "./service.ts";
@@ -134,6 +134,19 @@ function change(api: PlannerApi, json: ProgressChange) {
   return api.progress.$put({ json });
 }
 
+async function chooseSave(
+  api: PlannerApi,
+  id: number,
+  snapshot: SaveUpload["snapshot"],
+) {
+  const response = await api.progress.save[":id"].$put({
+    param: { id: String(id) },
+    json: snapshot,
+  });
+  if (response.status !== 200) throw new Error("Wechsel fehlgeschlagen.");
+  return response.json();
+}
+
 async function createPlan(api: PlannerApi) {
   const response = await api.plans.$post({
     json: { name: "Eisenplatten", input },
@@ -153,6 +166,7 @@ describe("Fabrikplaner-API", () => {
       ["GET", "plans/1"],
       ["DELETE", "plans/1"],
       ["POST", "progress/reconcile"],
+      ["PUT", "progress/save/1"],
     ]) {
       const response = await app.request(`/api/planer/${suffix}`, { method });
       expect(response.status, `${method} ${suffix}`).toBe(403);
@@ -322,6 +336,131 @@ describe("Fabrikplaner-API", () => {
     expect(
       result.entries.filter((entry) => entry.source === "manuell"),
     ).toEqual(progress.entries.filter((entry) => entry.source === "manuell"));
+  });
+
+  it("wechselt den aktiven Archivstand, ersetzt nur Spielstand-Einträge und gleicht erneut ab", async () => {
+    const { api, archive, profile } = await login("grill");
+    const olderSnapshot = {
+      ...upload.snapshot,
+      sessionName: "Altfabrik",
+      saveDateTime: "2026-12-06T00:00:00Z",
+      phase: null,
+      hubMilestones: [],
+      mamNodes: [],
+      alternateRecipes: [],
+    };
+    const olderId = (await (
+      await archive.$post({
+        json: { ...upload, fileHash: "e".repeat(64), snapshot: olderSnapshot },
+      })
+    ).json()) as { id: number };
+    const newerId = (await (await archive.$post({ json: upload })).json()) as {
+      id: number;
+    };
+    // Manuell abgewählt bzw. gesetzt: bleibt bei jedem Wechsel erhalten.
+    await change(api, { category: "hub", gameId: hub, enabled: false });
+    await change(api, {
+      category: "alternate",
+      gameId: manualRecipe,
+      enabled: true,
+    });
+    const manual = (await (await api.progress.$get()).json()).entries.filter(
+      (entry) => entry.source === "manuell",
+    );
+    expect(manual).toHaveLength(2);
+
+    const events = () => database.db.select().from(eventsTable).all();
+    const before = events().length;
+    const older = await chooseSave(api, olderId.id, olderSnapshot);
+    expect(older.lastUpload).toMatchObject({
+      id: olderId.id,
+      uploaderName: profile.name,
+      snapshot: olderSnapshot,
+    });
+    expect(older.entries.filter((e) => e.source === "spielstand")).toEqual([]);
+    expect(older.entries.filter((e) => e.source === "manuell")).toEqual(manual);
+    expect(events().length).toBe(before + 1);
+
+    const back = await chooseSave(api, newerId.id, upload.snapshot);
+    expect(back.lastUpload?.id).toBe(newerId.id);
+    expect(
+      back.entries
+        .filter((e) => e.source === "spielstand")
+        .map((e) => e.gameId)
+        .sort(),
+    ).toEqual([blockedHub, mam, recipe, "GP_Project_Assembly_Phase_2"].sort());
+    expect(back.entries.filter((e) => e.source === "manuell")).toEqual(manual);
+
+    // Abgleich arbeitet mit dem gewählten Stand, nicht mit dem neuesten.
+    await chooseSave(api, olderId.id, olderSnapshot);
+    const reconcile = await api.progress.reconcile.$post();
+    if (reconcile.status !== 200) throw new Error("Abgleich fehlgeschlagen.");
+    const reconciled = await reconcile.json();
+    expect(reconciled.lastUpload?.id).toBe(olderId.id);
+    expect(reconciled.entries.filter((e) => e.source === "manuell")).toEqual(
+      manual,
+    );
+    expect(reconciled.entries.filter((e) => e.source === "spielstand")).toEqual(
+      [],
+    );
+  });
+
+  it("zeigt einen neuen Upload sofort und lässt gewählte ältere Stände unberührt", async () => {
+    const { api, archive } = await login("grill");
+    const snapshotAt = (saveDateTime: string) => ({
+      ...upload.snapshot,
+      saveDateTime,
+    });
+    const post = async (hash: string, saveDateTime: string) =>
+      (
+        (await (
+          await archive.$post({
+            json: {
+              ...upload,
+              fileHash: hash.repeat(64),
+              snapshot: snapshotAt(saveDateTime),
+            },
+          })
+        ).json()) as { id: number }
+      ).id;
+    const first = await post("1", "2026-12-01T00:00:00Z");
+    const second = await post("2", "2026-12-02T00:00:00Z");
+    expect((await (await api.progress.$get()).json()).lastUpload?.id).toBe(
+      second,
+    );
+
+    await chooseSave(api, first, snapshotAt("2026-12-01T00:00:00Z"));
+    // Ein älterer Upload verdrängt die Auswahl nicht, ein neuerer ersetzt sie.
+    await post("3", "2026-11-01T00:00:00Z");
+    expect((await (await api.progress.$get()).json()).lastUpload?.id).toBe(
+      first,
+    );
+    const newest = await post("4", "2026-12-03T00:00:00Z");
+    const progress = await (await api.progress.$get()).json();
+    expect(progress.lastUpload?.id).toBe(newest);
+    expect(progress.lastUpload?.snapshot.saveDateTime).toBe(
+      "2026-12-03T00:00:00Z",
+    );
+  });
+
+  it("validiert Nummer und Snapshot beim Wechsel des Archivstands", async () => {
+    const { api } = await login("grill");
+    const bad = await api.progress.save[":id"].$put({
+      param: { id: "0" },
+      json: upload.snapshot,
+    });
+    expect(bad.status).toBe(400);
+    const invalid = await api.progress.save[":id"].$put({
+      param: { id: "1" },
+      json: { ...upload.snapshot, highestAvailableTier: 1 },
+    });
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({
+      error: { code: "invalid_input" },
+    });
+    expect((await (await api.progress.$get()).json()).lastUpload).toBe(
+      undefined,
+    );
   });
 
   it("behält manuelle Phase und Quelle bei weiteren Uploads und räumt überholte Spielstand-Einträge auf", async () => {

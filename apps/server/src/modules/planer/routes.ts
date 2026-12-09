@@ -9,6 +9,7 @@ import {
   resolveProgress,
   toPlanRequest,
 } from "@ibso/shared/planer";
+import { saveIdSchema, saveSnapshotSchema } from "@ibso/shared/savegame";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import type { AppEnv } from "../../core/app.ts";
@@ -19,6 +20,7 @@ import {
   readPlan,
   readProgress,
   reconcileSave,
+  selectSave,
   setProgress,
 } from "./service.ts";
 
@@ -36,6 +38,14 @@ function validateJson<T extends Parameters<typeof zValidator>[1]>(schema: T) {
 const validatePlanId = zValidator("param", planIdSchema, (result, c) => {
   if (!result.success) {
     return c.json(authError("invalid_input", "Ungültige Plannummer."), 400);
+  }
+});
+const validateSaveId = zValidator("param", saveIdSchema, (result, c) => {
+  if (!result.success) {
+    return c.json(
+      authError("invalid_input", "Ungültige Spielstandnummer."),
+      400,
+    );
   }
 });
 const planNotFound = authError("plan_not_found", "Plan nicht gefunden.");
@@ -78,6 +88,27 @@ export const router = new Hono<AppEnv>()
     });
     return c.json(readProgress(db), 200);
   })
+  .put(
+    "/progress/save/:id",
+    validateSaveId,
+    validateJson(saveSnapshotSchema),
+    async (c) => {
+      const { db, profile, emit } = c.var;
+      const { id: archiveId } = c.req.valid("param");
+      const snapshot = c.req.valid("json");
+      db.transaction(
+        () => selectSave(db, { archiveId, selectedBy: profile.id, snapshot }),
+        { behavior: "immediate" },
+      );
+      await emit("planer.progress_updated", {
+        actorId: profile.id,
+        subjectType: "planer_save_state",
+        subjectId: 1,
+        data: { source: "spielstand", archiveId },
+      });
+      return c.json(readProgress(db), 200);
+    },
+  )
   .get("/plans", (c) => {
     const { db, profile } = c.var;
     return c.json({
