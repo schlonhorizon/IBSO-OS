@@ -101,7 +101,7 @@ export function PlayersTab({ stats }: { stats: Stats }) {
           <PanelTitle>Spielervergleich</PanelTitle>
           <div className="min-w-0 overflow-x-auto">
             <table
-              className="w-full text-left text-sm"
+              className="w-full min-w-[26rem] text-left text-sm"
               aria-label="Spielervergleich"
             >
               <thead>

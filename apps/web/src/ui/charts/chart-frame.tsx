@@ -46,7 +46,7 @@ export function ChartFrame({
           options={views}
           value={view}
           onValueChange={setView}
-          className="w-full sm:w-52"
+          className="w-full sm:w-72"
         />
       </div>
       {view === "chart" ? (
