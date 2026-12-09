@@ -123,6 +123,7 @@ export function makeSave(
       hardDriveSchematics: ["Recipe_Alt_1_C"],
     },
     stats,
+    assignments: stats.players.map(() => ({ playerId: null, profile: null })),
     ...overrides,
   } as ArchivedSave;
 }

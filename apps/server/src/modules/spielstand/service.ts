@@ -81,7 +81,7 @@ export function readSave(db: AppDatabase, id: number) {
     ...save.stats,
     players: save.stats.players.map((player) => ({
       ...player,
-      accountKey: null,
+      accountKey: null as string | null,
     })),
   };
   const assignments = (save.stats?.players ?? []).map((player) => {

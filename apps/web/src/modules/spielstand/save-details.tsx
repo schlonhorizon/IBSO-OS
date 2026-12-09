@@ -1,9 +1,10 @@
 import { gameData } from "@ibso/shared/gamedata";
 import type { ReactNode } from "react";
 import { formatPlayTime, saveDateTime } from "../../core/savegame/format";
-import { Panel, PanelTitle } from "../../ui";
+import { Avatar, Panel, PanelTitle } from "../../ui";
 import type { ArchivedSave } from "./api";
 import { collectibles, label } from "./labels";
+import { GameNameNote, identityName } from "./player-identity";
 
 type TableRow = [label: string, value: ReactNode, key?: string];
 
@@ -83,6 +84,13 @@ function rowsOfIds(ids: string[]): TableRow[] {
 
 export function SaveDetails({ save }: { save: ArchivedSave }) {
   const { snapshot, stats } = save;
+  const shown = (name: string) => {
+    const index = stats?.players.findIndex((player) => player.name === name);
+    const player = index === undefined ? undefined : stats?.players[index];
+    return player && index !== undefined
+      ? identityName(player, save.assignments[index])
+      : name;
+  };
   const phase = snapshot.phase
     ? gameData.phases[snapshot.phase]?.number
     : undefined;
@@ -217,7 +225,7 @@ export function SaveDetails({ save }: { save: ArchivedSave }) {
             title="Minispiel-Rangliste"
             columns={["Spieler", "Punkte"]}
             rows={stats.leaderboard.map(({ name, points }) => [
-              name,
+              shown(name),
               numbers.format(points),
             ])}
           />
@@ -226,7 +234,25 @@ export function SaveDetails({ save }: { save: ArchivedSave }) {
               key={player.accountKey ?? index}
               className="grid min-w-0 gap-[var(--space-1)]"
             >
-              <h3 className="wrap-anywhere text-lg font-bold">{player.name}</h3>
+              <div className="flex min-w-0 items-center gap-[var(--space-1)]">
+                {save.assignments[index]?.profile && (
+                  <Avatar
+                    src={save.assignments[index]?.profile?.photo}
+                    alt=""
+                    fallback={save.assignments[index]?.profile?.name}
+                    size="sm"
+                  />
+                )}
+                <div className="grid min-w-0">
+                  <h3 className="wrap-anywhere text-lg font-bold">
+                    {identityName(player, save.assignments[index])}
+                  </h3>
+                  <GameNameNote
+                    player={player}
+                    assignment={save.assignments[index]}
+                  />
+                </div>
+              </div>
               <Table
                 title="Stehende Gebäude"
                 columns={["Bautyp", "Anzahl"]}

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -89,5 +90,54 @@ describe("Tab Spieler", () => {
   it("meldet fehlende Spieler", () => {
     const host = render(<PlayersTab stats={{ ...stats, players: [] }} />);
     expect(host.textContent).toContain("keine Spieler");
+  });
+});
+
+describe("Zuordnung", () => {
+  const assignments = [
+    {
+      playerId: 1,
+      profile: { slug: "tom", name: "Tom", photo: "/team/tom.jpg" },
+    },
+    { playerId: 2, profile: null },
+    { playerId: null, profile: null },
+    { playerId: null, profile: null },
+  ];
+
+  it("zeigt Profilname statt Spielname und den Spielnamen als Zusatz", () => {
+    const host = render(<PlayersTab stats={stats} assignments={assignments} />);
+    const titles = [...host.querySelectorAll("h3")].map((el) => el.textContent);
+    expect(titles).toEqual(["Tom", "Spieler B", "Spieler C", "Spieler D"]);
+    expect(host.textContent).toContain("Spielname: Spieler A");
+    expect(host.textContent).not.toContain("Spielname: Spieler B");
+    const row = host.querySelector(
+      'table[aria-label="Spielervergleich"] tbody tr',
+    );
+    expect(row?.textContent).toContain("Tom");
+    expect(row?.textContent).toContain("Spielname: Spieler A");
+  });
+
+  it("bietet Nicht-Admins keine Auswahl", () => {
+    const host = render(<PlayersTab stats={stats} assignments={assignments} />);
+    expect(host.querySelector('[role="combobox"]')).toBeNull();
+  });
+
+  it("bietet Admins je Spieler mit Schlüssel eine Auswahl", () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const host = render(
+      <QueryClientProvider client={client}>
+        <PlayersTab stats={stats} assignments={assignments} canAssign />
+      </QueryClientProvider>,
+    );
+    expect(
+      [...host.querySelectorAll('[role="combobox"]')].map((el) =>
+        el.getAttribute("aria-label"),
+      ),
+    ).toEqual([
+      "Profil zuordnen für Spieler A",
+      "Profil zuordnen für Spieler B",
+    ]);
   });
 });
