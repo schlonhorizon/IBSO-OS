@@ -127,6 +127,24 @@ export function applyNewSave(
     .run();
 }
 
+export function selectSave(
+  db: AppDatabase,
+  input: { archiveId: number; selectedBy: number; snapshot: SaveSnapshot },
+) {
+  applySnapshot(db, input.snapshot, input.selectedBy);
+  const values = {
+    archiveId: input.archiveId,
+    uploadedBy: input.selectedBy,
+    uploadedAt: new Date().toISOString(),
+    savedAt: new Date(input.snapshot.saveDateTime).toISOString(),
+    snapshot: input.snapshot,
+  };
+  db.insert(saveState)
+    .values({ id: 1, ...values })
+    .onConflictDoUpdate({ target: saveState.id, set: values })
+    .run();
+}
+
 export function reconcileSave(db: AppDatabase, profileId: number) {
   const state = db.select().from(saveState).where(eq(saveState.id, 1)).get();
   if (!state) return;
