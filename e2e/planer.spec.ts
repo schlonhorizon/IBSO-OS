@@ -216,6 +216,7 @@ test("Fabrikplaner wendet Freischaltungen an und öffnet gespeicherte Berechnung
 
   await page.getByRole("tab", { name: "Rechner" }).click();
   await page.getByRole("button", { name: "Rezeptwahl", exact: true }).click();
+  const recipes = page.getByRole("combobox", { name: "Rezept", exact: true });
   async function pickScrews(label: string) {
     await page.getByLabel(label, { exact: true }).click();
     const picker = page.getByRole("dialog", { name: "Gegenstand wählen" });
@@ -225,13 +226,27 @@ test("Fabrikplaner wendet Freischaltungen an und öffnet gespeicherte Berechnung
       .click();
   }
 
-  await pickScrews("Produkt oder Zwischenprodukt");
-  const recipes = page.getByRole("combobox", { name: "Rezept", exact: true });
-  await recipes.click();
-  await expect(page.getByRole("option", { name: /Gussschrauben/ })).toHaveCount(
-    0,
-  );
-  await page.keyboard.press("Escape");
+  const choiceLabel = "Gegenstand mit mehreren Rezepten";
+  await expect(
+    page.getByText("Der Rechner wählt Rezepte automatisch"),
+  ).toBeVisible();
+  // Mit nur einem freigeschalteten Rezept gibt es für Schrauben nichts zu wählen.
+  const choiceField = page.getByLabel(choiceLabel, { exact: true });
+  if (await choiceField.count()) {
+    await choiceField.click();
+    const choicePicker = page.getByRole("dialog", {
+      name: "Gegenstand wählen",
+    });
+    await choicePicker.getByLabel("Gegenstände suchen").fill("Schrauben");
+    await expect(
+      choicePicker.getByRole("button", { name: "Schrauben", exact: true }),
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+  } else {
+    await expect(
+      page.getByText("Derzeit gibt es keinen Gegenstand"),
+    ).toBeVisible();
+  }
 
   await page.getByRole("tab", { name: "Fortschritt" }).click();
   await page.getByLabel("Freischaltungen suchen").fill("Gussschrauben");
@@ -243,8 +258,13 @@ test("Fabrikplaner wendet Freischaltungen an und öffnet gespeicherte Berechnung
   await noOverflow();
 
   await page.getByRole("tab", { name: "Rechner" }).click();
+  await pickScrews(choiceLabel);
   await recipes.click();
+  await expect(page.getByRole("option", { name: /Gussschrauben/ })).toHaveCount(
+    1,
+  );
   await page.getByRole("option", { name: /Gussschrauben/ }).click();
+  await expect(page.getByText("Nebenprodukte pro Minute")).toHaveCount(0);
   await pickScrews("Ziel 1");
   await page.getByLabel("Menge pro Minute").fill("50");
   const calculate = page.getByRole("button", {

@@ -28,6 +28,7 @@ import {
   rateLabel,
   recipeName,
 } from "./catalog";
+import { unusedChoiceByproducts } from "./choice-byproducts";
 import { FlowDiagram } from "./flow-diagram";
 import { stageId } from "./flow-graph";
 import { ItemIcon } from "./item-icon";
@@ -160,6 +161,7 @@ export function ResultPanel({
       request.sources === undefined ? result.unusedInputs : {},
     ],
   ] as const;
+  const unusedByproducts = unusedChoiceByproducts(request, result);
   const missing = new Map<string, string | undefined>();
   for (const unlock of result.missingUnlocks) {
     if (unlock.kind === "building") {
@@ -197,6 +199,25 @@ export function ResultPanel({
                   </li>
                 ),
               )}
+            </ul>
+          </div>
+        )}
+        {unusedByproducts.size > 0 && (
+          <div
+            role="status"
+            className="min-w-0 border-t border-line pt-[var(--space-1)]"
+          >
+            <h3 className="font-bold">Nebenprodukte ohne Verwendung</h3>
+            <p>
+              Deine Rezeptwahl erzeugt Nebenprodukte, die im Plan nicht
+              weiterverwendet werden und als Überschuss übrig bleiben:
+            </p>
+            <ul className="grid gap-[var(--space-1)]">
+              {[...unusedByproducts].map(([id, rate]) => (
+                <li key={id} className="wrap-anywhere">
+                  {itemName(id)} · {rateLabel(id, rate)}
+                </li>
+              ))}
             </ul>
           </div>
         )}
