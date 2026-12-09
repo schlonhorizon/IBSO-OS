@@ -19,6 +19,31 @@ const fillClasses = [
   "fill-[var(--chart-neutral)]",
 ] as const;
 
+const strokeClasses = [
+  "stroke-[var(--chart-series-1)]",
+  "stroke-[var(--chart-series-2)]",
+  "stroke-[var(--chart-series-3)]",
+  "stroke-[var(--chart-series-4)]",
+  "stroke-[var(--chart-series-5)]",
+  "stroke-[var(--chart-series-6)]",
+  "stroke-[var(--chart-series-7)]",
+  "stroke-[var(--chart-series-8)]",
+  "stroke-[var(--chart-neutral)]",
+] as const;
+
+/** Linienmuster je Ton (Strichlänge, Lücke); Vollinie für den ersten Ton. */
+const dashes = [
+  undefined,
+  "6 2",
+  "1 2.5",
+  "8 2 1 2",
+  "3 2",
+  "10 3",
+  "2 2",
+  "5 2 1 2 1 2",
+  "4 4",
+] as const;
+
 export function toneIndex(tone: ChartTone): number {
   if (tone === "neutral") return NEUTRAL_INDEX;
   return ((Math.trunc(tone) % SERIES_COUNT) + SERIES_COUNT) % SERIES_COUNT;
@@ -136,4 +161,13 @@ export function SeriesSwatch({
       <rect width="16" height="16" fill={patternFill(uid, tone)} />
     </svg>
   );
+}
+
+export function toneStrokeClass(tone: ChartTone): string {
+  return strokeClasses[toneIndex(tone)] ?? strokeClasses[0];
+}
+
+/** Strichmuster einer Linie: zweite Unterscheidung neben der Farbe. */
+export function toneDash(tone: ChartTone): string | undefined {
+  return dashes[toneIndex(tone)];
 }

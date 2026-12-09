@@ -150,7 +150,31 @@ describe("Spielstand-Seite", () => {
     expect(host.textContent).toContain("Alte Sitzung");
   });
 
-  it("zeigt den Zeitverlauf-Hinweis", async () => {
+  it("zeigt ab zwei Ständen den Zeitverlauf und lässt den Stand per Klick wechseln", async () => {
+    await open();
+    await pick("Zeitverlauf");
+    // Stand 3 hat keine Statistik und fehlt im Verlauf.
+    expect(host.textContent).toContain("2 von 2 Messpunkten");
+    expect(host.textContent).toContain("1 Stand ohne Statistik");
+    const figure = host.querySelector(
+      'figure[aria-label^="Gebäude gesamt über die Zeit."]',
+    );
+    const buttons = figure?.querySelectorAll('svg g[role="button"]') ?? [];
+    expect(buttons).toHaveLength(2);
+    act(() =>
+      (buttons[0] as HTMLElement).dispatchEvent(
+        new MouseEvent("click", { bubbles: true }),
+      ),
+    );
+    await settle();
+    expect(host.querySelector("time")?.getAttribute("datetime")).toBe(
+      "2026-12-01T10:00:00.000Z",
+    );
+    expect(tab("Überblick").getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("zeigt bei nur einem Stand den freundlichen Hinweis", async () => {
+    api.fetchArchive.mockResolvedValueOnce([saves[1]]);
     await open();
     await pick("Zeitverlauf");
     expect(host.textContent).toContain("Ab zwei Spielständen verfügbar");

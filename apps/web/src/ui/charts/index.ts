@@ -11,6 +11,7 @@ export {
   type ChartDatum,
   formatNumber,
   formatShare,
+  formatSigned,
   summarize,
 } from "./format";
 export { KpiTile, type KpiTileProps } from "./kpi-tile";
@@ -29,5 +30,12 @@ export {
   type StackedSegment,
 } from "./stacked-bar";
 export { StepBar, type StepBarProps } from "./step-bar";
+export {
+  TimeChart,
+  type TimeChartMarker,
+  type TimeChartPoint,
+  type TimeChartProps,
+  type TimeChartSeries,
+} from "./time-chart";
 export { ChartTooltip, type ChartTooltipProps } from "./tooltip";
 export { type Highlight, useChartUid, useHighlight } from "./use-highlight";

@@ -148,7 +148,7 @@ export function SavePage() {
               <ArchiveTab saves={saves} selectedId={selectedId} />
             </TabsContent>
             <TabsContent value="zeitverlauf">
-              <TimelineTab count={saves.length} />
+              <TimelineTab saves={saves} />
             </TabsContent>
           </Tabs>
         </>
