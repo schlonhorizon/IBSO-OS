@@ -30,4 +30,4 @@ export {
 } from "./stacked-bar";
 export { StepBar, type StepBarProps } from "./step-bar";
 export { ChartTooltip, type ChartTooltipProps } from "./tooltip";
-export { type Highlight, useHighlight } from "./use-highlight";
+export { type Highlight, useChartUid, useHighlight } from "./use-highlight";
