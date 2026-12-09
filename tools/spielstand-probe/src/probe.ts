@@ -22,6 +22,7 @@ import {
   type Transform,
   type vec3,
 } from "@etothepii/satisfactory-file-parser";
+import { SaveStatistics } from "./statistics.ts";
 
 type ParseMode = "stream" | "full";
 
@@ -69,10 +70,6 @@ interface BuildingTypeCount {
   count: number;
   entityCount: number;
   lightweightCount: number;
-}
-
-interface PlayerEntry {
-  names: string[];
 }
 
 const BATCH_SIZE = 1000;
@@ -267,54 +264,6 @@ function isLightweightTombstone(transform: Transform): boolean {
   );
 }
 
-function extractPlayerNames(props: PropertiesMap): PlayerEntry[] {
-  const cacheProp = props.mPlayerInfoCache;
-  if (cacheProp?.type !== "ArrayProperty" || !Array.isArray(cacheProp.values)) {
-    return [];
-  }
-  const players: PlayerEntry[] = [];
-  for (const entry of cacheProp.values) {
-    if (
-      !entry ||
-      typeof entry !== "object" ||
-      !("properties" in entry) ||
-      !entry.properties
-    ) {
-      continue;
-    }
-    const entryProps = entry.properties as PropertiesMap;
-    const perPlat = entryProps.PerPlatformInfo;
-    if (perPlat?.type !== "ArrayProperty" || !Array.isArray(perPlat.values)) {
-      continue;
-    }
-    const names = new Set<string>();
-    for (const platEntry of perPlat.values) {
-      if (
-        !platEntry ||
-        typeof platEntry !== "object" ||
-        !("properties" in platEntry) ||
-        !platEntry.properties
-      ) {
-        continue;
-      }
-      const platProps = platEntry.properties as PropertiesMap;
-      const nameProp = platProps.PlayerName;
-      if (
-        nameProp &&
-        nameProp.type === "StrProperty" &&
-        typeof nameProp.value === "string" &&
-        nameProp.value.trim().length > 0
-      ) {
-        names.add(nameProp.value.trim());
-      }
-    }
-    if (names.size > 0) {
-      players.push({ names: [...names] });
-    }
-  }
-  return players;
-}
-
 function extractSplinePoints(
   entity: SaveEntity,
 ): { count: number; points: SplinePointSample[] } | null {
@@ -366,10 +315,11 @@ function extractSplinePoints(
 }
 
 class SaveProbeAccumulator {
+  statistics?: SaveStatistics;
   totalObjects = 0;
   totalLevels = 0;
   playerStateCount = 0;
-  players: PlayerEntry[] = [];
+  cachedPlayerCount = 0;
 
   currentGamePhasePath: string | null = null;
   targetGamePhasePath: string | null = null;
@@ -417,6 +367,7 @@ class SaveProbeAccumulator {
   private processLightweightSubsystem(
     sp: BuildableSubsystemSpecialProperties,
   ): void {
+    this.statistics?.processLightweight(sp, isLightweightTombstone);
     for (const entry of sp.buildables) {
       const typePath = entry.typeReference.pathName;
       const shortName = shortTypeName(typePath);
@@ -454,6 +405,7 @@ class SaveProbeAccumulator {
   }
 
   processObject(obj: SaveObject): void {
+    this.statistics?.processObject(obj);
     this.totalObjects += 1;
     const tp = obj.typePath ?? "";
     const props = obj.properties ?? {};
@@ -461,7 +413,11 @@ class SaveProbeAccumulator {
     if (
       tp === "/Game/FactoryGame/-Shared/Blueprint/BP_GameState.BP_GameState_C"
     ) {
-      this.players = extractPlayerNames(props);
+      const cache = props.mPlayerInfoCache;
+      this.cachedPlayerCount =
+        cache?.type === "ArrayProperty" && Array.isArray(cache.values)
+          ? cache.values.length
+          : 0;
       this.isSpaceElevatorBuilt = getBoolProp(props, "mIsSpaceElevatorBuilt");
       return;
     }
@@ -706,9 +662,11 @@ class SaveProbeAccumulator {
 
     return {
       players: {
-        cachedPlayerCount: this.players.length,
+        cachedPlayerCount: this.cachedPlayerCount,
         playerStateCount: this.playerStateCount,
-        entries: this.players,
+        entries: Array.from({ length: this.cachedPlayerCount }, (_, index) => ({
+          label: `Spieler ${index < 26 ? String.fromCharCode(65 + index) : index + 1}`,
+        })),
       },
       progression: {
         spaceElevator: {
@@ -860,10 +818,11 @@ function parseStreaming(
       }
     }
 
+    let destroyed: ObjectReference[][] = [];
     if (isPersistentLevel) {
-      LevelToDestroyedActorsMap.read(reader);
+      destroyed = Object.values(LevelToDestroyedActorsMap.read(reader));
     } else {
-      ObjectReferencesList.ReadList(reader);
+      destroyed = [ObjectReferencesList.ReadList(reader)];
       if (
         reader.context.saveVersion.header >=
         SaveCustomVersion.SerializeDataPackageVersionAndCustomVersions
@@ -923,6 +882,19 @@ function parseStreaming(
       trackPeak();
     }
 
+    if (
+      acc.statistics &&
+      afterHeadersOfBatch < tocBlobMarker.position + tocBlobMarker.length
+    ) {
+      reader.jumpTo(afterHeadersOfBatch);
+      destroyed = isPersistentLevel
+        ? Object.values(LevelToDestroyedActorsMap.read(reader))
+        : [ObjectReferencesList.ReadList(reader)];
+    }
+    for (const refs of destroyed) {
+      acc.statistics?.processDestroyed(refs);
+    }
+
     reader.jumpTo(endOfLevelPosition);
   }
 
@@ -962,6 +934,10 @@ function parseFull(
   const levelEntries = Object.values(save.levels);
   acc.totalLevels = levelEntries.length;
   for (const level of levelEntries) {
+    acc.statistics?.processDestroyed(level.collectables);
+    for (const refs of Object.values(level.destroyedActorsMap ?? {})) {
+      acc.statistics?.processDestroyed(refs);
+    }
     for (const obj of level.objects) {
       acc.processObject(obj);
     }
@@ -981,11 +957,13 @@ function parseArgs(argv: string[]): {
   outPath: string | null;
   mode: ParseMode;
   includeUnlockIds: boolean;
+  includeStatistics: boolean;
 } {
   let savePath: string | null = null;
   let outPath: string | null = null;
   let mode: ParseMode = "stream";
   let includeUnlockIds = false;
+  let includeStatistics = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -999,9 +977,11 @@ function parseArgs(argv: string[]): {
       mode = value;
     } else if (arg === "--include-unlock-ids") {
       includeUnlockIds = true;
+    } else if (arg === "--statistics") {
+      includeStatistics = true;
     } else if (arg === "--help" || arg === "-h") {
       console.error(
-        "Verwendung: node src/probe.ts <pfad-zur-sav-datei> [--out <bericht.json>] [--mode stream|full] [--include-unlock-ids]",
+        "Verwendung: node src/probe.ts <pfad-zur-sav-datei> [--out <bericht.json>] [--mode stream|full] [--include-unlock-ids] [--statistics]",
       );
       process.exit(0);
     } else if (!savePath) {
@@ -1017,13 +997,12 @@ function parseArgs(argv: string[]): {
     );
   }
 
-  return { savePath, outPath, mode, includeUnlockIds };
+  return { savePath, outPath, mode, includeUnlockIds, includeStatistics };
 }
 
 function main(): void {
-  const { savePath, outPath, mode, includeUnlockIds } = parseArgs(
-    process.argv.slice(2),
-  );
+  const { savePath, outPath, mode, includeUnlockIds, includeStatistics } =
+    parseArgs(process.argv.slice(2));
   const resolvedSavePath = path.resolve(savePath);
   const resolvedOutPath = outPath ? path.resolve(outPath) : null;
 
@@ -1056,18 +1035,40 @@ function main(): void {
   trackSampledMaxMemory();
 
   const acc = new SaveProbeAccumulator();
+  if (includeStatistics) acc.statistics = new SaveStatistics();
   const saveFileName = path.basename(resolvedSavePath);
 
-  const parsed =
-    mode === "stream"
-      ? parseStreaming(arrayBuffer, acc, trackSampledMaxMemory)
-      : parseFull(saveFileName, arrayBuffer, acc, trackSampledMaxMemory);
+  const warn = console.warn;
+  let parserWarnings = 0;
+  if (includeStatistics) {
+    console.warn = () => {
+      parserWarnings += 1;
+    };
+  }
+  let parsed: ReturnType<typeof parseStreaming>;
+  try {
+    parsed =
+      mode === "stream"
+        ? parseStreaming(arrayBuffer, acc, trackSampledMaxMemory)
+        : parseFull(saveFileName, arrayBuffer, acc, trackSampledMaxMemory);
+  } catch (error) {
+    if (includeStatistics) {
+      throw new Error(
+        "Statistik konnte nicht gelesen werden. Parserdetails wurden ausgeblendet.",
+      );
+    }
+    throw error;
+  } finally {
+    console.warn = warn;
+  }
 
+  const tReportStart = performance.now();
+  const sections = acc.buildReportSections(includeUnlockIds);
+  const statistics = acc.statistics?.report();
+  const reportMs = performance.now() - tReportStart;
   const totalMs = performance.now() - tTotalStart;
   const memEnd = getMemoryMb();
   trackSampledMaxMemory();
-
-  const sections = acc.buildReportSections(includeUnlockIds);
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -1076,17 +1077,20 @@ function main(): void {
       license: "MIT",
       mode,
       batchSize: mode === "stream" ? BATCH_SIZE : null,
+      warnings: includeStatistics ? parserWarnings : undefined,
     },
     file: {
-      name: saveFileName,
+      name: includeStatistics ? undefined : saveFileName,
       sizeBytes: fileBuffer.byteLength,
       sizeMb: toMb(fileBuffer.byteLength),
       decompressedBodyBytes: parsed.decompressedBytes,
       decompressedBodyMb: toMb(parsed.decompressedBytes),
     },
     header: {
-      sessionName: parsed.header.sessionName,
-      saveName: parsed.header.saveName ?? null,
+      sessionName: includeStatistics ? undefined : parsed.header.sessionName,
+      saveName: includeStatistics
+        ? undefined
+        : (parsed.header.saveName ?? null),
       mapName: parsed.header.mapName,
       saveHeaderType: parsed.header.saveHeaderType,
       saveVersion: parsed.header.saveVersion,
@@ -1101,12 +1105,14 @@ function main(): void {
       creativeModeEnabled: Boolean(parsed.header.creativeModeEnabled),
     },
     ...sections,
+    statistics,
     performance: {
       durationMs: {
         total: Math.round(totalMs),
         readFile: Math.round(readFileMs),
         inflate: Math.round(parsed.inflateMs),
         parseObjects: Math.round(parsed.parseObjectsMs),
+        buildReport: Math.round(reportMs),
       },
       memoryMb: {
         measurementMethod:
