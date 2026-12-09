@@ -8,6 +8,7 @@ import { uploadResult } from "../../core/savegame/use-save-batch";
 const { planer: api, spielstand } = hc<AppType>("/").api;
 
 export const progressKey = ["planer", "progress"];
+export const archiveKey = ["planer", "archiv"];
 export const plansKey = ["planer", "plans"];
 
 async function readError(response: { json(): Promise<unknown> }) {
@@ -38,8 +39,27 @@ export async function uploadSave(input: SaveUpload) {
   return uploadResult(await spielstand.saves.$post({ json: input }));
 }
 
-export async function reconcileSave() {
-  const response = await api.progress.reconcile.$post();
+export async function fetchArchive(signal: AbortSignal) {
+  const response = await spielstand.saves.$get(undefined, {
+    init: { signal },
+  });
+  if (!response.ok) throw await readError(response);
+  return (await response.json()).saves;
+}
+
+export type ArchiveEntry = Awaited<ReturnType<typeof fetchArchive>>[number];
+
+/** Lädt den Archivstand frisch und macht ihn zur Grundlage der Häkchen. */
+export async function applyArchivedSave(id: number) {
+  const archived = await spielstand.saves[":id"].$get({
+    param: { id: String(id) },
+  });
+  if (archived.status !== 200) throw await readError(archived);
+  const { save } = await archived.json();
+  const response = await api.progress.save[":id"].$put({
+    param: { id: String(id) },
+    json: save.snapshot,
+  });
   if (response.status !== 200) throw await readError(response);
   return response.json();
 }
