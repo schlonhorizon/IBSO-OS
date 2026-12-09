@@ -35,7 +35,7 @@ export function PlannerSaveUpload({ lastUpload }: { lastUpload?: LastUpload }) {
       <ArchiveList activeId={lastUpload?.id} />
       {lastUpload && (
         <div className="grid min-w-0 justify-items-start gap-[var(--space-1)] border-t border-line-soft pt-[var(--space-1)]">
-          <h3 className="font-bold">Aktiver Spielstand</h3>
+          <h3 className="font-bold">Übernommener Spielstand</h3>
           <dl className="grid gap-x-[var(--space-2)] text-sm sm:grid-cols-[auto_1fr] [&_dt]:text-fg-dim [&_dd]:wrap-anywhere">
             <dt>Übernommen von</dt>
             <dd>{lastUpload.uploaderName}</dd>

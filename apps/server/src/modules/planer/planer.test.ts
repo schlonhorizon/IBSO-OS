@@ -405,6 +405,44 @@ describe("Fabrikplaner-API", () => {
     );
   });
 
+  it("zeigt einen neuen Upload sofort und lässt gewählte ältere Stände unberührt", async () => {
+    const { api, archive } = await login("grill");
+    const snapshotAt = (saveDateTime: string) => ({
+      ...upload.snapshot,
+      saveDateTime,
+    });
+    const post = async (hash: string, saveDateTime: string) =>
+      (
+        (await (
+          await archive.$post({
+            json: {
+              ...upload,
+              fileHash: hash.repeat(64),
+              snapshot: snapshotAt(saveDateTime),
+            },
+          })
+        ).json()) as { id: number }
+      ).id;
+    const first = await post("1", "2026-12-01T00:00:00Z");
+    const second = await post("2", "2026-12-02T00:00:00Z");
+    expect((await (await api.progress.$get()).json()).lastUpload?.id).toBe(
+      second,
+    );
+
+    await chooseSave(api, first, snapshotAt("2026-12-01T00:00:00Z"));
+    // Ein älterer Upload verdrängt die Auswahl nicht, ein neuerer ersetzt sie.
+    await post("3", "2026-11-01T00:00:00Z");
+    expect((await (await api.progress.$get()).json()).lastUpload?.id).toBe(
+      first,
+    );
+    const newest = await post("4", "2026-12-03T00:00:00Z");
+    const progress = await (await api.progress.$get()).json();
+    expect(progress.lastUpload?.id).toBe(newest);
+    expect(progress.lastUpload?.snapshot.saveDateTime).toBe(
+      "2026-12-03T00:00:00Z",
+    );
+  });
+
   it("validiert Nummer und Snapshot beim Wechsel des Archivstands", async () => {
     const { api } = await login("grill");
     const bad = await api.progress.save[":id"].$put({
