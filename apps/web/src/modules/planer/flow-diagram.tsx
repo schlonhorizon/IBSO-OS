@@ -23,7 +23,7 @@ import {
   layoutFlowGraph,
   nodeWidth,
 } from "./flow-layout";
-import { ItemIcon } from "./item-icon";
+import { ItemIcon } from "./items";
 import { powerLabel, StageCard, stageTitle } from "./stage-card";
 import "./flow-diagram.css";
 

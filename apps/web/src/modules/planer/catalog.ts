@@ -1,5 +1,6 @@
 import { gameData } from "@ibso/shared/gamedata";
 import type { Progress, ProgressCategory } from "@ibso/shared/planer";
+import { normalizeSearchText } from "../../ui/normalize-search";
 import localizedNames from "./names-de.json";
 
 const number = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 });
@@ -39,6 +40,11 @@ export function formatNumber(value: number) {
 
 export function itemName(id: string) {
   return gameData.items[id]?.nameDe ?? id;
+}
+
+/** Bild eines Gegenstands unter `public/planer`. */
+export function itemIconSrc(id: string) {
+  return `/planer/${encodeURIComponent(id)}.webp`;
 }
 
 export function rateLabel(id: string, rate: number) {
@@ -149,13 +155,7 @@ export function recipeOptions(progress: Progress) {
   return result;
 }
 
-export function normalizedSearch(text: string) {
-  return text
-    .toLocaleLowerCase("de")
-    .replaceAll("ß", "ss")
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "");
-}
+export const normalizedSearch = normalizeSearchText;
 
 /** Only items where the player has a real choice: two or more unlocked recipes. */
 export function choiceOptions(options: ReadonlyMap<string, string[]>) {

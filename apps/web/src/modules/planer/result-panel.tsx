@@ -3,6 +3,7 @@ import {
   type MachineModifiers,
   type PlanRequest,
   type PlanResult,
+  type PlanWerkInput,
   type ProductionStage,
   planTotals,
 } from "@ibso/shared/planer";
@@ -31,7 +32,7 @@ import {
 import { unusedChoiceByproducts } from "./choice-byproducts";
 import { FlowDiagram } from "./flow-diagram";
 import { stageId } from "./flow-graph";
-import { ItemIcon } from "./item-icon";
+import { ItemIcon } from "./items";
 import { powerLabel, RateList, StageCard } from "./stage-card";
 import { findSuggestions } from "./suggestions";
 
@@ -134,6 +135,7 @@ export function ResultPanel({
   formId,
   onAddSource,
   sourceLimitReached,
+  werkSupplies = [],
 }: {
   request: PlanRequest;
   result: PlanResult;
@@ -142,6 +144,8 @@ export function ResultPanel({
   formId: string;
   onAddSource: (itemId: string) => void;
   sourceLimitReached: boolean;
+  /** Eingänge aus Werken, mit Namen des liefernden Werks. */
+  werkSupplies?: readonly (PlanWerkInput & { werkName: string })[];
 }) {
   const totals = planTotals(result);
   const rates = [
@@ -184,6 +188,23 @@ export function ResultPanel({
             {statusLabels[result.status]}
           </p>
         </div>
+        {werkSupplies.length > 0 && (
+          <div className="min-w-0 border-t border-line pt-[var(--space-1)]">
+            <h3 className="font-bold">Geliefert aus Werken</h3>
+            <p className="text-sm text-fg-dim">
+              Der Planer rechnet diese Produkte wie Rohstoffe. Die Kette hinter
+              dem Werk ist nicht Teil des Plans.
+            </p>
+            <ul className="grid gap-[var(--space-1)]">
+              {werkSupplies.map(({ werkId, werkName, itemId, perMinute }) => (
+                <li className="wrap-anywhere" key={`${werkId}:${itemId}`}>
+                  {itemName(itemId)} · {rateLabel(itemId, perMinute)} aus „
+                  {werkName}“
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {result.inputAllocations.length > 0 && (
           <div className="min-w-0 border-t border-line pt-[var(--space-1)]">
             <h3 className="font-bold">Verteilung der vorhandenen Inputs</h3>

@@ -114,6 +114,25 @@ const existingInputs = z
     (rows) => new Set(rows.map((row) => row.itemId)).size === rows.length,
     "Jeder Gegenstand darf nur einmal in der Liste stehen.",
   );
+/**
+ * Lieferung eines bestehenden Werks. Der Planer behandelt sie wie einen
+ * Rohstoff und löst die Kette hinter dem Werk nicht auf.
+ */
+export const planWerkInputSchema = z.object({
+  werkId: z.int().positive("Bitte wähle ein Werk."),
+  itemId,
+  perMinute: itemRate.shape.perMinute,
+});
+export type PlanWerkInput = z.infer<typeof planWerkInputSchema>;
+const werkInputs = z
+  .array(planWerkInputSchema)
+  .max(maxPlanItems, "Bitte verwende höchstens zwölf Werk-Eingänge.")
+  .refine(
+    (rows) =>
+      new Set(rows.map((row) => `${row.werkId}:${row.itemId}`)).size ===
+      rows.length,
+    "Jedes Produkt darf je Werk nur einmal in der Liste stehen.",
+  );
 const itemRates = existingInputs.refine(
   (rows) => rows.length > 0,
   "Bitte füge mindestens einen Gegenstand hinzu.",
@@ -164,6 +183,8 @@ const planOptions = {
     .array(source)
     .max(maxPlanSources, "Bitte verwende höchstens 64 Quellenzeilen."),
   existingInputs,
+  /** Fehlt in älteren Plänen und bedeutet dort: keine Werk-Eingänge. */
+  werkInputs: werkInputs.optional(),
   legacyExtraction: legacyExtraction.optional(),
 };
 
@@ -257,6 +278,16 @@ export const planIdSchema = z.object({
   id: z.coerce.number().int().positive("Ungültige Plannummer."),
 });
 
+/** Summiert Raten je Gegenstand, etwa vorhandene Inputs und Werk-Lieferungen. */
+export function sumRates(
+  rows: readonly { itemId: string; perMinute: number }[],
+): Record<string, number> {
+  const rates: Record<string, number> = {};
+  for (const { itemId, perMinute } of rows)
+    rates[itemId] = (rates[itemId] ?? 0) + perMinute;
+  return rates;
+}
+
 export function toPlanRequest(
   storedInput: PlanInput | LegacyPlanInput,
   progress: Progress,
@@ -268,22 +299,19 @@ export function toPlanRequest(
     modifiers: { ...input.modifiers, ...input.legacyExtraction },
     sources: input.legacyExtraction ? undefined : input.sources,
   };
-  const toRates = (rows: z.infer<typeof existingInputs>) =>
-    Object.fromEntries(
-      rows.map(({ itemId, perMinute }) => [itemId, perMinute]),
-    );
+  const inputs = [...input.existingInputs, ...(input.werkInputs ?? [])];
   return input.mode === "targets"
     ? {
         ...options,
         mode: "targets",
-        targets: toRates(input.targets),
-        supplies: toRates(input.existingInputs),
+        targets: sumRates(input.targets),
+        supplies: sumRates(inputs),
       }
     : {
         ...options,
         mode: "inputs",
         itemId: input.targetItemId,
-        inputs: toRates(input.existingInputs),
+        inputs: sumRates(inputs),
       };
 }
 

@@ -55,11 +55,20 @@ export {
 export { FeedLogo, type FeedLogoProps } from "./feed-logo";
 export { Field, type FieldProps } from "./field";
 export { Input, type InputProps } from "./input";
+export { ItemIcon, type ItemIconProps, type ItemIconSize } from "./item-icon";
+export {
+  filterItemsByName,
+  ItemPicker,
+  type ItemPickerGroup,
+  type ItemPickerProps,
+  type ItemPickerTexts,
+} from "./item-picker";
 export {
   MeterBar,
   type MeterBarAccent,
   type MeterBarProps,
 } from "./meter-bar";
+export { normalizeSearchText } from "./normalize-search";
 export {
   Panel,
   PanelHeader,

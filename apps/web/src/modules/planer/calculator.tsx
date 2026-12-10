@@ -25,12 +25,13 @@ import {
   recipeName,
   recipeOptions,
 } from "./catalog";
-import { ChoiceField, ItemField, NumberField } from "./fields";
-import { ItemIcon } from "./item-icon";
+import { ChoiceField, NumberField } from "./fields";
+import { ItemField, ItemIcon } from "./items";
 import { PlanNameDialog } from "./plans-panel";
 import { RecipeDetails } from "./recipe-details";
 import { ResultPanel } from "./result-panel";
 import { newSource, SourceFields } from "./source-fields";
+import { useWerke, WerkFields } from "./werk-fields";
 
 const initialInput: PlanInput = {
   version: 2,
@@ -316,6 +317,8 @@ export function Calculator({
   const formId = useId();
   const sourcesTitleId = useId();
   const inputsTitleId = useId();
+  const werkTitleId = useId();
+  const werke = useWerke();
   const [draft, setDraft] = useState(opened?.input ?? initialInput);
   const [sourceKeys, setSourceKeys] = useState(() =>
     draft.sources.map(() => crypto.randomUUID()),
@@ -384,16 +387,18 @@ export function Calculator({
     if (!parsed.success) {
       const first = parsed.error.issues[0];
       setError(
-        first.path.includes("perMinute")
-          ? "Gib für jeden Gegenstand eine Rate von 0,001 bis 1.000.000 pro Minute ein."
-          : first.path[0] === "sources"
-            ? "Prüfe für jede Quelle Rohstoff, Quellenart, Reinheit, Takt und Anzahl."
-            : draft.existingInputs.some(({ itemId }) => !itemId) ||
-                (draft.mode === "targets" &&
-                  draft.targets.some(({ itemId }) => !itemId)) ||
-                (draft.mode === "inputs" && !draft.targetItemId)
-              ? "Wähle für jede Zeile einen Gegenstand."
-              : "Prüfe die Ziele, Inputs und Maschineneinstellungen.",
+        first.path[0] === "werkInputs"
+          ? "Wähle für jeden Werk-Eingang ein Werk, eines seiner Produkte und eine Menge von 0,001 bis 1.000.000 pro Minute."
+          : first.path.includes("perMinute")
+            ? "Gib für jeden Gegenstand eine Rate von 0,001 bis 1.000.000 pro Minute ein."
+            : first.path[0] === "sources"
+              ? "Prüfe für jede Quelle Rohstoff, Quellenart, Reinheit, Takt und Anzahl."
+              : draft.existingInputs.some(({ itemId }) => !itemId) ||
+                  (draft.mode === "targets" &&
+                    draft.targets.some(({ itemId }) => !itemId)) ||
+                  (draft.mode === "inputs" && !draft.targetItemId)
+                ? "Wähle für jede Zeile einen Gegenstand."
+                : "Prüfe die Ziele, Inputs und Maschineneinstellungen.",
       );
       return;
     }
@@ -452,6 +457,7 @@ export function Calculator({
                 recipeChoices,
                 sources,
                 existingInputs,
+                werkInputs,
                 legacyExtraction,
               } = draft;
               const common = {
@@ -460,6 +466,7 @@ export function Calculator({
                 recipeChoices,
                 sources,
                 existingInputs,
+                werkInputs,
                 legacyExtraction,
               };
               update(
@@ -511,6 +518,11 @@ export function Calculator({
               }
             />
           </section>
+          <WerkFields
+            titleId={werkTitleId}
+            rows={draft.werkInputs ?? []}
+            onChange={(werkInputs) => update({ ...draft, werkInputs })}
+          />
           <RecipeChoices
             options={selectable}
             unlocked={options.size > 0}
@@ -577,6 +589,12 @@ export function Calculator({
           result={calculation.result}
           formId={formId}
           stages={draft.modifiers.stages}
+          werkSupplies={(calculation.usedInput.werkInputs ?? []).map((row) => ({
+            ...row,
+            werkName:
+              werke.data?.find(({ id }) => id === row.werkId)?.name ??
+              `Werk ${row.werkId}`,
+          }))}
           onAddSource={appendSource}
           sourceLimitReached={draft.sources.length >= maxPlanSources}
           onChange={(id, settings) =>
