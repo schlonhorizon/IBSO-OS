@@ -18,6 +18,7 @@ import {
 } from "../../ui";
 import { TimeChart } from "../../ui/charts";
 import { archiveKey, fetchSave } from "./api";
+import { TOTALS } from "./derive";
 import type { ArchiveSummary } from "./save-status";
 import {
   buildTimeline,
@@ -33,8 +34,12 @@ import {
 const METRICS = [
   { value: "buildings", label: "Gebäude gesamt", unit: "Gebäude" },
   { value: "built", label: "Gebaut und abgerissen", unit: "Gebäude" },
-  { value: "sink", label: "Sink-Punkte", unit: "Punkte" },
-  { value: "milestones", label: "Meilensteine", unit: "Meilensteine" },
+  { value: "sink", label: "Sink-Punkte gesamt", unit: "Punkte" },
+  {
+    value: "milestones",
+    label: `HUB-Meilensteine (von ${TOTALS.milestones})`,
+    unit: "Meilensteine",
+  },
   { value: "mam", label: "MAM-Knoten", unit: "Knoten" },
   { value: "machines", label: "Maschinen", unit: "Maschinen" },
 ] as const satisfies ReadonlyArray<{
