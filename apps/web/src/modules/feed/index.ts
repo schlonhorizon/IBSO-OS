@@ -1,5 +1,6 @@
 import { MessageSquare, MessageSquarePlus } from "lucide-react";
 import type { WebModule } from "../../modules";
+import { FeedHubWidget, FeedTileMetric } from "./hub-widget";
 import { FeedPage } from "./routes/feed-page";
 import { ThreadPage } from "./routes/thread-page";
 import { FeedHeaderControl } from "./unread-control";
@@ -20,5 +21,11 @@ export const manifest: WebModule = {
     { path: "/feed", Component: FeedPage },
     { path: "/feed/:id", Component: ThreadPage },
   ],
+  hub: {
+    widget: FeedHubWidget,
+    widgetOrder: 30,
+    widgetSize: "wide",
+    tileMetric: FeedTileMetric,
+  },
   shell: { headerControl: FeedHeaderControl, headerControlAlwaysVisible: true },
 };
