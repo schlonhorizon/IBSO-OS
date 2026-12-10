@@ -7,7 +7,8 @@ import {
 } from "@ibso/shared/planer";
 import { Button } from "../../ui";
 import { buildingName } from "./catalog";
-import { ChoiceField, ItemField, NumberField } from "./fields";
+import { ChoiceField, NumberField } from "./fields";
+import { ItemField } from "./items";
 
 const extractors = Object.entries(gameData.extraction);
 const sourceItems = [

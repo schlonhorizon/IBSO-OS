@@ -31,7 +31,7 @@ import {
 import { unusedChoiceByproducts } from "./choice-byproducts";
 import { FlowDiagram } from "./flow-diagram";
 import { stageId } from "./flow-graph";
-import { ItemIcon } from "./item-icon";
+import { ItemIcon } from "./items";
 import { powerLabel, RateList, StageCard } from "./stage-card";
 import { findSuggestions } from "./suggestions";
 

@@ -25,8 +25,8 @@ import {
   recipeName,
   recipeOptions,
 } from "./catalog";
-import { ChoiceField, ItemField, NumberField } from "./fields";
-import { ItemIcon } from "./item-icon";
+import { ChoiceField, NumberField } from "./fields";
+import { ItemField, ItemIcon } from "./items";
 import { PlanNameDialog } from "./plans-panel";
 import { RecipeDetails } from "./recipe-details";
 import { ResultPanel } from "./result-panel";

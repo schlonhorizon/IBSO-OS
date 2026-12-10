@@ -20,7 +20,7 @@ import {
   recipeName,
 } from "./catalog";
 import { NumberField } from "./fields";
-import { ItemIcon } from "./item-icon";
+import { ItemIcon } from "./items";
 
 export function powerLabel(power: { min: number; max: number }) {
   const min = formatNumber(power.min);
