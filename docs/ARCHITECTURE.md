@@ -131,6 +131,8 @@ Vor einem Spielstand-Reset sichert der Kern die Datenbank mit `createBackup`. Da
 
 Fehlgeschlagene Anmeldungen werden mit `auth.failed` erfasst. Wenn der Versuch keinem Profil zugeordnet werden kann, bleibt `actorId` leer.
 
+Die erste Inbetriebnahme eines Werks (`werk.commissioned`) löst die Werke-Routen genau einmal aus: nur beim Wechsel auf „In Betrieb“ und nur, wenn das Ereignisprotokoll (auch über den Audit-Eintrag einer gelöschten Meldung) noch keine Inbetriebnahme für dieses Werk kennt. Das Ereignis läuft wie `feed.post_created` in einer Transaktion mit den Abonnenten: Coins buchen `coinRules.reward.werk` (gleich hoch wie `norm`) für den Verantwortlichen mit dem eindeutigen `rewardKey` `werk:<id>`; der Feed zeigt das Ereignis als Aktivitätsmeldung. Ohne Verantwortlichen gibt es nur die Meldung.
+
 Namensschema: `<objekt>.<verb>` in englischer Kleinschreibung, z. B. `norm.created`, `norm.updated`, `norm.deleted`, `series.created`, `profile.updated`, `session.started`, `tafel.viewed`. Neue Typen werden in `packages/shared/src/events.ts` als Union-Typ gepflegt.
 
 ### Login-Skins

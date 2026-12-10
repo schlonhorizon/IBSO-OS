@@ -237,7 +237,7 @@ export function CapacityDetail({ product }: { product: CapacityProduct }) {
 
 function PowerSummary({ power }: { power: CapacityResult["power"] }) {
   return (
-    <StatGrid columns={3} aria-label="Strombilanz">
+    <StatGrid columns={3} role="group" aria-label="Strombilanz">
       <StatItem
         variant="mono"
         label="Erzeugt"
