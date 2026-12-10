@@ -1,15 +1,18 @@
 import type { AppType } from "@ibso/server";
+import { werkRecipeSchema, werkSchema } from "@ibso/shared";
 import type { PlanInput, Progress, ProgressChange } from "@ibso/shared/planer";
 import type { SaveUpload } from "@ibso/shared/savegame";
 import { hc } from "hono/client";
 
 import { uploadResult } from "../../core/savegame/use-save-batch";
 
-const { planer: api, spielstand } = hc<AppType>("/").api;
+const { planer: api, spielstand, werke } = hc<AppType>("/").api;
 
 export const progressKey = ["planer", "progress"];
 export const archiveKey = ["planer", "archiv"];
 export const plansKey = ["planer", "plans"];
+export const werkeKey = ["planer", "werke"];
+export const werkRecipeKey = (id: number) => ["planer", "werke", id] as const;
 
 async function readError(response: { json(): Promise<unknown> }) {
   const data = (await response.json().catch(() => undefined)) as
@@ -111,3 +114,23 @@ export async function deletePlan(id: number) {
 }
 
 export type SavedPlan = Awaited<ReturnType<typeof fetchPlan>>;
+
+/** Werke, die als Lieferant in Frage kommen: alle nicht archivierten. */
+export async function fetchWerke(signal: AbortSignal) {
+  const response = await werke.$get(
+    { query: { archived: "hide" } },
+    { init: { signal } },
+  );
+  if (!response.ok) throw await readError(response);
+  return werkSchema.array().parse(await response.json());
+}
+
+/** Rezept eines Werks mit Ausgängen und freier Kapazität je Produkt. */
+export async function fetchWerkRecipe(id: number, signal: AbortSignal) {
+  const response = await werke[":id"].rezept.$get(
+    { param: { id: String(id) } },
+    { init: { signal } },
+  );
+  if (!response.ok) throw await readError(response);
+  return werkRecipeSchema.parse(await response.json());
+}

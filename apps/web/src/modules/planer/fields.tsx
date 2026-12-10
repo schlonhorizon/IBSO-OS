@@ -23,19 +23,21 @@ export function ChoiceField({
   options,
   onChange,
   disabled,
+  placeholder,
 }: {
   label: string;
   value: string;
   options: readonly Option[];
   onChange: (value: string) => void;
   disabled?: boolean;
+  placeholder?: string;
 }) {
   const id = useId();
   return (
     <Field label={label} htmlFor={id}>
       <Select value={value} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger id={id}>
-          <SelectValue />
+          <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (
