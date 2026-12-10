@@ -15,10 +15,10 @@ import { profiles } from "../../db/schema.ts";
 import { werke } from "./schema.ts";
 
 export class WerkeError extends Error {
-  readonly status: 400 | 404 | 413;
+  readonly status: 400 | 404 | 409 | 413;
   readonly code: string;
 
-  constructor(status: 400 | 404 | 413, code: string, message: string) {
+  constructor(status: 400 | 404 | 409 | 413, code: string, message: string) {
     super(message);
     this.status = status;
     this.code = code;
@@ -122,7 +122,7 @@ export function listWerke(db: AppDatabase, query: WerkListQuery): Werk[] {
   return rows.map((row) => toWerk(row, names));
 }
 
-function findRow(db: AppDatabase, id: number) {
+export function findRow(db: AppDatabase, id: number) {
   const row = db.select().from(werke).where(eq(werke.id, id)).get();
   if (!row) {
     throw new WerkeError(404, "werk_not_found", "Werk nicht gefunden.");

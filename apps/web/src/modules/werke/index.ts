@@ -1,16 +1,34 @@
 import { Factory } from "lucide-react";
-import { createElement } from "react";
+import { createElement, lazy, Suspense } from "react";
 import type { WebModule } from "../../modules";
-import { WerkDetailPage } from "./detail-page";
+import { LoadingState } from "../../ui";
 import { WerkeListPage } from "./list-page";
+
+// Die Detailseite bringt die Spieldaten für die Produktwahl mit und lädt
+// deshalb erst beim Öffnen nach, wie der Fabrikplaner.
+const WerkDetailPage = lazy(async () => ({
+  default: (await import("./detail-page")).WerkDetailPage,
+}));
 
 export const manifest: WebModule = {
   id: "werke",
   title: "Werksregister",
   icon: Factory,
-  nav: { to: "/werke", label: "Werksregister", order: 8 },
+  nav: {
+    to: "/werke",
+    label: "Werksregister",
+    order: 8,
+    group: "konstruktion",
+  },
   routes: [
     { path: "/werke", element: createElement(WerkeListPage) },
-    { path: "/werke/:id", element: createElement(WerkDetailPage) },
+    {
+      path: "/werke/:id",
+      element: createElement(
+        Suspense,
+        { fallback: createElement(LoadingState) },
+        createElement(WerkDetailPage),
+      ),
+    },
   ],
 };

@@ -12,21 +12,9 @@ import {
   useToast,
 } from "../../ui";
 import { useArchiveMutation, useWerkQuery } from "./api";
+import { RecipePanels } from "./recipe-section";
 import { formatStamp, WerkImage, WerkStatusBadge } from "./status";
 import { WerkFormDialog } from "./werk-form";
-
-function Placeholder({ title, text }: { title: string; text: string }) {
-  return (
-    <Panel>
-      <PanelHeader>
-        <PanelTitle>{title}</PanelTitle>
-      </PanelHeader>
-      <p className="border-[length:var(--border)] border-dashed border-line p-4 font-mono text-sm text-fg-faint">
-        {text}
-      </p>
-    </Panel>
-  );
-}
 
 export function WerkDetailPage() {
   const { id } = useParams();
@@ -169,16 +157,7 @@ export function WerkDetailPage() {
         </p>
       </Panel>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Placeholder
-          title="Rezept"
-          text="Vermerk: Dieser Bereich wird in einer späteren Ausbaustufe geführt."
-        />
-        <Placeholder
-          title="Lieferungen"
-          text="Vermerk: Dieser Bereich wird in einer späteren Ausbaustufe geführt."
-        />
-      </div>
+      <RecipePanels werkId={data.id} />
 
       <WerkFormDialog open={editing} onOpenChange={setEditing} werk={data} />
     </div>

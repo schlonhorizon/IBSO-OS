@@ -60,6 +60,7 @@ describe("ResetForm", () => {
         "Coins und Shop",
         "Feed",
         "Normen",
+        "Werksregister",
         "Alles zurücksetzen",
       ]);
 
@@ -99,6 +100,50 @@ describe("ResetForm", () => {
       );
     } finally {
       window.removeEventListener(gameResetEvent, onReset);
+      act(() => {
+        root.unmount();
+      });
+      container.remove();
+    }
+  });
+
+  it("setzt das Werksregister mit dem üblichen Bestätigungswort zurück", async () => {
+    const resetSpy = vi
+      .spyOn(api, "resetGame")
+      .mockResolvedValue({ backupPath: "/data/backups/ibso-werke.db" });
+    const queryClient = new QueryClient();
+    vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      act(() => {
+        root.render(
+          <QueryClientProvider client={queryClient}>
+            <ResetForm />
+          </QueryClientProvider>,
+        );
+      });
+      const button = Array.from(container.querySelectorAll("button")).find(
+        (b) => b.textContent === "Werksregister",
+      );
+      act(() => {
+        button?.click();
+      });
+      expect(container.textContent).toContain(
+        "Löscht alle Werke samt Rezepten, Lieferungen und Titelbildern.",
+      );
+      const input = container.querySelector<HTMLInputElement>("#reset-word");
+      act(() => {
+        if (input) setInputValue(input, "ZURÜCKSETZEN");
+      });
+      await act(async () => {
+        container
+          .querySelector<HTMLButtonElement>('button[type="submit"]')
+          ?.click();
+      });
+      expect(resetSpy).toHaveBeenCalledWith("werke", "ZURÜCKSETZEN");
+    } finally {
       act(() => {
         root.unmount();
       });

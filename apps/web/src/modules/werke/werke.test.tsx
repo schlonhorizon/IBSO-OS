@@ -1,4 +1,4 @@
-import type { Werk } from "@ibso/shared";
+import type { Werk, WerkRecipe } from "@ibso/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -27,6 +27,71 @@ const withoutImage: Werk = {
   status: "in_betrieb",
   imageUrl: null,
   responsible: null,
+};
+
+const ref = (
+  id: number,
+  name: string,
+  status: Werk["status"] = "in_betrieb",
+) => ({
+  id,
+  name,
+  status,
+  archived: false,
+});
+
+const recipe: WerkRecipe = {
+  werkId: 1,
+  power: { consumptionMw: 45, generationMw: 0 },
+  inputs: [
+    {
+      id: 1,
+      product: "Desc_OreIron_C",
+      productName: "Eisenerz",
+      unit: "items",
+      rate: 120,
+    },
+  ],
+  deliveries: [
+    {
+      id: 7,
+      from: ref(5, "Wasserwerk", "stillgelegt"),
+      product: "Desc_Water_C",
+      productName: "Wasser",
+      unit: "m3",
+      rate: 30,
+      gap: "stillgelegt",
+    },
+  ],
+  outputs: [
+    {
+      id: 2,
+      product: "Desc_IronIngot_C",
+      productName: "Eisenbarren",
+      unit: "items",
+      rate: 480,
+      byproduct: false,
+      reserve: 100,
+      planned: 160,
+      free: 220,
+      status: "ok",
+      deliveries: [{ id: 3, to: ref(9, "Stahlwerk"), rate: 160 }],
+    },
+    {
+      id: 4,
+      product: "Desc_Water_C",
+      productName: "Abwasser",
+      unit: "m3",
+      rate: 20,
+      byproduct: true,
+      reserve: 0,
+      planned: 30,
+      free: -10,
+      status: "ueberbucht",
+      deliveries: [{ id: 5, to: ref(9, "Stahlwerk"), rate: 30 }],
+    },
+  ],
+  orphanDeliveries: [],
 };
 
 function render(entry: string, seed: (client: QueryClient) => void) {
@@ -93,16 +158,53 @@ describe("Werksregister", () => {
     expect(empty).toContain("Noch keine Werke eingetragen");
   });
 
-  it("zeigt die Detailseite mit Platzhalterbereichen", () => {
-    const html = render("/werke/1", (client) =>
-      client.setQueryData(werkeKeys.detail(1), base),
-    );
+  it("zeigt die Detailseite mit Rezept, Lieferungen und Verteilung", () => {
+    const html = render("/werke/1", (client) => {
+      client.setQueryData(werkeKeys.detail(1), base);
+      client.setQueryData(werkeKeys.recipe(1), recipe);
+    });
     expect(html).toContain("Eisenwerk Nord");
     expect(html).toContain("Fertigt Eisenplatten.");
-    expect(html).toContain("Rezept");
-    expect(html).toContain("Lieferungen");
     expect(html).toContain("Archivieren");
     expect(html).toContain("Tom");
+    // Rezept: Eingänge, Ausgänge, Strom mit Einheiten.
+    expect(html).toContain(">Rezept<");
+    expect(html).toContain("Eisenerz");
+    expect(html).toContain("120 Stück/min");
+    expect(html).toContain("Nebenprodukt");
+    expect(html).toContain("Reserve 100 Stück/min");
+    expect(html).toContain("20 m³/min");
+    expect(html).toContain("45 MW");
+    // Lieferungen: Lieferant stillgelegt → unterversorgt.
+    expect(html).toContain(">Lieferungen<");
+    expect(html).toContain("Wasserwerk");
+    expect(html).toContain("Unterversorgt: Lieferant stillgelegt");
+    // Verteilung: Empfänger, Rest frei, Status.
+    expect(html).toContain(">Verteilung<");
+    expect(html).toContain("Stahlwerk");
+    expect(html).toContain("Rest frei");
+    expect(html).toContain("220 Stück/min");
+    expect(html).toContain("In Ordnung");
+    expect(html).toContain("Überbucht");
+  });
+
+  it("meldet ein leeres Rezept und lädt es sonst nach", () => {
+    const empty = render("/werke/1", (client) => {
+      client.setQueryData(werkeKeys.detail(1), base);
+      client.setQueryData(werkeKeys.recipe(1), {
+        ...recipe,
+        inputs: [],
+        deliveries: [],
+        outputs: [],
+      });
+    });
+    expect(empty).toContain("Keine Rohstoff-Eingänge eingetragen.");
+    expect(empty).toContain("Keine Ausgänge eingetragen.");
+    expect(empty).toContain("Ohne Ausgänge gibt es nichts zu verteilen.");
+    const loading = render("/werke/1", (client) =>
+      client.setQueryData(werkeKeys.detail(1), base),
+    );
+    expect(loading).toContain("Rezept wird geladen");
   });
 
   it("bietet bei archivierten Werken die Wiederherstellung an", () => {

@@ -9,6 +9,7 @@ const labels: Record<ResetArea, string> = {
   coins: "Coins und Shop",
   feed: "Feed",
   norms: "Normen",
+  werke: "Werksregister",
   all: "Alles zurücksetzen",
 };
 const descriptions: Record<ResetArea, string> = {
@@ -17,7 +18,9 @@ const descriptions: Record<ResetArea, string> = {
   feed: "Entfernt Beiträge, Antworten, Erwähnungen und Reaktionen.",
   norms:
     "Löscht alle Normen, Reihen und Hauptgruppen-Namen. Eine Wiederherstellung erfordert die Datenbanksicherung.",
-  all: "Setzt Coins, Shop, gekaufte Tafeln, Buchungen, Inventar, Zähler und Feed komplett auf Startwerte zurück. Normen, Profile, PINs und Akten bleiben erhalten.",
+  werke:
+    "Löscht alle Werke samt Rezepten, Lieferungen und Titelbildern. Eine Wiederherstellung erfordert die Datenbanksicherung.",
+  all: "Setzt Coins, Shop, gekaufte Tafeln, Buchungen, Inventar, Zähler und Feed komplett auf Startwerte zurück und löscht das Werksregister samt Titelbildern. Normen, Profile, PINs und Akten bleiben erhalten.",
 };
 
 export function ResetForm() {
