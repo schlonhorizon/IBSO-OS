@@ -42,6 +42,7 @@ const app = createApp({
   sessionSecret: randomBytes(32).toString("hex"),
   webRoot: fileURLToPath(new URL("../../web/dist/", import.meta.url)),
   browserCredentials: { username: "ibso-e2e", password },
+  dataDir: dir,
 });
 const server = serve({
   fetch: app.fetch,
