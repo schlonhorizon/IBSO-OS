@@ -42,6 +42,8 @@ const ref = (
 
 const recipe: WerkRecipe = {
   werkId: 1,
+  mode: "simple",
+  plan: null,
   power: { consumptionMw: 45, generationMw: 0 },
   inputs: [
     {

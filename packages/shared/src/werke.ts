@@ -84,6 +84,14 @@ export type Werk = z.infer<typeof werkSchema>;
 export const WERK_POSITION_KINDS = ["input", "output"] as const;
 export type WerkPositionKind = (typeof WERK_POSITION_KINDS)[number];
 
+export const RECIPE_MODES = ["simple", "plan"] as const;
+export type RecipeMode = (typeof RECIPE_MODES)[number];
+
+export const RECIPE_MODE_LABELS: Record<RecipeMode, string> = {
+  simple: "Einfach",
+  plan: "Detailplanung",
+};
+
 export const MAX_RATE_PER_MINUTE = 1_000_000;
 export const MAX_POWER_MW = 1_000_000;
 
@@ -291,8 +299,38 @@ export const werkOutputPositionSchema = z.object({
 });
 export type WerkOutputPosition = z.infer<typeof werkOutputPositionSchema>;
 
+export const werkPlanStageSchema = z.object({
+  /** Schlüssel der Maschine in den Spieldaten. */
+  machine: z.string().trim().min(1).max(120),
+  machineName: z.string().trim().min(1).max(120),
+  count: z
+    .number({ error: "Ungültige Maschinenanzahl." })
+    .int("Ungültige Maschinenanzahl.")
+    .positive("Ungültige Maschinenanzahl.")
+    .max(100_000, "Die Maschinenanzahl ist zu groß."),
+  recipe: z.string().trim().min(1).max(120),
+  recipeName: z.string().trim().min(1).max(160),
+  /** Takt in Prozent, 100 ohne Übertaktung. */
+  clockPercent: z
+    .number({ error: "Ungültiger Takt." })
+    .min(1, "Der Takt muss zwischen 1 und 250 % liegen.")
+    .max(250, "Der Takt muss zwischen 1 und 250 % liegen."),
+});
+export type WerkPlanStage = z.infer<typeof werkPlanStageSchema>;
+
+export const werkPlanSchema = z.object({
+  id: z.number().int(),
+  title: z.string(),
+  stages: z.array(werkPlanStageSchema),
+  syncedAt: z.string(),
+});
+export type WerkPlan = z.infer<typeof werkPlanSchema>;
+
 export const werkRecipeSchema = z.object({
   werkId: z.number().int(),
+  mode: z.enum(RECIPE_MODES),
+  /** Angehängte Planung, `null` im einfachen Modus oder ohne Planung. */
+  plan: werkPlanSchema.nullable(),
   power: z.object({ consumptionMw: z.number(), generationMw: z.number() }),
   inputs: z.array(werkInputPositionSchema),
   deliveries: z.array(werkIncomingDeliverySchema),
@@ -314,3 +352,75 @@ export const werkDeliverySavedSchema = z.object({
   warning: warningSchema.nullable(),
 });
 export type WerkDeliverySaved = z.infer<typeof werkDeliverySavedSchema>;
+
+// ---------------------------------------------------------------------------
+// Detailplanung (Fabrikplaner)
+// ---------------------------------------------------------------------------
+
+export const werkModeInputSchema = z.object({
+  mode: z.enum(RECIPE_MODES, { error: "Ungültiger Rezept-Modus." }),
+});
+export type WerkModeInput = z.input<typeof werkModeInputSchema>;
+
+const planRateField = z.object({
+  product: productField,
+  rate: rateField,
+});
+
+/**
+ * Übernahme einer Planung aus dem Fabrikplaner. Doppelte Produkte je Liste
+ * werden vom Server summiert.
+ */
+export const werkPlanInputSchema = z.object({
+  planId: z
+    .number({ error: "Bitte die Plan-Id angeben." })
+    .int("Ungültige Plan-Id.")
+    .positive("Ungültige Plan-Id."),
+  title: z
+    .string({ error: "Bitte einen Plantitel angeben." })
+    .trim()
+    .min(1, "Bitte einen Plantitel angeben.")
+    .max(120, "Der Plantitel darf höchstens 120 Zeichen lang sein."),
+  stages: z
+    .array(werkPlanStageSchema)
+    .max(200, "Die Planung hat zu viele Stufen."),
+  /** Rohstoff-Eingänge. */
+  inputs: z.array(planRateField).max(200, "Zu viele Eingänge."),
+  /** Lieferungen aus anderen Werken an dieses Werk. */
+  deliveries: z
+    .array(
+      planRateField.extend({
+        fromWerkId: werkDeliveryInputSchema.shape.fromWerkId,
+      }),
+    )
+    .max(200, "Zu viele Lieferungen."),
+  /** Ausgänge einschließlich Nebenprodukten. */
+  outputs: z
+    .array(
+      planRateField
+        .extend({
+          byproduct: z
+            .boolean({ error: "Ungültiges Nebenprodukt." })
+            .default(false),
+          reserve: werkPositionFieldsSchema.shape.reserve,
+        })
+        .refine((value) => value.reserve <= value.rate, {
+          path: ["reserve"],
+          message: "Die Reserve darf die Produktionsmenge nicht übersteigen.",
+        }),
+    )
+    .max(200, "Zu viele Ausgänge."),
+  power: werkPowerInputSchema,
+});
+export type WerkPlanInput = z.input<typeof werkPlanInputSchema>;
+export type WerkPlanOutput = z.output<typeof werkPlanInputSchema>;
+
+export const werkPlanSavedSchema = z.object({
+  werkId: z.number().int(),
+  mode: z.enum(RECIPE_MODES),
+  planId: z.number().int().nullable(),
+  syncedAt: z.string().nullable(),
+  /** Kapazitätswarnungen wie bei Lieferungen (#129), leer ohne Befund. */
+  warnings: z.array(warningSchema),
+});
+export type WerkPlanSaved = z.infer<typeof werkPlanSavedSchema>;

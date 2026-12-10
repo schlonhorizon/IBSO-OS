@@ -27,6 +27,14 @@ export const werke = sqliteTable(
     imageType: text("image_type"),
     powerConsumptionMw: real("power_consumption_mw").notNull().default(0),
     powerGenerationMw: real("power_generation_mw").notNull().default(0),
+    /** `simple` (Rezept von Hand) oder `plan` (Detailplanung aus dem Planer). */
+    recipeMode: text("recipe_mode").notNull().default("simple"),
+    /** Id des Plans im Planer, bewusst ohne Fremdschlüssel (anderes Modul). */
+    planId: integer("plan_id"),
+    planTitle: text("plan_title"),
+    /** Gespeicherte Stufenübersicht der Planung als JSON. */
+    planSummary: text("plan_summary", { mode: "json" }),
+    planSyncedAt: text("plan_synced_at"),
     createdBy: integer("created_by").references(() => profiles.id, {
       onDelete: "set null",
     }),
