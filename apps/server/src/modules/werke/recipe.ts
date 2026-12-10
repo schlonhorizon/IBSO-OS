@@ -23,6 +23,7 @@ import {
   round,
   supplyGap,
 } from "./capacity.ts";
+import { assertSimpleMode, readPlan, toRecipeMode } from "./mode.ts";
 import { isKnownProduct, productInfo } from "./products.ts";
 import { werkDeliveries, werke, werkPositions } from "./schema.ts";
 import { findRow, WerkeError } from "./service.ts";
@@ -208,6 +209,8 @@ export function getRecipe(db: AppDatabase, werkId: number): WerkRecipe {
 
   return {
     werkId,
+    mode: toRecipeMode(row.recipeMode),
+    plan: readPlan(row),
     power: {
       consumptionMw: round(row.powerConsumptionMw),
       generationMw: round(row.powerGenerationMw),
@@ -298,7 +301,7 @@ export function addPosition(
   werkId: number,
   input: WerkPositionOutput,
 ) {
-  findRow(db, werkId);
+  assertSimpleMode(findRow(db, werkId));
   assertProduct(input.product);
   assertPositionFree(db, werkId, input.kind, input.product);
   return db
@@ -336,7 +339,7 @@ export function updatePosition(
   id: number,
   input: WerkPositionUpdateOutput,
 ) {
-  findRow(db, werkId);
+  assertSimpleMode(findRow(db, werkId));
   const existing = findPosition(db, werkId, id);
   const kind = existing.kind === "output" ? "output" : "input";
   assertProduct(input.product);
@@ -354,7 +357,7 @@ export function updatePosition(
 }
 
 export function deletePosition(db: AppDatabase, werkId: number, id: number) {
-  findRow(db, werkId);
+  assertSimpleMode(findRow(db, werkId));
   findPosition(db, werkId, id);
   db.delete(werkPositions).where(eq(werkPositions.id, id)).run();
 }
@@ -364,7 +367,7 @@ export function setPower(
   werkId: number,
   input: WerkPowerInput,
 ) {
-  findRow(db, werkId);
+  assertSimpleMode(findRow(db, werkId));
   db.update(werke)
     .set({
       powerConsumptionMw: input.consumptionMw,
@@ -481,7 +484,7 @@ export function addDelivery(
   toWerkId: number,
   input: WerkDeliveryInput,
 ) {
-  findRow(db, toWerkId);
+  assertSimpleMode(findRow(db, toWerkId));
   assertDelivery(db, toWerkId, input);
   const row = db
     .insert(werkDeliveries)
@@ -502,7 +505,7 @@ export function updateDelivery(
   id: number,
   input: WerkDeliveryInput,
 ) {
-  findRow(db, toWerkId);
+  assertSimpleMode(findRow(db, toWerkId));
   findDelivery(db, toWerkId, id);
   assertDelivery(db, toWerkId, input, id);
   const row = db
@@ -519,7 +522,7 @@ export function updateDelivery(
 }
 
 export function deleteDelivery(db: AppDatabase, toWerkId: number, id: number) {
-  findRow(db, toWerkId);
+  assertSimpleMode(findRow(db, toWerkId));
   findDelivery(db, toWerkId, id);
   db.delete(werkDeliveries).where(eq(werkDeliveries.id, id)).run();
 }

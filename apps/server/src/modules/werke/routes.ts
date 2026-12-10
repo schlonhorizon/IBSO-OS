@@ -5,6 +5,8 @@ import {
   werkDeliveryInputSchema,
   werkInputSchema,
   werkListQuerySchema,
+  werkModeInputSchema,
+  werkPlanInputSchema,
   werkPositionInputSchema,
   werkPositionUpdateSchema,
   werkPowerInputSchema,
@@ -12,6 +14,7 @@ import {
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { AppEnv } from "../../core/app.ts";
+import { enablePlanMode, savePlan, unlinkPlan } from "./plan.ts";
 import {
   addDelivery,
   addPosition,
@@ -257,6 +260,62 @@ export const router = new Hono<AppEnv>()
   .get("/:id/rezept", (c) => {
     try {
       return c.json(getRecipe(c.var.db, parseId(c)));
+    } catch (error) {
+      return handleError(c, error);
+    }
+  })
+  .put(
+    "/:id/modus",
+    zValidator("json", werkModeInputSchema, validation),
+    async (c) => {
+      try {
+        const id = parseId(c);
+        const { mode } = c.req.valid("json");
+        if (mode === "plan") enablePlanMode(c.var.db, id);
+        else unlinkPlan(c.var.db, id);
+        await c.var.emit("werk.recipe_changed", {
+          actorId: c.var.profile.id,
+          subjectType: "werk",
+          subjectId: id,
+          data: { change: mode === "plan" ? "mode_plan" : "plan_unlinked" },
+        });
+        return c.json(getRecipe(c.var.db, id));
+      } catch (error) {
+        return handleError(c, error);
+      }
+    },
+  )
+  .put(
+    "/:id/plan",
+    zValidator("json", werkPlanInputSchema, validation),
+    async (c) => {
+      try {
+        const id = parseId(c);
+        const input = c.req.valid("json");
+        const saved = savePlan(c.var.db, id, input);
+        await c.var.emit("werk.recipe_changed", {
+          actorId: c.var.profile.id,
+          subjectType: "werk",
+          subjectId: id,
+          data: { change: "plan_synced", planId: input.planId },
+        });
+        return c.json(saved);
+      } catch (error) {
+        return handleError(c, error);
+      }
+    },
+  )
+  .delete("/:id/plan", async (c) => {
+    try {
+      const id = parseId(c);
+      unlinkPlan(c.var.db, id);
+      await c.var.emit("werk.recipe_changed", {
+        actorId: c.var.profile.id,
+        subjectType: "werk",
+        subjectId: id,
+        data: { change: "plan_unlinked" },
+      });
+      return c.json(getRecipe(c.var.db, id));
     } catch (error) {
       return handleError(c, error);
     }
