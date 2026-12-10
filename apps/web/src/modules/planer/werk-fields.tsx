@@ -3,11 +3,19 @@ import { maxPlanItems, type PlanWerkInput } from "@ibso/shared/planer";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Button } from "../../ui";
-import { fetchWerke, fetchWerkRecipe, werkeKey, werkRecipeKey } from "./api";
+import {
+  capacityKey,
+  fetchCapacity,
+  fetchWerke,
+  fetchWerkRecipe,
+  werkeKey,
+  werkRecipeKey,
+} from "./api";
 import { itemName } from "./catalog";
 import { ChoiceField, NumberField } from "./fields";
 import {
   capacityWarning,
+  productCapacity,
   werkLabel,
   werkOutputOptions,
   werkRateLabel,
@@ -40,6 +48,11 @@ function WerkRow({
   const recipe = useQuery({
     queryKey: werkRecipeKey(row.werkId),
     queryFn: ({ signal }) => fetchWerkRecipe(row.werkId, signal),
+    enabled: chosen,
+  });
+  const capacityQuery = useQuery({
+    queryKey: capacityKey,
+    queryFn: ({ signal }) => fetchCapacity(signal),
     enabled: chosen,
   });
   const werk = werke.find(({ id }) => id === row.werkId);
@@ -76,7 +89,8 @@ function WerkRow({
         ]
       : []),
   ];
-  const warning = capacityWarning(werkName, output, row.perMinute);
+  const capacity = productCapacity(capacityQuery.data, output);
+  const warning = capacityWarning(werkName, capacity, row.perMinute);
 
   return (
     <li className="grid min-w-0 gap-[var(--space-1)] border-t border-line pt-[var(--space-1)]">
@@ -131,11 +145,16 @@ function WerkRow({
             Dieses Werk hat noch keine Ausgänge im Rezept.
           </p>
         )}
-        {output && (
+        {capacity && (
           <p className="text-fg-dim">
-            Freie Kapazität:{" "}
-            {werkRateLabel(Math.max(0, output.free), output.unit)} von{" "}
-            {werkRateLabel(output.rate, output.unit)}
+            Freie Kapazität für {capacity.name}:{" "}
+            {werkRateLabel(Math.max(0, capacity.free), capacity.unit)} von{" "}
+            {werkRateLabel(capacity.produced, capacity.unit)}
+          </p>
+        )}
+        {output && capacityQuery.isError && (
+          <p className="text-danger" role="alert">
+            Die freie Kapazität konnte nicht geladen werden.
           </p>
         )}
         {warning && (

@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
-import type { Werk, WerkRecipe } from "@ibso/shared";
+import type { CapacityResult, Werk, WerkRecipe } from "@ibso/shared";
 import type { PlanWerkInput } from "@ibso/shared/planer";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
-import { werkeKey, werkRecipeKey } from "./api";
+import { capacityKey, werkeKey, werkRecipeKey } from "./api";
 import { WerkFields } from "./werk-fields";
 import {
   capacityWarning,
+  productCapacity,
   werkLabel,
   werkOutputOptions,
   werkRateLabel,
@@ -71,6 +72,25 @@ const recipe = (werkId: number): WerkRecipe => ({
   orphanDeliveries: [],
 });
 
+// Bewusst andere Zahlen als im Rezept (free: 40): Die Kapazität kommt aus /kapazitaet.
+const capacityResult = (cementFree: number): CapacityResult => ({
+  includePlanned: false,
+  products: [
+    {
+      product: "Desc_Cement_C",
+      productName: "Beton",
+      unit: "items",
+      produced: 160,
+      planned: 160 - cementFree,
+      reserve: 0,
+      free: cementFree,
+      status: "ok",
+    },
+  ],
+  power: { generatedMw: 0, consumedMw: 0, freeMw: 0 },
+  undersupplied: [],
+});
+
 describe("Werk-Ausgänge", () => {
   it("bietet nur die Ausgänge des Werks an, nicht dessen Eingänge", () => {
     const options = werkOutputOptions(recipe(4));
@@ -78,7 +98,7 @@ describe("Werk-Ausgänge", () => {
       "Desc_Cement_C",
       "Desc_Water_C",
     ]);
-    expect(options[0]).toMatchObject({ name: "Beton", free: 40, rate: 160 });
+    expect(options[0]).toMatchObject({ name: "Beton", unit: "items" });
   });
 
   it("beschriftet Werke mit Status, außer sie sind in Betrieb", () => {
@@ -93,30 +113,44 @@ describe("Werk-Ausgänge", () => {
 
 describe("Kapazitätswarnung", () => {
   const [beton, wasser] = werkOutputOptions(recipe(4));
+  const cement = (free: number) => productCapacity(capacityResult(free), beton);
 
-  it("warnt nur, wenn die Menge die freie Kapazität übersteigt", () => {
-    expect(capacityWarning("Beton", beton, 40)).toBeUndefined();
-    expect(capacityWarning("Beton", beton, 10)).toBeUndefined();
-    expect(capacityWarning("Beton", beton, 0)).toBeUndefined();
+  it("liest die freie Kapazität des Produkts aus der Kapazitätsantwort", () => {
+    expect(cement(160)).toMatchObject({ produced: 160, free: 160 });
+    // Kein Werk in Betrieb erzeugt Wasser: keine freie Kapazität.
+    expect(productCapacity(capacityResult(160), wasser)).toMatchObject({
+      produced: 0,
+      free: 0,
+    });
+    // Ohne Antwort ist die Kapazität unbekannt, es gibt keine Warnung.
+    expect(productCapacity(undefined, beton)).toBeUndefined();
+  });
+
+  it("warnt bei 900/min über 160/min freier Kapazität, bei 160/min nicht", () => {
+    expect(capacityWarning("Beton", cement(160), 160)).toBeUndefined();
+    expect(capacityWarning("Beton", cement(160), 10)).toBeUndefined();
+    expect(capacityWarning("Beton", cement(160), 0)).toBeUndefined();
     expect(capacityWarning("Beton", undefined, 900)).toBeUndefined();
-    const warning = capacityWarning("Beton", beton, 900);
-    expect(warning).toContain("nur noch 40 Stk./min frei");
+    const warning = capacityWarning("Werk Beton", cement(160), 900);
+    expect(warning).toContain("nur noch 160 Stk./min frei");
     expect(warning).toContain("geplant sind 900 Stk./min");
+    expect(warning).toContain("„Werk Beton“");
     expect(warning).toContain("Du kannst trotzdem planen.");
   });
 
   it("meldet fehlende freie Kapazität und rechnet m³ in der richtigen Einheit", () => {
-    expect(capacityWarning("Beton", wasser, 5)).toContain(
+    const water = productCapacity(capacityResult(160), wasser);
+    expect(capacityWarning("Beton", water, 5)).toContain(
       "keine freie Kapazität mehr",
     );
-    expect(capacityWarning("Beton", wasser, 5)).toContain("5 m³/min");
-    expect(capacityWarning("Beton", { ...beton, free: -20 }, 1)).toContain(
+    expect(capacityWarning("Beton", water, 5)).toContain("5 m³/min");
+    expect(capacityWarning("Beton", cement(-20), 1)).toContain(
       "keine freie Kapazität mehr",
     );
   });
 });
 
-async function mount(rows: PlanWerkInput[]) {
+async function mount(rows: PlanWerkInput[], cementFree = 160) {
   (
     globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -128,6 +162,7 @@ async function mount(rows: PlanWerkInput[]) {
     werk(5, "Stahlwerk", "in_betrieb"),
   ]);
   client.setQueryData(werkRecipeKey(4), recipe(4));
+  client.setQueryData(capacityKey, capacityResult(cementFree));
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
@@ -152,10 +187,10 @@ async function mount(rows: PlanWerkInput[]) {
 describe("Werk-Eingänge im Formular", () => {
   it("zeigt freie Kapazität und warnt bei Überschreitung, ohne zu blockieren", async () => {
     const ok = await mount([
-      { werkId: 4, itemId: "Desc_Cement_C", perMinute: 30 },
+      { werkId: 4, itemId: "Desc_Cement_C", perMinute: 100 },
     ]);
     expect(ok.container.textContent).toContain(
-      "Freie Kapazität: 40 Stk./min von 160 Stk./min",
+      "Freie Kapazität für Beton: 160 Stk./min von 160 Stk./min",
     );
     expect(ok.container.querySelector('[role="status"]')).toBeNull();
     ok.unmount();
@@ -164,7 +199,9 @@ describe("Werk-Eingänge im Formular", () => {
       { werkId: 4, itemId: "Desc_Cement_C", perMinute: 900 },
     ]);
     const warning = over.container.querySelector('[role="status"]');
-    expect(warning?.textContent).toContain("Werk Beton");
+    expect(warning?.textContent).toContain("nur noch 160 Stk./min frei");
+    expect(warning?.textContent).toContain("geplant sind 900 Stk./min");
+    expect(warning?.textContent).toContain("„Werk Beton“");
     expect(warning?.textContent).toContain("Du kannst trotzdem planen.");
     over.unmount();
   });

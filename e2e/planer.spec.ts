@@ -858,6 +858,17 @@ test("Werk als Eingang: Beton aus dem Werk ohne Betonherstellung, Warnung bei Ü
     ).toBe(true);
   }
   const werkName = `Werk Beton ${device}`;
+  const number = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 });
+  const cementFree = async () => {
+    const response = await page.request.get("/api/werke/kapazitaet");
+    expect(response.status()).toBe(200);
+    const { products } = (await response.json()) as {
+      products: { product: string; free: number }[];
+    };
+    return (
+      products.find(({ product }) => product === "Desc_Cement_C")?.free ?? 0
+    );
+  };
   const created = await page.request.post("/api/werke", {
     data: { name: werkName, status: "in_betrieb" },
   });
@@ -916,12 +927,19 @@ test("Werk als Eingang: Beton aus dem Werk ohne Betonherstellung, Warnung bei Ü
   await product.click();
   await expect(page.getByRole("option")).toHaveText(["Beton"]);
   await page.getByRole("option").filter({ hasText: "Beton" }).click();
+  // Die freie Kapazität stammt aus GET /api/werke/kapazitaet (alle Werke in
+  // Betrieb). Im ersten Lauf sind das 160/min, im zweiten Projekt zählt das
+  // Werk des ersten mit, daher wird der Wert vom Endpunkt gelesen.
+  const free = await cementFree();
+  expect(free).toBeGreaterThanOrEqual(160);
   await expect(
-    werke.getByText("Freie Kapazität: 160 Stk./min von 160 Stk./min"),
+    werke.getByText(
+      `Freie Kapazität für Beton: ${number.format(free)} Stk./min`,
+    ),
   ).toBeVisible();
 
   const amount = werke.getByLabel("Menge pro Minute");
-  await amount.fill("160");
+  await amount.fill(String(free));
   await expect(werke.getByRole("status")).toHaveCount(0);
 
   const calculate = page.getByRole("button", {
@@ -934,7 +952,9 @@ test("Werk als Eingang: Beton aus dem Werk ohne Betonherstellung, Warnung bei Ü
     .locator("../..");
   await expect(result.getByText("Vollständig", { exact: true })).toBeVisible();
   await expect(
-    result.getByText(new RegExp(`Beton · 160 Stk\\./min aus „${werkName}“`)),
+    result.getByText(
+      new RegExp(`Beton · ${number.format(free)} Stk\\./min aus „${werkName}“`),
+    ),
   ).toBeVisible();
   await expect(
     result.getByText(/Beton · 90 Stk\.\/min → Stahlbetonträger/),
@@ -949,18 +969,22 @@ test("Werk als Eingang: Beton aus dem Werk ohne Betonherstellung, Warnung bei Ü
   ).toHaveCount(0);
   await expect(result.getByText("Kalkstein")).toHaveCount(0);
 
-  // 900 pro Minute übersteigen die freie Kapazität: Warnung, Berechnung läuft trotzdem.
-  await amount.fill("900");
+  // 740/min mehr als frei (bei 160/min frei: 900/min) übersteigen die
+  // Kapazität: Warnung, Berechnung läuft trotzdem.
+  const over = free + 740;
+  await amount.fill(String(over));
   const warning = werke.getByRole("status");
   await expect(warning).toContainText(
-    `Das Werk „${werkName}“ hat für Beton nur noch 160 Stk./min frei, geplant sind 900 Stk./min.`,
+    `Für Beton ist nur noch ${number.format(free)} Stk./min frei, geplant sind ${number.format(over)} Stk./min aus „${werkName}“.`,
   );
   await expect(warning).toContainText("Du kannst trotzdem planen.");
   await contrast(warning);
   await calculate.click();
   await expect(result.getByText("Vollständig", { exact: true })).toBeVisible();
   await expect(
-    result.getByText(new RegExp(`Beton · 900 Stk\\./min aus „${werkName}“`)),
+    result.getByText(
+      new RegExp(`Beton · ${number.format(over)} Stk\\./min aus „${werkName}“`),
+    ),
   ).toBeVisible();
   expect(
     await page.evaluate(
@@ -988,6 +1012,8 @@ test("Werk als Eingang: Beton aus dem Werk ohne Betonherstellung, Warnung bei Ü
       .getByRole("combobox", { name: "Werk 1", exact: true }),
   ).toHaveText(werkName);
   await expect(
-    result.getByText(new RegExp(`Beton · 900 Stk\\./min aus „${werkName}“`)),
+    result.getByText(
+      new RegExp(`Beton · ${number.format(over)} Stk\\./min aus „${werkName}“`),
+    ),
   ).toBeVisible();
 });

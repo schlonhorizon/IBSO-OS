@@ -1,5 +1,9 @@
 import type { AppType } from "@ibso/server";
-import { werkRecipeSchema, werkSchema } from "@ibso/shared";
+import {
+  capacityResultSchema,
+  werkRecipeSchema,
+  werkSchema,
+} from "@ibso/shared";
 import type { PlanInput, Progress, ProgressChange } from "@ibso/shared/planer";
 import type { SaveUpload } from "@ibso/shared/savegame";
 import { hc } from "hono/client";
@@ -12,6 +16,7 @@ export const progressKey = ["planer", "progress"];
 export const archiveKey = ["planer", "archiv"];
 export const plansKey = ["planer", "plans"];
 export const werkeKey = ["planer", "werke"];
+export const capacityKey = ["planer", "werke", "kapazitaet"];
 export const werkRecipeKey = (id: number) => ["planer", "werke", id] as const;
 
 async function readError(response: { json(): Promise<unknown> }) {
@@ -133,4 +138,14 @@ export async function fetchWerkRecipe(id: number, signal: AbortSignal) {
   );
   if (!response.ok) throw await readError(response);
   return werkRecipeSchema.parse(await response.json());
+}
+
+/** Kapazität je Produkt über alle Werke in Betrieb, `GET /api/werke/kapazitaet`. */
+export async function fetchCapacity(signal: AbortSignal) {
+  const response = await werke.kapazitaet.$get(
+    { query: {} },
+    { init: { signal } },
+  );
+  if (!response.ok) throw await readError(response);
+  return capacityResultSchema.parse(await response.json());
 }
