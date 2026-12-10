@@ -143,6 +143,7 @@ export const feedActivityCategorySchema = z.enum([
   "series",
   "group",
   "profile",
+  "werk",
 ]);
 
 export type FeedActivityCategory = z.infer<typeof feedActivityCategorySchema>;

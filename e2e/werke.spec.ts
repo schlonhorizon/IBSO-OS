@@ -193,3 +193,112 @@ test("Werksregister: Rezept pflegen, Lieferung mit Warnung anlegen, Verteilung a
   await expect(distribution.getByText("Überbucht")).toBeVisible();
   await expect(distribution.getByText("Rest frei")).toBeVisible();
 });
+
+async function apiJson(page: Page, path: string, data: object) {
+  const response = await page.request.post(path, { data });
+  expect(response.ok(), `${path}: ${response.status()}`).toBe(true);
+  return (await response.json()) as { id: number };
+}
+
+test("Werksregister: Kapazitätsansicht mit Filter, Suche, Detail und Schalter für geplante Werke", async ({
+  page,
+  isMobile,
+}) => {
+  const suffix = isMobile ? "Handy" : "Desktop";
+  const lieferant = `Kupferhütte ${suffix}`;
+  const empfaenger = `Drahtzieherei ${suffix}`;
+  const geplant = `Zukunftswerk ${suffix}`;
+  const product = "Desc_CopperIngot_C";
+  await loginAsGrill(page, isMobile);
+
+  // Lieferant erzeugt 100/min, der Empfänger bezieht 130/min: überbucht.
+  const from = await apiJson(page, "/api/werke", {
+    name: lieferant,
+    status: "in_betrieb",
+  });
+  const to = await apiJson(page, "/api/werke", {
+    name: empfaenger,
+    status: "in_betrieb",
+  });
+  const plan = await apiJson(page, "/api/werke", {
+    name: geplant,
+    status: "geplant",
+  });
+  await apiJson(page, `/api/werke/${from.id}/positionen`, {
+    kind: "output",
+    product,
+    rate: 100,
+  });
+  await apiJson(page, `/api/werke/${to.id}/lieferungen`, {
+    fromWerkId: from.id,
+    product,
+    rate: 130,
+  });
+  await apiJson(page, `/api/werke/${plan.id}/lieferungen`, {
+    fromWerkId: from.id,
+    product,
+    rate: 5,
+  });
+
+  await page.goto("/werke");
+  await page.getByRole("radio", { name: "Kapazität" }).click();
+  await expect(page).toHaveURL(/ansicht=kapazitaet/);
+  await expect(page.getByRole("group", { name: "Strombilanz" })).toBeVisible();
+
+  const table = page.getByRole("table", { name: "Kapazität je Produkt" });
+  const row = table.locator("tr", { hasText: "Kupferbarren" });
+  await expect(row).toHaveAttribute("data-status", "ueberbucht");
+  await expect(row.getByText("Überbucht")).toBeVisible();
+
+  // Filter und Suche.
+  await page.getByRole("radio", { name: "Nur freie" }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole("radio", { name: "Nur Probleme" }).click();
+  await expect(row).toBeVisible();
+  await page.getByRole("radio", { name: "Alle" }).click();
+  await page.getByLabel("Produkte durchsuchen").fill("kupferbarr");
+  await expect(row).toBeVisible();
+  await page.getByLabel("Produkte durchsuchen").fill("zzzz");
+  await expect(page.getByText("Keine Treffer")).toBeVisible();
+  await page.getByLabel("Produkte durchsuchen").fill("kupferbarr");
+
+  // Detail: Erzeuger und Bezieher.
+  await row.getByRole("button", { name: /Kupferbarren/ }).click();
+  const detail = table.locator("tr", { hasText: "Erzeugt von" });
+  await expect(detail.getByRole("link", { name: lieferant })).toBeVisible();
+  await expect(detail.getByRole("link", { name: empfaenger })).toBeVisible();
+  await expect(detail.getByRole("link", { name: geplant })).toHaveCount(0);
+
+  // Geplante Werke einrechnen: das geplante Werk taucht im geöffneten Detail auf.
+  await page.getByRole("button", { name: "Geplante Werke einrechnen" }).click();
+  await expect(page).toHaveURL(/geplant=1/);
+  await expect(detail.getByRole("link", { name: geplant })).toBeVisible();
+
+  // Kein horizontales Überlaufen der Seite (Handy): nur die Tabelle scrollt.
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("Werksliste: Archiv-Schalter überlappt nicht mit seinem Zustandstext", async ({
+  page,
+  isMobile,
+}) => {
+  await loginAsGrill(page, isMobile);
+  await page.goto("/werke");
+  const toggle = page.getByRole("button", {
+    name: "Archivierte Werke anzeigen",
+  });
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  const [label, state] = await Promise.all([
+    toggle.locator(":scope > span").first().boundingBox(),
+    toggle.locator(":scope > span").last().boundingBox(),
+  ]);
+  if (!label || !state) throw new Error("Schalter nicht messbar");
+  expect(label.x + label.width).toBeLessThanOrEqual(state.x + 1);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/archiv=1/);
+});

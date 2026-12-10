@@ -25,6 +25,7 @@ export const manifest = {
     },
 
     "norm.created": rewardForEvent,
+    "werk.commissioned": rewardForEvent,
     "feed.post_created"(event, db) {
       rewardForEvent(event, db);
       processPostTransfer(event, db);

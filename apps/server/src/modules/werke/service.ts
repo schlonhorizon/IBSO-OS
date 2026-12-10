@@ -11,7 +11,7 @@ import {
 } from "@ibso/shared";
 import { and, asc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import type { AppDatabase } from "../../db/client.ts";
-import { profiles } from "../../db/schema.ts";
+import { events, profiles } from "../../db/schema.ts";
 import { werke } from "./schema.ts";
 
 export class WerkeError extends Error {
@@ -188,6 +188,36 @@ export function updateWerk(db: AppDatabase, id: number, input: WerkOutput) {
     .returning()
     .get();
   return toWerk(row, profileNames(db));
+}
+
+/**
+ * Wurde das Werk schon einmal amtlich in Betrieb genommen? Maßgeblich ist das
+ * Ereignisprotokoll: Auch eine vom Admin aus dem Feed gelöschte Meldung gilt
+ * (über den Audit-Eintrag `feed.activity_deleted`) weiter als erfolgt.
+ */
+export function wasCommissioned(db: AppDatabase, werkId: number) {
+  const direct = db
+    .select({ id: events.id })
+    .from(events)
+    .where(
+      and(
+        eq(events.type, "werk.commissioned"),
+        eq(events.subjectType, "werk"),
+        eq(events.subjectId, werkId),
+      ),
+    )
+    .get();
+  if (direct) return true;
+  return db
+    .select({ data: events.data })
+    .from(events)
+    .where(eq(events.type, "feed.activity_deleted"))
+    .all()
+    .some(
+      ({ data }) =>
+        data.deletedType === "werk.commissioned" &&
+        data.deletedSubjectId === werkId,
+    );
 }
 
 export function setArchived(db: AppDatabase, id: number, archived: boolean) {

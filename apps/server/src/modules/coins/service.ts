@@ -78,7 +78,7 @@ function lookupProfile(db: LedgerReader, slug: string) {
 function totals() {
   return {
     balance: sql<number>`${coinRules.startingBalance} + coalesce(sum(${ledger.amount}), 0)`,
-    earned: sql<number>`coalesce(sum(case when ${ledger.kind} in ('norm', 'reply', 'reaction', 'tafel') then ${ledger.amount} else 0 end), 0)`,
+    earned: sql<number>`coalesce(sum(case when ${ledger.kind} in ('norm', 'werk', 'reply', 'reaction', 'tafel') then ${ledger.amount} else 0 end), 0)`,
   };
 }
 
@@ -116,6 +116,20 @@ export function rewardForEvent(event: StoredEvent, db: AppDatabase) {
     return;
   }
 
+  if (type === "werk.commissioned") {
+    // Gutschrift geht an den Verantwortlichen; ohne ihn gibt es keine Buchung.
+    const responsibleId = data.responsibleId;
+    if (typeof responsibleId !== "number") return;
+    const name = typeof data.name === "string" ? ` · ${data.name}` : "";
+    reward(
+      responsibleId,
+      "werk",
+      `Werk in Betrieb genommen${name}`,
+      `werk:${subjectId}`,
+    );
+    return;
+  }
+
   const isReply =
     type === "feed.post_created" && typeof data.parentId === "number";
   const isReaction = type === "feed.reacted" && data.active === true;
@@ -150,7 +164,7 @@ export function rewardForEvent(event: StoredEvent, db: AppDatabase) {
 
   function reward(
     profileId: number,
-    kind: "norm" | "reply" | "reaction",
+    kind: "norm" | "werk" | "reply" | "reaction",
     memo: string,
     rewardKey: string,
   ) {

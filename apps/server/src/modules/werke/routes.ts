@@ -1,4 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
+import type { Werk, WerkStatus } from "@ibso/shared";
 import {
   werkCapacityQuerySchema,
   werkDeliveryInputSchema,
@@ -31,6 +32,7 @@ import {
   storeImage,
   updateWerk,
   WerkeError,
+  wasCommissioned,
 } from "./service.ts";
 
 // Etwas Luft für die multipart-Hülle; die eigentliche Grenze (5 MB) prüft der Service.
@@ -61,6 +63,29 @@ function validation<T extends { success: boolean }>(
       400,
     );
   }
+}
+
+/**
+ * Löst die Inbetriebnahme genau einmal pro Werk aus: nur beim Wechsel auf
+ * „In Betrieb“ und nur, wenn das Protokoll noch keine Inbetriebnahme kennt.
+ * Prüfung und Speichern laufen ohne Unterbrechung (kein `await` dazwischen).
+ */
+function announceCommissioning(
+  c: Context<AppEnv>,
+  werk: Werk,
+  previous: WerkStatus | null,
+) {
+  if (werk.status !== "in_betrieb" || previous === "in_betrieb") return;
+  if (wasCommissioned(c.var.db, werk.id)) return;
+  c.var.emit("werk.commissioned", {
+    actorId: c.var.profile.id,
+    subjectType: "werk",
+    subjectId: werk.id,
+    data: {
+      name: werk.name,
+      responsibleId: werk.responsible?.id ?? null,
+    },
+  });
 }
 
 function parseId(c: Context<AppEnv>) {
@@ -102,6 +127,7 @@ export const router = new Hono<AppEnv>()
         subjectId: werk.id,
         data: { name: werk.name, status: werk.status },
       });
+      announceCommissioning(c, werk, null);
       return c.json(werk, 201);
     } catch (error) {
       return handleError(c, error);
@@ -124,7 +150,10 @@ export const router = new Hono<AppEnv>()
   })
   .put("/:id", zValidator("json", werkInputSchema, validation), async (c) => {
     try {
-      const werk = updateWerk(c.var.db, parseId(c), c.req.valid("json"));
+      const id = parseId(c);
+      const previous = getWerk(c.var.db, id).status;
+      const werk = updateWerk(c.var.db, id, c.req.valid("json"));
+      announceCommissioning(c, werk, previous);
       await c.var.emit("werk.updated", {
         actorId: c.var.profile.id,
         subjectType: "werk",

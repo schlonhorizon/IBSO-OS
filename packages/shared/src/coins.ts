@@ -1,10 +1,14 @@
 import { z } from "zod";
 import { tafelDesignSchema, tafelTextSchema } from "./tafeln.ts";
 
+/** Belohnung fürs Anlegen einer Norm; die Inbetriebnahme eines Werks zahlt dasselbe. */
+const normReward = 30;
+
 export const coinRules = {
   startingBalance: 0,
   reward: {
-    norm: 30,
+    norm: normReward,
+    werk: normReward,
     reply: 3,
     reaction: 1,
     tafel: 1,
@@ -266,6 +270,7 @@ export const visibilitySchema = z.object({
 
 export const coinEntryKinds = [
   "norm",
+  "werk",
   "reply",
   "reaction",
   "tafel",

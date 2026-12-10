@@ -293,6 +293,32 @@ describe("Rezept-API", () => {
     });
   });
 
+  it("nennt je Produkt Erzeuger und Bezieher, geplante Werke nur auf Wunsch", async () => {
+    const request = await login();
+    const beton = await werk(request, "Betonwerk");
+    const stahl = await werk(request, "Stahlwerk");
+    const neu = await werk(request, "Neues Werk", "geplant");
+    await output(request, beton, BETON, 480, { reserve: 40 });
+    await deliver(request, stahl, beton, BETON, 160);
+    await deliver(request, neu, beton, BETON, 90);
+
+    const standard = betonOf(await capacity(request));
+    expect(standard).toMatchObject({
+      producers: [
+        { werk: { id: beton, name: "Betonwerk" }, rate: 480, reserve: 40 },
+      ],
+      deliveries: [
+        {
+          from: { id: beton },
+          to: { id: stahl, name: "Stahlwerk" },
+          rate: 160,
+        },
+      ],
+    });
+    const mitPlan = betonOf(await capacity(request, "?includePlanned=true"));
+    expect(mitPlan?.deliveries).toHaveLength(2);
+  });
+
   it("Beispiel: Reserve 200 bei Beton, Lieferung 300 → Reserve-Warnung", async () => {
     const request = await login();
     const beton = await werk(request, "Betonwerk");

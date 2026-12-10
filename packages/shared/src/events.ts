@@ -23,6 +23,7 @@ export type EventType =
   | "feed.reacted"
   | "werk.created"
   | "werk.updated"
+  | "werk.commissioned"
   | "werk.archived"
   | "werk.restored"
   | "werk.image_set"

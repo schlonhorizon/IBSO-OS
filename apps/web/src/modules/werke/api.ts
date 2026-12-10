@@ -1,5 +1,6 @@
 import type { AppType } from "@ibso/server";
 import {
+  capacityResultSchema,
   type Werk,
   type WerkDeliveryInput,
   type WerkInput,
@@ -27,6 +28,8 @@ export const werkeKeys = {
   list: (query: WerkListQuery) => ["werke", "liste", query] as const,
   detail: (id: number) => ["werke", "werk", id] as const,
   recipe: (id: number) => ["werke", "rezept", id] as const,
+  capacity: (includePlanned: boolean) =>
+    ["werke", "kapazitaet", includePlanned] as const,
 };
 
 async function readError(response: Pick<Response, "json" | "status">) {
@@ -66,6 +69,21 @@ export function useWerkeQuery(query: WerkListQuery) {
   return useQuery({
     queryKey: werkeKeys.list(query),
     queryFn: ({ signal }) => fetchList(query, signal),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCapacityQuery(includePlanned: boolean) {
+  return useQuery({
+    queryKey: werkeKeys.capacity(includePlanned),
+    queryFn: async ({ signal }) => {
+      const response = await werke.kapazitaet.$get(
+        { query: { includePlanned: includePlanned ? "true" : "false" } },
+        { init: { signal } },
+      );
+      if (!response.ok) throw await readError(response);
+      return capacityResultSchema.parse(await response.json());
+    },
     placeholderData: keepPreviousData,
   });
 }

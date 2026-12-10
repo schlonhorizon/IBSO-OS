@@ -29,6 +29,7 @@ export function createEventEmitter(
     if (
       type === "admin.reset_requested" ||
       type === "feed.post_created" ||
+      type === "werk.commissioned" ||
       type === "spielstand.save_uploaded" ||
       type === "spielstand.save_deleted"
     ) {
