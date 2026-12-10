@@ -100,6 +100,13 @@ export function buildHubWidgets(
     .map(({ order: _order, index: _index, ...widget }) => widget);
 }
 
+/** Der Hero der Startseite: genau einer, der erste angemeldete in Modulreihenfolge. */
+export function pickHubHero(
+  modules: readonly WebModule[],
+): ComponentType | undefined {
+  return modules.find((module) => module.hub?.hero)?.hub?.hero;
+}
+
 const reportDateFormat = new Intl.DateTimeFormat("de-DE", {
   day: "numeric",
   month: "long",
@@ -136,6 +143,17 @@ function WidgetFrame({
         }
       >
         {children}
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
+function HeroFrame({ hero: Hero }: { hero: ComponentType }) {
+  // Fällt der Kopf aus, bleibt der Rest des Hubs ohne Lücke stehen.
+  return (
+    <ErrorBoundary fallback={() => null}>
+      <Suspense fallback={null}>
+        <Hero />
       </Suspense>
     </ErrorBoundary>
   );
@@ -191,9 +209,11 @@ export function Hub({ modules = registeredModules, now }: HubProps) {
 
   const tiles = useMemo(() => buildHubTiles(modules), [modules]);
   const widgets = useMemo(() => buildHubWidgets(modules), [modules]);
+  const Hero = useMemo(() => pickHubHero(modules), [modules]);
 
   return (
     <div className="space-y-8">
+      {Hero && <HeroFrame hero={Hero} />}
       <section className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
         <div className="min-w-0 space-y-3">
           <p className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">

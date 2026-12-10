@@ -7,7 +7,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WebModule } from "../modules";
 import { sessionQueryKey } from "./auth/gate";
-import { buildHubTiles, buildHubWidgets, Hub } from "./hub";
+import { buildHubTiles, buildHubWidgets, Hub, pickHubHero } from "./hub";
 
 vi.mock("./mainframe-status", () => ({
   MainframeStatusLine: () => <div data-slot="mainframe-line" />,
@@ -21,6 +21,18 @@ function Metric() {
 
 function Widget() {
   return <p>Werkslage: alles ruhig.</p>;
+}
+
+function HeroA() {
+  return <section data-testid="hero-a">Kopf A</section>;
+}
+
+function HeroB() {
+  return <section data-testid="hero-b">Kopf B</section>;
+}
+
+function ThrowingHero(): never {
+  throw new Error("Kopf kaputt");
 }
 
 function ThrowingWidget(): never {
@@ -242,6 +254,39 @@ describe("Hub", () => {
     const tile = container.querySelector('a[data-hub-tile="gamma"]');
     expect(tile?.getAttribute("href")).toBe("/gamma");
     expect(tile?.textContent).toContain("Kennzahl nicht verfügbar");
+  });
+
+  it("rendert genau einen Hero ganz oben, über dem Lagebericht", () => {
+    const modules = [
+      mod("alpha", "Alpha", { hub: { hero: HeroA } }),
+      mod("beta", "Beta", { hub: { hero: HeroB } }),
+    ];
+    expect(pickHubHero(modules)).toBe(HeroA);
+    expect(pickHubHero([mod("x", "X")])).toBeUndefined();
+    render(modules);
+
+    expect(container.querySelectorAll('[data-testid^="hero-"]')).toHaveLength(
+      1,
+    );
+    const hero = container.querySelector('[data-testid="hero-a"]');
+    const h1 = container.querySelector("h1");
+    expect(hero).not.toBeNull();
+    expect(
+      hero?.compareDocumentPosition(h1 as Node) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("zeigt ohne Hero keinen Kopf und lässt den Hub bei werfendem Hero stehen", () => {
+    render([mod("alpha", "Alpha")]);
+    expect(container.querySelector("[data-testid^='hero-']")).toBeNull();
+    expect(container.querySelector("h1")).not.toBeNull();
+    document.body.innerHTML = "";
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    render([mod("alpha", "Alpha", { hub: { hero: ThrowingHero } })]);
+    expect(container.querySelector("h1")).not.toBeNull();
+    expect(container.querySelectorAll("a[data-hub-tile]")).toHaveLength(1);
   });
 
   it("versucht ein Widget nach „Widget neu laden“ erneut", () => {

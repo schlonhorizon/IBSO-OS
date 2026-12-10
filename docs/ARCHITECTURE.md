@@ -107,7 +107,7 @@ Ein Modul besteht aus:
 - **Server-Manifest** `apps/server/src/modules/<id>/index.ts`: `id`, Hono-Router (wird unter `/api/<id>` eingehängt), Ereignis-Abonnements, optionaler `seed`-Hook (`seed?: (db) => void`, wird beim Datenbankstart nach den Migrationen ausgeführt und muss selbst idempotent und einmalig abgesichert sein).
 - **Web-Manifest** `apps/web/src/modules/<id>/index.ts`: `id`, `title`, `icon`, Routen, optional Menüeintrag über `nav: { label, order, to?, end?, accent? }` oder `menu: { label, order }` (optional mit eigener Menükopf-Komponente `menuComponent`) oder mehrere Einträge über `menuItems: [{ to?, label, order, end?, accent?, position?, icon?, items? }]`. Ein Eintrag mit `items: [{ to, label, end?, icon? }]` wird als Dropdown-Gruppe gerendert; `group: "<id>"` (an `nav`, `menu` oder einem `menuItems`-Eintrag) fasst alle Einträge mit gleicher Id zu einem Dropdown am Ende der linken Reihe zusammen (Beschriftung aus `NAV_GROUP_LABELS` in `core/shell.tsx`, derzeit `members` = „Mitglieder“ mit Team, Rangliste, Shop; `core` kennt keine Modul-Pfade); `nav.logo` setzt ein kleines dekoratives Symbol vor die Beschriftung (Feed: `ui/feed-logo.tsx`); `position: "right"` pinnt einen Eintrag rechts in die Menüleiste (und hält ihn auch auf dem Handy sichtbar). Ein Modul kann sein `shell.headerControl` mit `headerControlAlwaysVisible: true` auf allen Bildschirmgrößen in der Systemleiste halten. Diesen Slot nutzt die Coin-Anzeige für Kontostand und Dienstzeitfortschritt. Die Shell sortiert alle Einträge nach `order` und nutzt dieselben Manifeste für die Hauptnavigation in der Kopfleiste sowie die App-Übersicht (Kacheln mit `icon` und Name, Untereinträge aus `items` abgeflacht). System-Links wie „Bausteine“ (`/ui`) stehen im Footer.
 - **Anlege-Einträge** (optional) `create: [{ label, to, order, icon? }]` im Web-Manifest füllen das Menü „+ Neu“ in der Kopfzeile (`core/create-menu.tsx`, sortiert nach `order`; derzeit Norm 10, Plan 20, Werk 30, Beitrag 40). Das Ziel ist die Seite des Moduls mit `?neu=1`; die Seite wertet den Parameter mit `useCreateIntent` (`core/create-intent.ts`) aus und entfernt ihn danach aus der Adresse (Normen: Generator frisch, Planer: leerer Rechner, Werke: Anlege-Dialog, Feed: Eingabefeld fokussiert). Der Kern kennt keine Modulpfade.
-- **Hub-Beitrag** (optional) `hub: { widget?, widgetOrder?, widgetSize?, tileMetric? }` im Web-Manifest, siehe „Startseite (Hub)“.
+- **Hub-Beitrag** (optional) `hub: { hero?, widget?, widgetOrder?, widgetSize?, tileMetric? }` im Web-Manifest, siehe „Startseite (Hub)“.
 - **Schemas** in `packages/shared/src/<id>.ts`.
 
 Die Shell registriert alle Manifeste aus einer zentralen Liste (`modules.ts` in Web und Server). Ein neues Modul = neuer Ordner + ein Eintrag in dieser Liste.
@@ -125,6 +125,7 @@ Module melden sich über das optionale Manifest-Feld an, der Kern kennt keine Mo
 
 ```ts
 hub?: {
+  hero?: ComponentType;          // Kopf über dem ganzen Hub (volle Breite, genau einer)
   widget?: ComponentType;        // Panel im Raster unter den Kacheln (darf lazy sein)
   widgetOrder?: number;          // aufsteigend sortiert, Standard 100
   widgetSize?: "normal" | "wide"; // „wide“ belegt auf breiten Bildschirmen die ganze Zeile
@@ -132,9 +133,11 @@ hub?: {
 }
 ```
 
+- Der Kern rendert genau einen `hero` (den ersten angemeldeten in der Modulreihenfolge) in voller Breite über Lagebericht und Kacheln (`pickHubHero`, eigene Suspense- und Error-Boundary: fällt der Kopf aus, bleibt der Hub ohne Lücke stehen). Das Modul `normen` meldet dort den Video-Kopf (`modules/normen/components/hero.tsx`: Video, Poster, Foto-Rückfall, Abdunklung, `prefers-reduced-motion` und Video-Fehler zeigen das Standbild) mit den Knöpfen „+ Neue Norm“ (`/neu`) und „+ Neue Hauptgruppe“ (`/normen?hauptgruppe=neu`). Die Normtafel wertet `hauptgruppe=neu` aus, öffnet den Dialog und entfernt den Parameter aus der Adresse; `/normen` selbst zeigt nur eine schlichte Kopfzeile ohne Video.
 - Widgets und Kennzahlen sind Komponenten ohne Props. Sie holen ihre Daten selbst über die HTTP-API ihres Moduls (TanStack Query) und bauen ihre Oberfläche aus `ui` und Tokens.
 - Jedes Widget und jede Kennzahl hat eigenen Ladezustand (`Suspense`, „<Modul> wird geladen …“) und eine eigene Error-Boundary: Wirft ein Widget, zeigt nur dessen Platz „Widget nicht verfügbar“ mit „Widget neu laden“, der Rest des Hubs bleibt. Eine fehlerhafte Kennzahl zeigt „Kennzahl nicht verfügbar“, die Kachel bleibt ein Link.
 - Ohne angemeldete Widgets entfällt der Bereich „Meldungen der Apps“ ganz. Module ohne Navigationseintrag bekommen keine Kachel.
+- Das Modul `normen` meldet außerdem Widget (fünf zuletzt angelegte Normen mit Kennung, Titel, Datum und Link; „Norm des Tages“: aus der Tageszahl des lokalen Kalendertags und der nach ID sortierten Normliste abgeleitet, also für alle am selben Tag gleich) und Kachel-Kennzahl (Anzahl Normen) an, Daten aus `/api/normen/norms`.
 - Das Modul `coins` meldet Widget (Kontostand, Mini-Rangliste nach verdienten Coins, eigenes Profil hervorgehoben, Links auf Rangliste und Shop) und Kachel-Kennzahl (eigener Kontostand) an. Die Mechanik ist in `core/hub.test.tsx` mit Testmanifesten (Widget, Kennzahl, werfendes Widget, träges Widget) abgesichert.
 - Das Modul `werke` meldet Widget (überbuchte Produkte und Reserve-Eingriffe mit Warnfarbe, die drei größten freien Kapazitäten, Strombilanz erzeugt/verbraucht/frei, ohne Probleme „Keine Engpässe gemeldet.“, Link auf die Kapazitätsansicht) und Kachel-Kennzahl („<n> in Betrieb“) an. Daten: `GET /api/werke/kapazitaet` (ohne geplante Werke, wie die Ansicht) und die Werkeliste; `werke/hub.test.tsx` vergleicht die Werte mit der Kapazitätsansicht.
 

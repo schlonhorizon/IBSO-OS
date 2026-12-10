@@ -64,6 +64,12 @@ export type HubWidgetSize = "normal" | "wide";
  * hier anmelden; Pfade und Inhalte kennt er nicht.
  */
 export interface ModuleHub {
+  /**
+   * Kopfbereich über der ganzen Startseite (volle Breite, über Lagebericht und
+   * Kacheln). Der Kern rendert genau einen: den ersten angemeldeten in der
+   * Modulreihenfolge. Eigener Ladezustand und Fehlerrahmen.
+   */
+  hero?: ComponentType;
   /** Panel im Raster unter den App-Kacheln. Eigener Ladezustand und Fehlerrahmen je Widget. */
   widget?: ComponentType;
   /** Position im Widget-Raster (aufsteigend, Standard 100). */
