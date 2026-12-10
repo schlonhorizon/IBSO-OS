@@ -97,3 +97,93 @@ test("Werksregister: Werk mit Titelbild anlegen, in Kacheln und Tabelle ansehen,
   await page.goto(`/werke?q=${encodeURIComponent(name)}`);
   await expect(page.getByText("Keine Treffer")).toBeVisible();
 });
+
+async function createWerk(page: Page, name: string) {
+  await page.goto("/werke");
+  await page.getByRole("button", { name: "Werk eintragen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Werk eintragen" });
+  await dialog.getByLabel("Name").fill(name);
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/werke\/\d+$/);
+}
+
+async function pickProduct(dialog: Locator, page: Page, product: string) {
+  await dialog.getByRole("combobox", { name: /Produkt/ }).click();
+  await page.getByRole("option", { name: product, exact: true }).click();
+}
+
+test("Werksregister: Rezept pflegen, Lieferung mit Warnung anlegen, Verteilung ansehen", async ({
+  page,
+  isMobile,
+}) => {
+  const suffix = isMobile ? "Handy" : "Desktop";
+  const lieferant = `Betonwerk ${suffix}`;
+  const empfaenger = `Stahlwerk ${suffix}`;
+  await loginAsGrill(page, isMobile);
+
+  // Lieferant: Rohstoff anlegen, ändern, entfernen; Ausgang mit Reserve; Strom.
+  await createWerk(page, lieferant);
+  await page.getByRole("button", { name: "Rohstoff hinzufügen" }).click();
+  let dialog = page.getByRole("dialog", {
+    name: "Rohstoff-Eingang hinzufügen",
+  });
+  await pickProduct(dialog, page, "Kalkstein");
+  await dialog.getByLabel(/Menge pro Minute/).fill("120");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("120 Stück/min")).toBeVisible();
+
+  await page.getByRole("button", { name: "Kalkstein ändern" }).click();
+  dialog = page.getByRole("dialog", { name: "Rohstoff-Eingang ändern" });
+  await dialog.getByLabel(/Menge pro Minute/).fill("90");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("90 Stück/min")).toBeVisible();
+  await page.getByRole("button", { name: "Kalkstein entfernen" }).click();
+  await expect(
+    page.getByText("Keine Rohstoff-Eingänge eingetragen."),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Ausgang hinzufügen" }).click();
+  dialog = page.getByRole("dialog", { name: "Ausgang hinzufügen" });
+  await pickProduct(dialog, page, "Beton");
+  await dialog.getByLabel(/Menge pro Minute/).fill("480");
+  await dialog.getByLabel(/Reserve pro Minute/).fill("200");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("480 Stück/min").first()).toBeVisible();
+  await expect(page.getByText("Reserve 200 Stück/min")).toBeVisible();
+
+  await page.getByRole("button", { name: "Strom ändern" }).click();
+  dialog = page.getByRole("dialog", { name: "Strom ändern" });
+  await dialog.getByLabel("Verbrauch (MW)").fill("12");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("12 MW")).toBeVisible();
+
+  // Empfänger: Lieferung greift in die Reserve, dann überbucht.
+  await createWerk(page, empfaenger);
+  await page.getByRole("button", { name: "Lieferung anlegen" }).click();
+  dialog = page.getByRole("dialog", { name: "Lieferung anlegen" });
+  await dialog.getByRole("combobox", { name: /Lieferndes Werk/ }).click();
+  await page.getByRole("option", { name: lieferant, exact: true }).click();
+  await pickProduct(dialog, page, "Beton");
+  await dialog.getByLabel(/Menge pro Minute/).fill("300");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Warnung: Reserve")).toBeVisible();
+  await expect(page.getByText("300 Stück/min")).toBeVisible();
+
+  await page
+    .getByRole("button", { name: `Beton von ${lieferant} ändern` })
+    .click();
+  dialog = page.getByRole("dialog", { name: "Lieferung ändern" });
+  await dialog.getByLabel(/Menge pro Minute/).fill("600");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Warnung: Überbucht")).toBeVisible();
+
+  // Der Lieferant zeigt die Verteilung samt Status.
+  await page.getByRole("link", { name: lieferant }).first().click();
+  const distribution = page.getByRole("region", { name: "Verteilung" });
+  await expect(
+    distribution.getByRole("link", { name: empfaenger }),
+  ).toBeVisible();
+  await expect(distribution.getByText("Überbucht")).toBeVisible();
+  await expect(distribution.getByText("Rest frei")).toBeVisible();
+});

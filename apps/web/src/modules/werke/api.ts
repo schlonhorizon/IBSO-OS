@@ -1,8 +1,14 @@
 import type { AppType } from "@ibso/server";
 import {
   type Werk,
+  type WerkDeliveryInput,
   type WerkInput,
   type WerkListQuery,
+  type WerkPositionInput,
+  type WerkPositionUpdate,
+  type WerkPowerInput,
+  werkDeliverySavedSchema,
+  werkRecipeSchema,
   werkSchema,
 } from "@ibso/shared";
 import {
@@ -20,6 +26,7 @@ export const werkeKeys = {
   all: ["werke"] as const,
   list: (query: WerkListQuery) => ["werke", "liste", query] as const,
   detail: (id: number) => ["werke", "werk", id] as const,
+  recipe: (id: number) => ["werke", "rezept", id] as const,
 };
 
 async function readError(response: Pick<Response, "json" | "status">) {
@@ -149,5 +156,118 @@ export function useProfileOptionsQuery() {
       return (await response.json()).map(({ id, name }) => ({ id, name }));
     },
     staleTime: 60_000,
+  });
+}
+
+async function fetchRecipe(id: number, signal?: AbortSignal) {
+  const response = await werke[":id"].rezept.$get(
+    { param: { id: String(id) } },
+    { init: { signal } },
+  );
+  if (!response.ok) throw await readError(response);
+  return werkRecipeSchema.parse(await response.json());
+}
+
+export function useRecipeQuery(id: number) {
+  return useQuery({
+    queryKey: werkeKeys.recipe(id),
+    queryFn: ({ signal }) => fetchRecipe(id, signal),
+    enabled: Number.isInteger(id) && id > 0,
+  });
+}
+
+/** Rezept und Verteilung ändern sich mit jeder Lieferung: alles neu laden. */
+function useRecipeInvalidation() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: werkeKeys.all });
+}
+
+export function useSavePositionMutation(werkId: number) {
+  const invalidate = useRecipeInvalidation();
+  const param = { id: String(werkId) };
+  return useMutation({
+    mutationFn: async (variables: {
+      positionId?: number;
+      input: WerkPositionInput | WerkPositionUpdate;
+    }) => {
+      const response =
+        variables.positionId === undefined
+          ? await werke[":id"].positionen.$post({
+              param,
+              json: variables.input as WerkPositionInput,
+            })
+          : await werke[":id"].positionen[":pid"].$put({
+              param: { ...param, pid: String(variables.positionId) },
+              json: variables.input as WerkPositionUpdate,
+            });
+      if (!response.ok) throw await readError(response);
+      return werkRecipeSchema.parse(await response.json());
+    },
+    onSettled: invalidate,
+  });
+}
+
+export function useDeletePositionMutation(werkId: number) {
+  const invalidate = useRecipeInvalidation();
+  return useMutation({
+    mutationFn: async (positionId: number) => {
+      const response = await werke[":id"].positionen[":pid"].$delete({
+        param: { id: String(werkId), pid: String(positionId) },
+      });
+      if (!response.ok) throw await readError(response);
+    },
+    onSettled: invalidate,
+  });
+}
+
+export function useSavePowerMutation(werkId: number) {
+  const invalidate = useRecipeInvalidation();
+  return useMutation({
+    mutationFn: async (input: WerkPowerInput) => {
+      const response = await werke[":id"].strom.$put({
+        param: { id: String(werkId) },
+        json: input,
+      });
+      if (!response.ok) throw await readError(response);
+    },
+    onSettled: invalidate,
+  });
+}
+
+export function useSaveDeliveryMutation(werkId: number) {
+  const invalidate = useRecipeInvalidation();
+  return useMutation({
+    mutationFn: async (variables: {
+      deliveryId?: number;
+      input: WerkDeliveryInput;
+    }) => {
+      const param = { id: String(werkId) };
+      const response =
+        variables.deliveryId === undefined
+          ? await werke[":id"].lieferungen.$post({
+              param,
+              json: variables.input,
+            })
+          : await werke[":id"].lieferungen[":lid"].$put({
+              param: { ...param, lid: String(variables.deliveryId) },
+              json: variables.input,
+            });
+      if (!response.ok) throw await readError(response);
+      return werkDeliverySavedSchema.parse(await response.json());
+    },
+    onSettled: invalidate,
+  });
+}
+
+export function useDeleteDeliveryMutation(werkId: number) {
+  const invalidate = useRecipeInvalidation();
+  return useMutation({
+    mutationFn: async (deliveryId: number) => {
+      const response = await werke[":id"].lieferungen[":lid"].$delete({
+        param: { id: String(werkId), lid: String(deliveryId) },
+      });
+      if (!response.ok) throw await readError(response);
+    },
+    onSettled: invalidate,
   });
 }
