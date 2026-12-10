@@ -38,6 +38,19 @@ const dateFormat = new Intl.DateTimeFormat("de-DE", {
   timeStyle: "short",
 });
 
+/** Reihenfolge der Rangliste; auch vom Hub-Widget genutzt. */
+export function sortRanking(ranking: Board["ranking"], sortBy: SortMode) {
+  return [...ranking].sort((a, b) =>
+    sortBy === "earned"
+      ? b.earned - a.earned ||
+        b.balance - a.balance ||
+        a.name.localeCompare(b.name, "de")
+      : b.balance - a.balance ||
+        b.earned - a.earned ||
+        a.name.localeCompare(b.name, "de"),
+  );
+}
+
 function cosmeticMap(cosmetics: Board["cosmetics"]) {
   const frames = new Map<string, string>();
   const colors = new Map<string, string>();
@@ -61,18 +74,10 @@ export function BoardPage() {
     refetchInterval: 60_000,
   });
 
-  const sortedRanking = useMemo(() => {
-    if (!board.data) return [];
-    return [...board.data.ranking].sort((a, b) =>
-      sortBy === "earned"
-        ? b.earned - a.earned ||
-          b.balance - a.balance ||
-          a.name.localeCompare(b.name, "de")
-        : b.balance - a.balance ||
-          b.earned - a.earned ||
-          a.name.localeCompare(b.name, "de"),
-    );
-  }, [board.data, sortBy]);
+  const sortedRanking = useMemo(
+    () => (board.data ? sortRanking(board.data.ranking, sortBy) : []),
+    [board.data, sortBy],
+  );
 
   const cosmetics = useMemo(
     () => (board.data ? cosmeticMap(board.data.cosmetics) : null),

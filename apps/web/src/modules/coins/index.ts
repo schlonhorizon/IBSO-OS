@@ -2,6 +2,7 @@ import "./coins.css";
 import { Coins, ShoppingBag, Trophy } from "lucide-react";
 import type { WebModule } from "../../modules";
 import { BoardPage } from "./board";
+import { CoinsHubWidget, CoinsTileMetric } from "./hub";
 import { PrintDocumentPage } from "./print";
 import { CoinHeaderControl, CoinsProvider } from "./runtime";
 import { ShopPage } from "./shop";
@@ -31,6 +32,11 @@ export const manifest: WebModule = {
       group: "members",
     },
   ],
+  hub: {
+    widget: CoinsHubWidget,
+    widgetOrder: 20,
+    tileMetric: CoinsTileMetric,
+  },
   shell: {
     Provider: CoinsProvider,
     headerControl: CoinHeaderControl,

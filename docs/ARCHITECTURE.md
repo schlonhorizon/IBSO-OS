@@ -134,7 +134,7 @@ hub?: {
 - Widgets und Kennzahlen sind Komponenten ohne Props. Sie holen ihre Daten selbst über die HTTP-API ihres Moduls (TanStack Query) und bauen ihre Oberfläche aus `ui` und Tokens.
 - Jedes Widget und jede Kennzahl hat eigenen Ladezustand (`Suspense`, „<Modul> wird geladen …“) und eine eigene Error-Boundary: Wirft ein Widget, zeigt nur dessen Platz „Widget nicht verfügbar“ mit „Widget neu laden“, der Rest des Hubs bleibt. Eine fehlerhafte Kennzahl zeigt „Kennzahl nicht verfügbar“, die Kachel bleibt ein Link.
 - Ohne angemeldete Widgets entfällt der Bereich „Meldungen der Apps“ ganz. Module ohne Navigationseintrag bekommen keine Kachel.
-- Bisher meldet kein Modul ein Widget an; die Mechanik ist in `core/hub.test.tsx` mit Testmanifesten (Widget, Kennzahl, werfendes Widget, träges Widget) abgesichert.
+- Das Modul `coins` meldet Widget (Kontostand, Mini-Rangliste nach verdienten Coins, eigenes Profil hervorgehoben, Links auf Rangliste und Shop) und Kachel-Kennzahl (eigener Kontostand) an. Die Mechanik ist in `core/hub.test.tsx` mit Testmanifesten (Widget, Kennzahl, werfendes Widget, träges Widget) abgesichert.
 
 ### Spielstand und Fabrikplaner
 
