@@ -1,6 +1,7 @@
 import type { AppType } from "@ibso/server";
 import {
   type CreateFeedPostInput,
+  FEED_UNREAD_POLL_MS,
   type FeedActivityResponse,
   type FeedDeleteActivityResponse,
   type FeedDeletePostResponse,
@@ -10,6 +11,7 @@ import {
   type FeedReactionType,
   type FeedThread,
   type FeedToggleReactionResponse,
+  type FeedUnreadResponse,
   feedActivityResponseSchema,
   feedDeleteActivityResponseSchema,
   feedDeletePostResponseSchema,
@@ -18,6 +20,7 @@ import {
   feedPostsResponseSchema,
   feedThreadSchema,
   feedToggleReactionResponseSchema,
+  feedUnreadResponseSchema,
   type UpdateFeedPostInput,
 } from "@ibso/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -283,6 +286,42 @@ export function useToggleFeedReactionMutation() {
       toggleFeedReaction(id, type),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: feedKeys.all });
+    },
+  });
+}
+
+async function fetchFeedUnread(): Promise<FeedUnreadResponse> {
+  const response = await api.api.feed.unread.$get();
+  if (!response.ok) {
+    throw new Error("Ungelesene Beiträge konnten nicht geladen werden.");
+  }
+  return feedUnreadResponseSchema.parse(await response.json());
+}
+
+async function postFeedRead(): Promise<FeedUnreadResponse> {
+  const response = await api.api.feed.read.$post();
+  if (!response.ok) {
+    throw new Error("Lesestand konnte nicht gespeichert werden.");
+  }
+  return feedUnreadResponseSchema.parse(await response.json());
+}
+
+export const feedUnreadKey = ["feed", "unread"] as const;
+
+export function useFeedUnreadQuery() {
+  return useQuery({
+    queryKey: feedUnreadKey,
+    queryFn: fetchFeedUnread,
+    refetchInterval: FEED_UNREAD_POLL_MS,
+  });
+}
+
+export function useMarkFeedReadMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: postFeedRead,
+    onSuccess: (data) => {
+      queryClient.setQueryData(feedUnreadKey, data);
     },
   });
 }
