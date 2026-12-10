@@ -48,6 +48,7 @@ const ACTIVITY_EVENT_TYPES: readonly EventType[] = [
   "group.renamed",
   "profile.created",
   "profile.updated",
+  "werk.commissioned",
 ];
 
 function toFeedProfile(row: ProfileRow): FeedProfile {
@@ -749,6 +750,22 @@ function formatActivityEvent(
         targetLabel: name,
         targetPath: slug ? `/profil/${encodeURIComponent(slug)}` : "/team",
         actor,
+        createdAt: event.createdAt,
+      };
+    }
+
+    case "werk.commissioned": {
+      const name = readStringField(data, "name") ?? "Werk";
+      return {
+        id: event.id,
+        type: event.type,
+        category: "werk",
+        categoryLabel: "Werk",
+        summary: `Werk ${name} wurde amtlich in Betrieb genommen.`,
+        targetLabel: name,
+        targetPath:
+          event.subjectId !== null ? `/werke/${event.subjectId}` : "/werke",
+        actor: null,
         createdAt: event.createdAt,
       };
     }

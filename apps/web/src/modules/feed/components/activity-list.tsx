@@ -38,6 +38,8 @@ function categoryBadgeVariant(category: FeedActivityCategory): BadgeVariant {
       return "neutral";
     case "profile":
       return "draft";
+    case "werk":
+      return "valid";
   }
 }
 
