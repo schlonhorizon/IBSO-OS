@@ -54,7 +54,9 @@ test("Hub: Lagebericht, Begrüßung und App-Kacheln auf /, Klick führt zur App"
     }),
   ).toBeVisible();
   await expect(page.getByText("Guten Tag, Grill.")).toBeVisible();
-  await expect(page.getByLabel(/^MAINFRAME IBSO-01/).first()).toBeAttached();
+  await expect(page.locator('[data-slot="mainframe-line"]')).toContainText(
+    /^MAINFRAME IBSO-01 · /,
+  );
   // Der Hub gehört zu „/“, nicht mehr die Normtafel.
   await expect(
     page.getByRole("heading", { name: normtafelHeading }),

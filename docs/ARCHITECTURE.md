@@ -118,7 +118,7 @@ Regeln:
 
 ### Startseite (Hub)
 
-`/` gehört dem Kern (`core/hub.tsx`), kein Modul belegt diese Route. Der Hub zeigt oben „Lagebericht vom <Datum>“, die Begrüßung „Guten Tag, <Profilname>.“ und die Mainframe-Anzeige (dieselbe Komponente wie in der Kopfleiste), darunter eine Kachel je Modul mit Navigationseintrag (Icon, `title`, Link auf den ersten Navigationspunkt des Moduls, Reihenfolge wie in der Navigation, auf dem Handy zwei Spalten) und darunter das Widget-Raster. Das Normen-Board liegt deshalb unter `/normen` („Normtafel“); alte Lesezeichen auf `/` landen auf dem Hub.
+`/` gehört dem Kern (`core/hub.tsx`), kein Modul belegt diese Route. Der Hub zeigt oben „Lagebericht vom <Datum>“, die Begrüßung „Guten Tag, <Profilname>.“ und die Mainframe-Anzeige (`MainframeStatusLine`, dieselben Zustände und Texte wie die Anzeige in der Kopfleiste, aber ausgeschrieben und ohne zweite Landmark), darunter eine Kachel je Modul mit Navigationseintrag (Icon, `title`, Link auf den ersten Navigationspunkt des Moduls, Reihenfolge wie in der Navigation, auf dem Handy zwei Spalten) und darunter das Widget-Raster. Das Normen-Board liegt deshalb unter `/normen` („Normtafel“); alte Lesezeichen auf `/` landen auf dem Hub.
 
 Module melden sich über das optionale Manifest-Feld an, der Kern kennt keine Modul-Pfade und rendert nur, was angemeldet ist:
 

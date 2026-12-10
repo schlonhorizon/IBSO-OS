@@ -10,7 +10,7 @@ import { sessionQueryKey } from "./auth/gate";
 import { buildHubTiles, buildHubWidgets, Hub } from "./hub";
 
 vi.mock("./mainframe-status", () => ({
-  MainframeStatus: () => <aside aria-label="Mainframe-Verbindung" />,
+  MainframeStatusLine: () => <div data-slot="mainframe-line" />,
 }));
 
 const NOW = new Date(2026, 11, 10, 9, 30);
@@ -93,6 +93,39 @@ describe("Hub-Metadaten der Module", () => {
     );
   });
 
+  it("findet auch Module, die über Navigationsgruppen und Dropdowns eingehängt sind", () => {
+    const tiles = buildHubTiles([
+      mod("alpha", "Alpha", {
+        nav: undefined,
+        menuItems: [
+          {
+            label: "Alpha-System",
+            order: 1,
+            items: [
+              { to: "/alpha", label: "Übersicht" },
+              { to: "/alpha/liste", label: "Liste" },
+            ],
+          },
+        ],
+      }),
+      mod("beta", "Beta", {
+        nav: { label: "Beta", order: 2, group: "members" },
+      }),
+      mod("gamma", "Gamma", {
+        nav: undefined,
+        menuItems: [
+          { to: "/gamma/b", label: "B", order: 4, group: "members" },
+          { to: "/gamma/a", label: "A", order: 3, group: "members" },
+        ],
+      }),
+    ]);
+    expect(tiles.map((tile) => [tile.moduleId, tile.to])).toEqual([
+      ["alpha", "/alpha"],
+      ["beta", "/beta"],
+      ["gamma", "/gamma/a"],
+    ]);
+  });
+
   it("sortiert Widgets nach widgetOrder und merkt sich die Größe", () => {
     const widgets = buildHubWidgets(createModules());
     expect(widgets.map((w) => [w.moduleId, w.wide])).toEqual([
@@ -159,7 +192,7 @@ describe("Hub", () => {
     );
     expect(container.textContent).toContain("Guten Tag, Tom.");
     expect(
-      container.querySelector('[aria-label="Mainframe-Verbindung"]'),
+      container.querySelector('[data-slot="mainframe-line"]'),
     ).not.toBeNull();
 
     const tiles = Array.from(

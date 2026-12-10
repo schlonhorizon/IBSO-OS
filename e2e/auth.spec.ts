@@ -136,9 +136,7 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
   );
   expect((await page.request.get("/api/ping")).status()).toBe(200);
   await expect(
-    page.getByRole("heading", {
-      name: "Ein Standard für alles, was wir bauen.",
-    }),
+    page.getByRole("heading", { name: /^Lagebericht vom / }),
   ).toBeVisible();
 
   if (isMobile) {

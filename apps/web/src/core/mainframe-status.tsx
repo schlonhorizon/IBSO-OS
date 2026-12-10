@@ -94,6 +94,54 @@ function MainframeCircle({ status }: { status: MainframeState["status"] }) {
   );
 }
 
+function mainframeFrameClass(status: MainframeState["status"]): string {
+  return status === "disconnected"
+    ? "border-danger fx-glow-danger"
+    : status === "connected"
+      ? "border-line"
+      : "border-orange";
+}
+
+/**
+ * Mainframe-Anzeige als ausgeschriebene Zeile für Inhaltsseiten (Hub). Gleiche
+ * Zustände, Texte und Farben wie `MainframeStatus`, aber ohne Landmark: Die
+ * Kopfleiste behält die eine Anzeige „Mainframe-Verbindung“.
+ */
+export function MainframeStatusLine({
+  overrideState,
+  className,
+}: MainframeStatusProps) {
+  const live = useMainframeStatus(
+    undefined,
+    undefined,
+    overrideState === undefined,
+  );
+  const state = overrideState ?? live.state;
+
+  return (
+    <div
+      data-theme="dark"
+      data-slot="mainframe-line"
+      className={cn(
+        "flex max-w-full min-w-0 items-center gap-2.5 border-[length:var(--border-mid)] bg-black px-3 py-2 font-mono text-[11px] font-bold uppercase leading-tight tracking-[0.06em] tabular-nums",
+        mainframeFrameClass(state.status),
+        className,
+      )}
+    >
+      <MainframeCircle status={state.status} />
+      <output
+        aria-live="polite"
+        className={cn(
+          "min-w-0 wrap-anywhere",
+          state.status === "disconnected" ? "text-danger" : "text-white",
+        )}
+      >
+        {formatMainframeStatus(state)}
+      </output>
+    </div>
+  );
+}
+
 export function MainframeStatus({
   overrideState,
   className,
@@ -140,14 +188,9 @@ export function MainframeStatus({
     );
   }, []);
 
-  const isConnected = state.status === "connected";
   const isDisconnected = state.status === "disconnected";
 
-  const frameClass = isDisconnected
-    ? "border-danger fx-glow-danger"
-    : isConnected
-      ? "border-line"
-      : "border-orange";
+  const frameClass = mainframeFrameClass(state.status);
 
   function handleOpenChange(next: boolean) {
     if (!next) {

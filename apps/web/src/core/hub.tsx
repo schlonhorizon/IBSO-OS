@@ -20,8 +20,8 @@ import {
 import { fetchSession } from "./api";
 import { sessionQueryKey } from "./auth/gate";
 import { ErrorBoundary } from "./error-boundary";
-import { MainframeStatus } from "./mainframe-status";
-import { buildLauncherEntries, buildNavEntries } from "./shell";
+import { MainframeStatusLine } from "./mainframe-status";
+import { buildNavEntries } from "./shell";
 
 /** Standardposition eines Widgets, das keine `widgetOrder` angibt. */
 export const DEFAULT_WIDGET_ORDER = 100;
@@ -49,8 +49,19 @@ export function buildHubTiles(modules: readonly WebModule[]): HubTileData[] {
   const byId = new Map(modules.map((module) => [module.id, module]));
   const seen = new Set<string>();
   const tiles: HubTileData[] = [];
-  for (const entry of buildLauncherEntries(buildNavEntries(modules))) {
-    const module = entry.moduleId ? byId.get(entry.moduleId) : undefined;
+  const targets: Array<{ moduleId?: string; to: string }> = [];
+  // Gruppen (Dropdowns) tragen die Modul-Id nur an den Untereinträgen.
+  for (const entry of buildNavEntries(modules)) {
+    if (entry.items && entry.items.length > 0) {
+      for (const sub of entry.items) {
+        targets.push({ moduleId: sub.moduleId ?? entry.moduleId, to: sub.to });
+      }
+    } else if (entry.to) {
+      targets.push({ moduleId: entry.moduleId, to: entry.to });
+    }
+  }
+  for (const target of targets) {
+    const module = target.moduleId ? byId.get(target.moduleId) : undefined;
     if (!module || seen.has(module.id)) {
       continue;
     }
@@ -59,7 +70,7 @@ export function buildHubTiles(modules: readonly WebModule[]): HubTileData[] {
       moduleId: module.id,
       title: module.title,
       icon: module.icon,
-      to: entry.to,
+      to: target.to,
       metric: module.hub?.tileMetric,
     });
   }
@@ -198,7 +209,7 @@ export function Hub({ modules = registeredModules, now }: HubProps) {
             {name ? `Guten Tag, ${name}.` : "Guten Tag."}
           </p>
         </div>
-        <MainframeStatus />
+        <MainframeStatusLine />
       </section>
 
       <section aria-labelledby="hub-apps" className="space-y-3">

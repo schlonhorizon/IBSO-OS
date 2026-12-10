@@ -155,6 +155,11 @@ describe("App & Shell", () => {
 
     // „/“ gehört dem Hub: Kachel „Normen“ führt auf die Normtafel unter /normen.
     expect(html).toMatch(/<a data-hub-tile="normen"[^>]*href="\/normen"/);
+    for (const id of ["spielstand", "team", "coins", "planer", "werke"]) {
+      expect(html).toContain(`data-hub-tile="${id}"`);
+    }
+    expect(html).not.toContain('data-hub-tile="feed"');
+    expect(html).not.toContain('data-hub-tile="tafeln"');
     expect(renderApp(["/normen"])).toContain("Normtafel wird geladen");
     expect(renderApp(["/normen"])).not.toContain("Lagebericht vom");
   });
