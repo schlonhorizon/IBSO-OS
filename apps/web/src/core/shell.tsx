@@ -524,7 +524,8 @@ export function Shell({
         const totalAll =
           itemWidths.reduce((sum, width) => sum + width, 0) +
           gap * Math.max(0, itemWidths.length - 1);
-        if (totalAll <= leftAvailable) {
+        // „Alle Apps“ steht immer links vor den Einträgen und braucht ebenfalls Platz.
+        if (totalAll + gap + moreWidth <= leftAvailable) {
           setVisibleCount(leftEntries.length);
           return;
         }

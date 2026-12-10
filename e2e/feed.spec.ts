@@ -55,8 +55,8 @@ async function openFeed(page: Page, isMobile: boolean) {
     const constructionTrigger = nav.getByRole("button", {
       name: "Konstruktion",
     });
-    const newNormLink = nav.getByRole("link", {
-      name: "+ Neue Norm",
+    const newNormLink = nav.getByRole("button", {
+      name: "+ Neu",
       exact: true,
     });
     await expect(normenTrigger).toBeVisible();
