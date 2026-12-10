@@ -123,6 +123,10 @@ Das Archiv speichert jeden unterschiedlichen Hash und listet die Einträge nach 
 
 Upload, `spielstand.save_uploaded` und die Reaktion des Planers laufen synchron in einer SQLite-Transaktion. Der Planer übernimmt nur neuere Speicherzeitpunkte und hält seine eigene Snapshot-Kopie samt Archiv-ID in `planer_save_state`. `POST /api/planer/progress/reconcile` wendet diese Kopie erneut an. Beide Vorgänge ersetzen ausschließlich Spielstand-Fortschritt und erhalten manuelle Einstellungen. Ein Löschen im Archiv protokolliert `spielstand.save_deleted`. Die Planer-Kopie hat keinen Fremdschlüssel zum Archiv.
 
+### Fabrikplaner und Werksregister
+
+Der Planer kennt das Werksregister nur über dessen HTTP-API, es gibt keine Querimporte. `/planer?werk=<id>` öffnet den Planer im Werk-Kontext mit Hinweisleiste „Planung für Werk …“, `&plan=<planId>` lädt die angehängte Planung. „Im Werk speichern“ legt den Plan an (`POST /api/planer/plans`) oder ändert ihn (`PUT /api/planer/plans/:id`, nur Ersteller oder Verwaltung; bei fremden Plänen legt der Planer eine eigene Kopie an) und überträgt ihn danach per `PUT /api/werke/:id/plan`. Die Übersetzung steckt in `apps/web/src/modules/planer/werk-transfer.ts`: Stufen je Maschine, Rezept und Takt, Rohstoffe und vorhandene Inputs als Eingänge, die genutzte Menge der Werk-Eingänge als Lieferungen, Ausstoß und nicht weiterverwendete Nebenprodukte als Ausgänge, höchster Stromverbrauch der Spanne; die Stromerzeugung des Werks bleibt unverändert. Ohne Kontext hängt „An Werk hängen“ (Reiter Pläne) einen gespeicherten Plan an ein neues Werk (`POST /api/werke`) oder an ein bestehendes, nach Rückfrage, wenn es schon eine Planung oder ein einfaches Rezept hat. Löschen einer angehängten Planung fragt nach und löst vorher die Verknüpfung (`DELETE /api/werke/:id/plan`).
+
 ## 7. Ereignisse
 
 `core/events.ts` bindet `emit(type, { actorId, subjectType, subjectId, data })` an die Datenbank. Modul-Routen greifen über `c.var.emit` darauf zu. Das Ereignis wird gespeichert, danach ruft der Server die Abonnenten aus den Modul-Manifesten im selben Prozess auf.

@@ -164,6 +164,7 @@ describe("Fabrikplaner-API", () => {
       ["GET", "plans"],
       ["POST", "plans"],
       ["GET", "plans/1"],
+      ["PUT", "plans/1"],
       ["DELETE", "plans/1"],
       ["POST", "progress/reconcile"],
       ["PUT", "progress/save/1"],
@@ -939,5 +940,196 @@ describe("Fabrikplaner-API", () => {
       (await api.plans[":id"].$delete({ param: { id: String(ownPlan.id) } }))
         .status,
     ).toBe(200);
+  });
+
+  it("ändert einen Plan: Name, Eingaben, Summen und Fortschrittsstand", async () => {
+    const { api, profile } = await login();
+    const { api: outsider } = await login("grill");
+    const { api: admin } = await login("schlon");
+    for (const gameId of tutorial)
+      expect(
+        (await change(api, { category: "hub", gameId, enabled: true })).status,
+      ).toBe(200);
+    const original = await createPlan(api);
+    const params = { param: { id: String(original.id) } };
+    const bigger: LegacyPlanInput = {
+      ...input,
+      targets: [{ itemId: ironPlate, perMinute: 45 }],
+    };
+
+    const updated = await api.plans[":id"].$put({
+      ...params,
+      json: { name: "Mehr Eisenplatten", input: bigger },
+    });
+    expect(updated.status).toBe(200);
+    expect(await updated.json()).toMatchObject({
+      plan: {
+        id: original.id,
+        name: "Mehr Eisenplatten",
+        createdBy: profile.id,
+        progress: original.progress,
+        input: upgradePlanInput(bigger),
+        totals: { status: "complete", delivered: { [ironPlate]: 45 } },
+      },
+    });
+    const stored = await (await api.plans[":id"].$get(params)).json();
+    expect(stored).toMatchObject({
+      plan: {
+        name: "Mehr Eisenplatten",
+        totals: { delivered: { [ironPlate]: 45 } },
+      },
+    });
+    expect((await (await api.plans.$get()).json()).plans).toHaveLength(1);
+    expect(database.db.select().from(events).all()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "planer.plan_updated",
+          actorId: profile.id,
+          subjectId: original.id,
+        }),
+      ]),
+    );
+
+    // Die Verwaltung darf ändern, andere Profile nicht.
+    expect(
+      (
+        await outsider.plans[":id"].$put({
+          ...params,
+          json: { name: "Fremd", input },
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await admin.plans[":id"].$put({
+          ...params,
+          json: { name: "Verwaltung", input },
+        })
+      ).status,
+    ).toBe(200);
+
+    // Ungültige oder unbekannte Anfragen ändern nichts.
+    expect(
+      (
+        await api.plans[":id"].$put({
+          ...params,
+          json: { name: "", input },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await api.plans[":id"].$put({
+          param: { id: "ungültig" },
+          json: { name: "Probe", input },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await api.plans[":id"].$put({
+          param: { id: "999" },
+          json: { name: "Probe", input },
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await api.plans[":id"].$put({
+          ...params,
+          json: {
+            name: "Probe",
+            input: {
+              ...input,
+              recipeChoices: { [ironPlate]: manualRecipe },
+            },
+          },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await api.plans[":id"].$put({
+          ...params,
+          json: {
+            name: "Probe",
+            input,
+            expectedProgress: { recipeIds: [], buildingIds: [] },
+          },
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (await (await api.plans[":id"].$get(params)).json()) as {
+        plan: { name: string };
+      },
+    ).toMatchObject({ plan: { name: "Verwaltung" } });
+  });
+
+  it("übernimmt beim Ändern den aktuellen Gruppenfortschritt nur auf Anfrage", async () => {
+    const { api } = await login();
+    for (const gameId of tutorial)
+      expect(
+        (await change(api, { category: "hub", gameId, enabled: true })).status,
+      ).toBe(200);
+    const original = await createPlan(api);
+    const params = { param: { id: String(original.id) } };
+    expect(
+      (
+        await change(api, {
+          category: "hub",
+          gameId: tutorial[1],
+          enabled: false,
+        })
+      ).status,
+    ).toBe(200);
+    const live = resolveProgress(
+      (await (await api.progress.$get()).json()).entries,
+    );
+
+    // Ohne Angabe bleibt der gespeicherte Stand, die Summen auch.
+    const kept = await api.plans[":id"].$put({
+      ...params,
+      json: { name: "Gleicher Stand", input },
+    });
+    expect(kept.status).toBe(200);
+    expect(await kept.json()).toMatchObject({
+      plan: { progress: original.progress, totals: original.totals },
+    });
+    // Der gespeicherte Stand darf ausdrücklich bestätigt werden.
+    expect(
+      (
+        await api.plans[":id"].$put({
+          ...params,
+          json: {
+            name: "Gleicher Stand",
+            input,
+            expectedProgress: {
+              recipeIds: [...original.progress.recipeIds],
+              buildingIds: [...original.progress.buildingIds],
+            },
+          },
+        })
+      ).status,
+    ).toBe(200);
+    // Mit dem aktuellen Stand rechnet der Plan neu (hier: unvollständig).
+    const refreshed = await api.plans[":id"].$put({
+      ...params,
+      json: {
+        name: "Neuer Stand",
+        input,
+        expectedProgress: {
+          recipeIds: [...live.recipeIds],
+          buildingIds: [...live.buildingIds],
+        },
+      },
+    });
+    expect(refreshed.status).toBe(200);
+    expect(await refreshed.json()).toMatchObject({
+      plan: {
+        progress: live,
+        totals: { status: "partial" },
+      },
+    });
   });
 });

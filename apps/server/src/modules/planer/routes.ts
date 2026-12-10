@@ -3,11 +3,14 @@ import { gameData } from "@ibso/shared/gamedata";
 import {
   calculatePlan,
   createPlanSchema,
+  type PlanInput,
+  type Progress,
   planIdSchema,
   planTotals,
   progressChangeSchema,
   resolveProgress,
   toPlanRequest,
+  updatePlanSchema,
 } from "@ibso/shared/planer";
 import { saveIdSchema, saveSnapshotSchema } from "@ibso/shared/savegame";
 import { eq } from "drizzle-orm";
@@ -49,6 +52,57 @@ const validateSaveId = zValidator("param", saveIdSchema, (result, c) => {
   }
 });
 const planNotFound = authError("plan_not_found", "Plan nicht gefunden.");
+
+const sameProgress = (a: Progress, b: Progress) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Prüft Fortschritt, gesperrte Rezepte und Modifier eines Plans und
+ * berechnet die Summen. Bei einem Fehler steht der Grund bereit.
+ */
+function checkPlan(
+  input: PlanInput,
+  progress: Progress,
+  expectedProgress: Progress | undefined,
+) {
+  const fail = (code: string, message: string, status: 400 | 409) => ({
+    failure: { body: authError(code, message), status },
+  });
+  if (expectedProgress && !sameProgress(expectedProgress, progress)) {
+    return fail(
+      "progress_changed",
+      "Der Gruppenfortschritt hat sich geändert. Prüfe die aktualisierte Berechnung und speichere erneut.",
+      409,
+    );
+  }
+  if (
+    Object.values(input.recipeChoices).some(
+      (id) =>
+        !progress.recipeIds.includes(id) ||
+        !gameData.recipes[id].machines.some((machine) =>
+          progress.buildingIds.includes(machine),
+        ),
+    )
+  ) {
+    return fail(
+      "recipe_locked",
+      "Mindestens ein gewähltes Rezept oder seine Maschine ist gesperrt.",
+      400,
+    );
+  }
+  try {
+    return {
+      totals: planTotals(calculatePlan(toPlanRequest(input, progress))),
+    };
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return fail(
+      "invalid_plan",
+      "Die gewählten Modifier passen nicht zu den Produktionsanlagen.",
+      400,
+    );
+  }
+}
 
 export const router = new Hono<AppEnv>()
   .get("/progress", (c) => {
@@ -127,48 +181,11 @@ export const router = new Hono<AppEnv>()
 
     const progress =
       source?.progress ?? resolveProgress(db.select().from(gameProgress).all());
-    if (
-      expectedProgress &&
-      JSON.stringify(expectedProgress) !== JSON.stringify(progress)
-    ) {
-      return c.json(
-        authError(
-          "progress_changed",
-          "Der Gruppenfortschritt hat sich geändert. Prüfe die aktualisierte Berechnung und speichere erneut.",
-        ),
-        409,
-      );
+    const checked = checkPlan(input, progress, expectedProgress);
+    if ("failure" in checked) {
+      return c.json(checked.failure.body, checked.failure.status);
     }
-    if (
-      Object.values(input.recipeChoices).some(
-        (id) =>
-          !progress.recipeIds.includes(id) ||
-          !gameData.recipes[id].machines.some((machine) =>
-            progress.buildingIds.includes(machine),
-          ),
-      )
-    ) {
-      return c.json(
-        authError(
-          "recipe_locked",
-          "Mindestens ein gewähltes Rezept oder seine Maschine ist gesperrt.",
-        ),
-        400,
-      );
-    }
-    let totals: ReturnType<typeof planTotals>;
-    try {
-      totals = planTotals(calculatePlan(toPlanRequest(input, progress)));
-    } catch (error) {
-      if (!(error instanceof RangeError)) throw error;
-      return c.json(
-        authError(
-          "invalid_plan",
-          "Die gewählten Modifier passen nicht zu den Produktionsanlagen.",
-        ),
-        400,
-      );
-    }
+    const { totals } = checked;
     const plan = db
       .insert(plans)
       .values({
@@ -192,6 +209,50 @@ export const router = new Hono<AppEnv>()
     const plan = readPlan(c.var.db, c.req.valid("param").id);
     return plan ? c.json({ plan }, 200) : c.json(planNotFound, 404);
   })
+  .put(
+    "/plans/:id",
+    validatePlanId,
+    validateJson(updatePlanSchema),
+    async (c) => {
+      const { db, profile, emit } = c.var;
+      const { id } = c.req.valid("param");
+      const { name, input, expectedProgress } = c.req.valid("json");
+      const plan = readPlan(db, id);
+      if (!plan) return c.json(planNotFound, 404);
+      if (plan.createdBy !== profile.id && !profile.isAdmin) {
+        return c.json(
+          authError(
+            "plan_update_forbidden",
+            "Nur der Ersteller oder die Verwaltung darf diesen Plan ändern.",
+          ),
+          403,
+        );
+      }
+      // Ohne Angabe bleibt der Stand des Plans. Eine Berechnung mit dem
+      // aktuellen Gruppenfortschritt ersetzt ihn, alles andere ist veraltet.
+      const live = resolveProgress(db.select().from(gameProgress).all());
+      const progress =
+        expectedProgress && sameProgress(expectedProgress, live)
+          ? live
+          : plan.progress;
+      const checked = checkPlan(input, progress, expectedProgress);
+      if ("failure" in checked) {
+        return c.json(checked.failure.body, checked.failure.status);
+      }
+      const { totals } = checked;
+      db.update(plans)
+        .set({ name, input, progress, totals })
+        .where(eq(plans.id, id))
+        .run();
+      await emit("planer.plan_updated", {
+        actorId: profile.id,
+        subjectType: "plan",
+        subjectId: id,
+        data: { name },
+      });
+      return c.json({ plan: { ...plan, name, input, progress, totals } }, 200);
+    },
+  )
   .delete("/plans/:id", validatePlanId, async (c) => {
     const { db, profile, emit } = c.var;
     const { id } = c.req.valid("param");

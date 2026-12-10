@@ -274,6 +274,13 @@ export const createPlanSchema = z.object({
     .optional(),
 });
 
+/**
+ * Ändert einen gespeicherten Plan (Name, Eingaben, Summen). Der Fortschritt
+ * bleibt der des Plans, es sei denn `expectedProgress` entspricht dem aktuellen
+ * Gruppenfortschritt.
+ */
+export const updatePlanSchema = createPlanSchema.omit({ sourcePlanId: true });
+
 export const planIdSchema = z.object({
   id: z.coerce.number().int().positive("Ungültige Plannummer."),
 });
