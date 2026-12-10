@@ -3,6 +3,8 @@ import { ErrorState } from "../ui";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
+  /** Eigene Ersatzansicht statt der Standardmeldung; `reset` versucht das Rendern erneut. */
+  fallback?: (error: Error, reset: () => void) => ReactNode;
 }
 
 interface ErrorBoundaryState {
@@ -29,6 +31,9 @@ export class ErrorBoundary extends Component<
 
   render() {
     if (this.state.error) {
+      if (this.props.fallback) {
+        return this.props.fallback(this.state.error, this.handleReset);
+      }
       return (
         <ErrorState
           title="Ansicht abgestürzt"

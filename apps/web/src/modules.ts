@@ -57,6 +57,23 @@ export interface ShellSlots {
   overlay?: ComponentType;
 }
 
+export type HubWidgetSize = "normal" | "wide";
+
+/**
+ * Beitrag eines Moduls zur Startseite (Hub). Der Kern rendert nur, was Module
+ * hier anmelden; Pfade und Inhalte kennt er nicht.
+ */
+export interface ModuleHub {
+  /** Panel im Raster unter den App-Kacheln. Eigener Ladezustand und Fehlerrahmen je Widget. */
+  widget?: ComponentType;
+  /** Position im Widget-Raster (aufsteigend, Standard 100). */
+  widgetOrder?: number;
+  /** `wide` belegt auf breiten Bildschirmen die ganze Rasterzeile. Standard `normal`. */
+  widgetSize?: HubWidgetSize;
+  /** Kleine Kennzahl in der App-Kachel des Moduls (z. B. „4 in Betrieb“). */
+  tileMetric?: ComponentType;
+}
+
 export interface WebModule {
   id: string;
   title: string;
@@ -67,6 +84,7 @@ export interface WebModule {
   menuItems?: readonly ModuleMenuItem[];
   menuComponent?: ComponentType<{ label: string }>;
   shell?: ShellSlots;
+  hub?: ModuleHub;
 }
 
 export const modules: readonly WebModule[] = [

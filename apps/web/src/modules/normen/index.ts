@@ -10,7 +10,7 @@ export const manifest: WebModule = {
   title: "Normen",
   icon: ClipboardList,
   routes: [
-    { path: "/", Component: BoardPage },
+    { path: "/normen", Component: BoardPage },
     { path: "/verzeichnis", Component: ListPage },
     { path: "/neu", Component: GeneratorPage },
     { path: "/norm/:id", Component: DetailPage },
@@ -20,7 +20,7 @@ export const manifest: WebModule = {
       label: "Normensystem",
       order: 1,
       items: [
-        { to: "/", label: "Normtafel", end: true },
+        { to: "/normen", label: "Normtafel", end: true },
         { to: "/verzeichnis", label: "Verzeichnis" },
       ],
     },

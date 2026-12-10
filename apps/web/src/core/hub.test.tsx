@@ -1,0 +1,292 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Boxes, Factory, Users } from "lucide-react";
+import { act, type ComponentType, lazy } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { WebModule } from "../modules";
+import { sessionQueryKey } from "./auth/gate";
+import { buildHubTiles, buildHubWidgets, Hub } from "./hub";
+
+vi.mock("./mainframe-status", () => ({
+  MainframeStatusLine: () => <div data-slot="mainframe-line" />,
+}));
+
+const NOW = new Date(2026, 11, 10, 9, 30);
+
+function Metric() {
+  return <span>4 in Betrieb</span>;
+}
+
+function Widget() {
+  return <p>Werkslage: alles ruhig.</p>;
+}
+
+function ThrowingWidget(): never {
+  throw new Error("Widget kaputt");
+}
+
+function ThrowingMetric(): never {
+  throw new Error("Kennzahl kaputt");
+}
+
+const flaky = { fail: true };
+
+function Flaky() {
+  if (flaky.fail) {
+    throw new Error("noch nicht");
+  }
+  return <p>Wieder da.</p>;
+}
+
+function mod(
+  id: string,
+  title: string,
+  extra: Partial<WebModule> = {},
+): WebModule {
+  return {
+    id,
+    title,
+    icon: Boxes,
+    routes: [{ path: `/${id}`, element: null }],
+    nav: { label: title, order: 1 },
+    ...extra,
+  };
+}
+
+function createModules(): WebModule[] {
+  return [
+    mod("alpha", "Alpha", {
+      icon: Factory,
+      nav: { label: "Alpha", order: 2 },
+      hub: {
+        widget: Widget,
+        widgetOrder: 20,
+        tileMetric: Metric,
+      },
+    }),
+    mod("beta", "Beta", {
+      nav: { label: "Beta", order: 1 },
+      hub: { widget: ThrowingWidget, widgetOrder: 10, widgetSize: "wide" },
+    }),
+    mod("gamma", "Gamma", {
+      icon: Users,
+      nav: { label: "Gamma", order: 3 },
+      hub: { tileMetric: ThrowingMetric },
+    }),
+    // Ohne Navigationseintrag: keine Kachel.
+    mod("stumm", "Stumm", { nav: undefined }),
+  ];
+}
+
+describe("Hub-Metadaten der Module", () => {
+  it("erzeugt je Modul mit Navigationseintrag eine Kachel in Navigationsreihenfolge", () => {
+    const tiles = buildHubTiles(createModules());
+    expect(tiles.map((tile) => [tile.title, tile.to])).toEqual([
+      ["Beta", "/beta"],
+      ["Alpha", "/alpha"],
+      ["Gamma", "/gamma"],
+    ]);
+    expect(tiles.find((tile) => tile.moduleId === "alpha")?.metric).toBe(
+      Metric,
+    );
+  });
+
+  it("findet auch Module, die über Navigationsgruppen und Dropdowns eingehängt sind", () => {
+    const tiles = buildHubTiles([
+      mod("alpha", "Alpha", {
+        nav: undefined,
+        menuItems: [
+          {
+            label: "Alpha-System",
+            order: 1,
+            items: [
+              { to: "/alpha", label: "Übersicht" },
+              { to: "/alpha/liste", label: "Liste" },
+            ],
+          },
+        ],
+      }),
+      mod("beta", "Beta", {
+        nav: { label: "Beta", order: 2, group: "members" },
+      }),
+      mod("gamma", "Gamma", {
+        nav: undefined,
+        menuItems: [
+          { to: "/gamma/b", label: "B", order: 4, group: "members" },
+          { to: "/gamma/a", label: "A", order: 3, group: "members" },
+        ],
+      }),
+    ]);
+    expect(tiles.map((tile) => [tile.moduleId, tile.to])).toEqual([
+      ["alpha", "/alpha"],
+      ["beta", "/beta"],
+      ["gamma", "/gamma/a"],
+    ]);
+  });
+
+  it("sortiert Widgets nach widgetOrder und merkt sich die Größe", () => {
+    const widgets = buildHubWidgets(createModules());
+    expect(widgets.map((w) => [w.moduleId, w.wide])).toEqual([
+      ["beta", true],
+      ["alpha", false],
+    ]);
+  });
+
+  it("legt Kacheln und Widgets ohne Hub-Feld nicht an", () => {
+    expect(buildHubWidgets([mod("a", "A")])).toEqual([]);
+    expect(buildHubTiles([mod("a", "A")])).toHaveLength(1);
+  });
+});
+
+describe("Hub", () => {
+  let container: HTMLDivElement;
+  let errorSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    (
+      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    container = document.createElement("div");
+    document.body.appendChild(container);
+  });
+
+  afterEach(() => {
+    errorSpy.mockRestore();
+    document.body.innerHTML = "";
+  });
+
+  function render(modules: readonly WebModule[]) {
+    const client = new QueryClient();
+    client.setQueryData(sessionQueryKey, {
+      id: 1,
+      slug: "tom",
+      name: "Tom",
+      photo: "/team/tom.jpg",
+      isAdmin: false,
+      pinMustChange: false,
+    });
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <QueryClientProvider client={client}>
+            <Hub modules={modules} now={NOW} />
+          </QueryClientProvider>
+        </MemoryRouter>,
+      );
+    });
+    return root;
+  }
+
+  it("zeigt Lagebericht, Begrüßung, Mainframe-Status und App-Kacheln mit Links", () => {
+    render(createModules());
+
+    expect(container.querySelector("h1")?.textContent).toBe(
+      "Lagebericht vom 10. Dezember 2026",
+    );
+    expect(container.querySelector("time")?.getAttribute("datetime")).toBe(
+      "2026-12-10",
+    );
+    expect(container.textContent).toContain("Guten Tag, Tom.");
+    expect(
+      container.querySelector('[data-slot="mainframe-line"]'),
+    ).not.toBeNull();
+
+    const tiles = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>("a[data-hub-tile]"),
+    );
+    expect(tiles.map((tile) => tile.getAttribute("href"))).toEqual([
+      "/beta",
+      "/alpha",
+      "/gamma",
+    ]);
+    expect(tiles[1]?.textContent).toContain("Alpha");
+    // Zwei Spalten auf dem Handy.
+    expect(tiles[0]?.parentElement?.className).toContain("grid-cols-2");
+  });
+
+  it("zeigt die angemeldete Kennzahl in der Kachel und das Widget im Raster", () => {
+    render(createModules());
+
+    const alphaTile = container.querySelector('a[data-hub-tile="alpha"]');
+    expect(alphaTile?.textContent).toContain("4 in Betrieb");
+    expect(container.textContent).toContain("Werkslage: alles ruhig.");
+    expect(container.textContent).toContain("Meldungen der Apps");
+  });
+
+  it("isoliert ein werfendes Widget: Fehlermeldung, Rest des Hubs bleibt", () => {
+    render(createModules());
+
+    const broken = container.querySelector('[data-hub-widget="beta"]');
+    expect(broken?.getAttribute("class")).toContain("md:col-span-2");
+    expect(broken?.querySelector('[role="alert"]')?.textContent).toContain(
+      "Widget nicht verfügbar",
+    );
+    expect(broken?.textContent).toContain("„Beta“");
+    expect(broken?.textContent).not.toContain("Widget kaputt");
+
+    expect(container.querySelector("h1")).not.toBeNull();
+    expect(container.querySelectorAll("a[data-hub-tile]")).toHaveLength(3);
+    expect(
+      container.querySelector('[data-hub-widget="alpha"]')?.textContent,
+    ).toContain("Werkslage: alles ruhig.");
+    expect(errorSpy).toHaveBeenCalled();
+  });
+
+  it("zeigt bei einer werfenden Kennzahl nur dort einen Hinweis; die Kachel bleibt ein Link", () => {
+    render(createModules());
+
+    const tile = container.querySelector('a[data-hub-tile="gamma"]');
+    expect(tile?.getAttribute("href")).toBe("/gamma");
+    expect(tile?.textContent).toContain("Kennzahl nicht verfügbar");
+  });
+
+  it("versucht ein Widget nach „Widget neu laden“ erneut", () => {
+    flaky.fail = true;
+    render([mod("flaky", "Flaky", { hub: { widget: Flaky } })]);
+
+    const retry = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent === "Widget neu laden",
+    );
+    expect(retry).toBeDefined();
+    flaky.fail = false;
+    act(() => {
+      retry?.click();
+    });
+    expect(container.textContent).toContain("Wieder da.");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("zeigt je Widget einen Ladezustand, bis es bereit ist", async () => {
+    let resolve: (value: { default: ComponentType }) => void = () => {};
+    const Lazy = lazy(
+      () =>
+        new Promise<{ default: ComponentType }>((res) => {
+          resolve = res;
+        }),
+    );
+    render([
+      mod("langsam", "Langsam", { hub: { widget: Lazy } }),
+      mod("schnell", "Schnell", { hub: { widget: Widget } }),
+    ]);
+
+    expect(container.textContent).toContain("Langsam wird geladen …");
+    expect(container.textContent).toContain("Werkslage: alles ruhig.");
+
+    await act(async () => {
+      resolve({ default: () => <p>Langsam fertig.</p> });
+    });
+    expect(container.textContent).toContain("Langsam fertig.");
+    expect(container.textContent).not.toContain("Langsam wird geladen");
+  });
+
+  it("rendert keinen Widget-Bereich, wenn kein Modul ein Widget anmeldet", () => {
+    render([mod("alpha", "Alpha")]);
+
+    expect(container.textContent).not.toContain("Meldungen der Apps");
+    expect(container.querySelectorAll("a[data-hub-tile]")).toHaveLength(1);
+  });
+});
