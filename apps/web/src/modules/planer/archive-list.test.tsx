@@ -1,9 +1,12 @@
+// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type ArchiveEntry, applyArchivedSave, archiveKey } from "./api";
-import { ArchiveList } from "./archive-list";
+import { ArchiveList, archiveEntryLabel } from "./archive-list";
 
 const archive: ArchiveEntry[] = [
   {
@@ -40,26 +43,69 @@ function render(activeId?: number, data: ArchiveEntry[] = archive) {
   );
 }
 
+async function mount(activeId?: number) {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  const client = new QueryClient();
+  client.setQueryData(archiveKey, archive);
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <ArchiveList activeId={activeId} />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+  });
+  return {
+    container,
+    unmount: () => {
+      act(() => root.unmount());
+      container.remove();
+    },
+  };
+}
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Spielstand-Archiv im Planer", () => {
-  it("listet jeden Eintrag mit Speicherzeitpunkt, Sitzung und Spielzeit", () => {
-    const html = render(7);
-    expect(html).toContain("Neufabrik");
-    expect(html).toContain("Altfabrik");
-    expect(html).toContain('dateTime="2026-12-08T09:00:00.000Z"');
-    expect(html).toContain('dateTime="2026-12-06T09:00:00.000Z"');
-    expect(html).toContain("2 h 2 min 2 s");
-    expect(html).toContain("1 h 0 min 0 s");
-    expect(html).toContain('href="/spielstand"');
+  it("beschriftet Einträge mit Sitzung, Speicherzeitpunkt und Spielzeit", () => {
+    const label = archiveEntryLabel(archive[0], false);
+    expect(label).toMatch(
+      /^Neufabrik · \d{2}\.\d{2}\.2026, \d{2}:\d{2} · 2 h 2 min$/,
+    );
+    expect(
+      archiveEntryLabel(
+        { ...archive[1], sessionName: "RECO6", playDurationSeconds: 162_000 },
+        false,
+      ),
+    ).toMatch(/^RECO6 · \d{2}\.\d{2}\.2026, \d{2}:\d{2} · 45 h 0 min$/);
   });
 
   it("markiert nur den aktiven Stand", () => {
-    const html = render(3);
-    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
-    expect(html.match(/aria-pressed="false"/g)).toHaveLength(1);
-    expect(html.indexOf("Altfabrik (aktiv)")).toBeGreaterThan(-1);
-    expect(html).not.toContain("Neufabrik (aktiv)");
+    expect(archiveEntryLabel(archive[1], true)).toContain("Altfabrik (aktiv)");
+    expect(archiveEntryLabel(archive[0], false)).not.toContain("(aktiv)");
+  });
+
+  it("zeigt den aktiven Stand im Auswahlfeld vorausgewählt", async () => {
+    const { container, unmount } = await mount(3);
+    const trigger = container.querySelector('button[role="combobox"]');
+    expect(trigger?.textContent).toMatch(/^Altfabrik \(aktiv\) · /);
+    expect(container.textContent).not.toContain("Neufabrik");
+    expect(container.querySelector('a[href="/spielstand"]')).not.toBeNull();
+    unmount();
+  });
+
+  it("fordert ohne aktiven Stand zur Auswahl auf", async () => {
+    const { container, unmount } = await mount(undefined);
+    expect(
+      container.querySelector('button[role="combobox"]')?.textContent,
+    ).toBe("Stand wählen …");
+    unmount();
   });
 
   it("zeigt einen Hinweis bei leerem Archiv", () => {

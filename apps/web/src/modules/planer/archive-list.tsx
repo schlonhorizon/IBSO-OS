@@ -1,9 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Square } from "lucide-react";
+import { useId } from "react";
 import { Link } from "react-router";
-import { formatPlayTime, saveDateTime } from "../../core/savegame/format";
-import { Button, ErrorState, LoadingState } from "../../ui";
 import {
+  ErrorState,
+  Field,
+  LoadingState,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../ui";
+import {
+  type ArchiveEntry,
   applyArchivedSave,
   archiveKey,
   fetchArchive,
@@ -11,7 +20,28 @@ import {
   progressKey,
 } from "./api";
 
+const savedAt = new Intl.DateTimeFormat("de-DE", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function playTime(seconds: number) {
+  return `${Math.floor(seconds / 3600)} h ${Math.floor((seconds % 3600) / 60)} min`;
+}
+
+/** „RECO6 · 07.12.2026, 20:47 · 45 h 0 min“, der aktive Stand mit Zusatz „(aktiv)“. */
+export function archiveEntryLabel(
+  save: Pick<ArchiveEntry, "sessionName" | "savedAt" | "playDurationSeconds">,
+  active: boolean,
+) {
+  return `${save.sessionName}${active ? " (aktiv)" : ""} · ${savedAt.format(new Date(save.savedAt))} · ${playTime(save.playDurationSeconds)}`;
+}
+
 export function ArchiveList({ activeId }: { activeId?: number }) {
+  const selectId = useId();
   const client = useQueryClient();
   const archive = useQuery({
     queryKey: archiveKey,
@@ -38,40 +68,27 @@ export function ArchiveList({ activeId }: { activeId?: number }) {
       </p>
       {archive.data ? (
         archive.data.length ? (
-          <ul className="grid min-w-0 gap-[var(--space-1)]">
-            {archive.data.map((save) => {
-              const active = save.id === activeId;
-              const Icon = active ? Check : Square;
-              return (
-                <li key={save.id} className="min-w-0">
-                  <Button
-                    variant={active ? "primary" : "ghost"}
-                    className="h-auto w-full justify-start text-left normal-case"
-                    aria-pressed={active}
-                    aria-disabled={select.isPending}
-                    onClick={() => {
-                      if (!active && !select.isPending) select.mutate(save.id);
-                    }}
-                  >
-                    <Icon size={16} aria-hidden="true" />
-                    <span className="min-w-0 wrap-anywhere">
-                      <span className="block font-bold">
-                        {save.sessionName}
-                        {active && " (aktiv)"}
-                      </span>
-                      <span className="block text-xs font-medium">
-                        Gespeichert{" "}
-                        <time dateTime={save.savedAt}>
-                          {saveDateTime.format(new Date(save.savedAt))}
-                        </time>{" "}
-                        · Spielzeit {formatPlayTime(save.playDurationSeconds)}
-                      </span>
-                    </span>
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
+          <Field label="Gewählter Stand" htmlFor={selectId}>
+            <Select
+              value={activeId === undefined ? "" : String(activeId)}
+              disabled={select.isPending}
+              onValueChange={(value) => {
+                const id = Number(value);
+                if (id !== activeId && !select.isPending) select.mutate(id);
+              }}
+            >
+              <SelectTrigger id={selectId}>
+                <SelectValue placeholder="Stand wählen …" />
+              </SelectTrigger>
+              <SelectContent>
+                {archive.data.map((save) => (
+                  <SelectItem key={save.id} value={String(save.id)}>
+                    {archiveEntryLabel(save, save.id === activeId)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
         ) : (
           <p>Noch kein Spielstand im Archiv.</p>
         )
