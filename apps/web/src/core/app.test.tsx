@@ -137,6 +137,7 @@ describe("App & Shell", () => {
     expect([...order].sort((x, y) => x - y)).toEqual(order);
     expect(navHtml).not.toContain("Bausteine");
     expect(navHtml).not.toContain('href="/planer"');
+    expect(navHtml).not.toContain('href="/werke"');
     expect(html).toContain('aria-label="Feed"');
     expect(html).toContain('href="/feed"');
 

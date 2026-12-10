@@ -14,7 +14,12 @@ export const manifest: WebModule = {
   id: "werke",
   title: "Werksregister",
   icon: Factory,
-  nav: { to: "/werke", label: "Werksregister", order: 8 },
+  nav: {
+    to: "/werke",
+    label: "Werksregister",
+    order: 8,
+    group: "konstruktion",
+  },
   routes: [
     { path: "/werke", element: createElement(WerkeListPage) },
     {

@@ -127,6 +127,13 @@
       "when": 1796900938096,
       "tag": "0017_feed_lesestand",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796902806578,
+      "tag": "0018_werke_rezept",
+      "breakpoints": true
     }
   ]
 }
