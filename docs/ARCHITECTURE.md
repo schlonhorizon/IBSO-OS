@@ -106,6 +106,7 @@ Ein Modul besteht aus:
 
 - **Server-Manifest** `apps/server/src/modules/<id>/index.ts`: `id`, Hono-Router (wird unter `/api/<id>` eingehängt), Ereignis-Abonnements, optionaler `seed`-Hook (`seed?: (db) => void`, wird beim Datenbankstart nach den Migrationen ausgeführt und muss selbst idempotent und einmalig abgesichert sein).
 - **Web-Manifest** `apps/web/src/modules/<id>/index.ts`: `id`, `title`, `icon`, Routen, optional Menüeintrag über `nav: { label, order, to?, end?, accent? }` oder `menu: { label, order }` (optional mit eigener Menükopf-Komponente `menuComponent`) oder mehrere Einträge über `menuItems: [{ to?, label, order, end?, accent?, position?, icon?, items? }]`. Ein Eintrag mit `items: [{ to, label, end?, icon? }]` wird als Dropdown-Gruppe gerendert; `group: "<id>"` (an `nav`, `menu` oder einem `menuItems`-Eintrag) fasst alle Einträge mit gleicher Id zu einem Dropdown am Ende der linken Reihe zusammen (Beschriftung aus `NAV_GROUP_LABELS` in `core/shell.tsx`, derzeit `members` = „Mitglieder“ mit Team, Rangliste, Shop; `core` kennt keine Modul-Pfade); `nav.logo` setzt ein kleines dekoratives Symbol vor die Beschriftung (Feed: `ui/feed-logo.tsx`); `position: "right"` pinnt einen Eintrag rechts in die Menüleiste (und hält ihn auch auf dem Handy sichtbar). Ein Modul kann sein `shell.headerControl` mit `headerControlAlwaysVisible: true` auf allen Bildschirmgrößen in der Systemleiste halten. Diesen Slot nutzt die Coin-Anzeige für Kontostand und Dienstzeitfortschritt. Die Shell sortiert alle Einträge nach `order` und nutzt dieselben Manifeste für die Hauptnavigation in der Kopfleiste sowie die App-Übersicht (Kacheln mit `icon` und Name, Untereinträge aus `items` abgeflacht). System-Links wie „Bausteine“ (`/ui`) stehen im Footer.
+- **Hub-Beitrag** (optional) `hub: { widget?, widgetOrder?, widgetSize?, tileMetric? }` im Web-Manifest, siehe „Startseite (Hub)“.
 - **Schemas** in `packages/shared/src/<id>.ts`.
 
 Die Shell registriert alle Manifeste aus einer zentralen Liste (`modules.ts` in Web und Server). Ein neues Modul = neuer Ordner + ein Eintrag in dieser Liste.
@@ -114,6 +115,26 @@ Regeln:
 
 - Module importieren nur aus `core`, `ui`, `styles` und `packages/shared`, nie aus anderen Modulen.
 - Daten eines anderen Moduls holt man über dessen API oder reagiert auf seine Ereignisse.
+
+### Startseite (Hub)
+
+`/` gehört dem Kern (`core/hub.tsx`), kein Modul belegt diese Route. Der Hub zeigt oben „Lagebericht vom <Datum>“, die Begrüßung „Guten Tag, <Profilname>.“ und die Mainframe-Anzeige (dieselbe Komponente wie in der Kopfleiste), darunter eine Kachel je Modul mit Navigationseintrag (Icon, `title`, Link auf den ersten Navigationspunkt des Moduls, Reihenfolge wie in der Navigation, auf dem Handy zwei Spalten) und darunter das Widget-Raster. Das Normen-Board liegt deshalb unter `/normen` („Normtafel“); alte Lesezeichen auf `/` landen auf dem Hub.
+
+Module melden sich über das optionale Manifest-Feld an, der Kern kennt keine Modul-Pfade und rendert nur, was angemeldet ist:
+
+```ts
+hub?: {
+  widget?: ComponentType;        // Panel im Raster unter den Kacheln (darf lazy sein)
+  widgetOrder?: number;          // aufsteigend sortiert, Standard 100
+  widgetSize?: "normal" | "wide"; // „wide“ belegt auf breiten Bildschirmen die ganze Zeile
+  tileMetric?: ComponentType;    // kleine Kennzahl in der App-Kachel, z. B. „4 in Betrieb“
+}
+```
+
+- Widgets und Kennzahlen sind Komponenten ohne Props. Sie holen ihre Daten selbst über die HTTP-API ihres Moduls (TanStack Query) und bauen ihre Oberfläche aus `ui` und Tokens.
+- Jedes Widget und jede Kennzahl hat eigenen Ladezustand (`Suspense`, „<Modul> wird geladen …“) und eine eigene Error-Boundary: Wirft ein Widget, zeigt nur dessen Platz „Widget nicht verfügbar“ mit „Widget neu laden“, der Rest des Hubs bleibt. Eine fehlerhafte Kennzahl zeigt „Kennzahl nicht verfügbar“, die Kachel bleibt ein Link.
+- Ohne angemeldete Widgets entfällt der Bereich „Meldungen der Apps“ ganz. Module ohne Navigationseintrag bekommen keine Kachel.
+- Bisher meldet kein Modul ein Widget an; die Mechanik ist in `core/hub.test.tsx` mit Testmanifesten (Widget, Kennzahl, werfendes Widget, träges Widget) abgesichert.
 
 ### Spielstand und Fabrikplaner
 
@@ -207,7 +228,7 @@ Sachlich im Ton einer Behörde, gern trocken-komisch (Aktenvermerke, Dienstanwei
 
 - **Boot-Sequenz** (#4): Logo baut sich aus Fachwerk-Linien auf, Systemmeldungen tickern, Flackern, Scanlinien, Leuchten. Überspringbar, einmal pro Sitzung.
 - **PIN-Pad** (#4): Ziffern einklicken soll sich gut anfühlen, deutliches Feedback bei falscher und richtiger PIN.
-- **Kopfleiste & App-Übersicht** (#34, #41): Am Desktop zweizeilig auf dunklem Fachwerk-Grund mit Neonlinie unten. Zeile 1 (Systemleiste) zeigt links Logo und Titel, rechts in fester Reihenfolge Mainframe-Anzeige, Profilfoto (Benutzermenü), Schalter „Werbung“ (einzeilig mit fester Breite) und Hell/Dunkel. Zeile 2 (Hauptmenü) rendert die nach `order` sortierten Manifest-Einträge einzeilig mit aktiver Markierung (links zuerst der Knopf „Alle Apps“, dann „Normensystem“ als Dropdown für Normtafel/Verzeichnis, „Feed“ (mit Logo), „Fabrikplaner“ und „Mitglieder“ als Dropdown für Team/Rangliste/Shop, rechts angepinnt „+ Neue Norm“); der Knopf „Alle Apps“ öffnet die OS-artige App-Übersicht (Kacheln mit Icon und Name, Tastatursteuerung inkl. Pfeiltasten, Esc schließt). Auf dem Handy (`< 768 px`) bleibt Zeile 1 kompakt (Logo, Mainframe nur als Ring, Profil, Menüknopf), während rechts angepinnte Aktionen („+ Neue Norm“) in der Leiste sichtbar bleiben; der Menüknopf öffnet die App-Übersicht als Vollbild inklusive Werbung-Schalter und Hell/Dunkel. „Bausteine“ (`/ui`) ist im Footer verlinkt.
+- **Kopfleiste & App-Übersicht** (#34, #41): Am Desktop zweizeilig auf dunklem Fachwerk-Grund mit Neonlinie unten. Zeile 1 (Systemleiste) zeigt links Logo und Titel, rechts in fester Reihenfolge Mainframe-Anzeige, Profilfoto (Benutzermenü), Schalter „Werbung“ (einzeilig mit fester Breite) und Hell/Dunkel. Zeile 2 (Hauptmenü) rendert die nach `order` sortierten Manifest-Einträge einzeilig mit aktiver Markierung (links zuerst der Knopf „Alle Apps“, dann „Übersicht“ (der Hub auf `/`), dann „Normensystem“ als Dropdown für Normtafel/Verzeichnis, „Feed“ (mit Logo), „Fabrikplaner“ und „Mitglieder“ als Dropdown für Team/Rangliste/Shop, rechts angepinnt „+ Neue Norm“); der Knopf „Alle Apps“ öffnet die OS-artige App-Übersicht (Kacheln mit Icon und Name, Tastatursteuerung inkl. Pfeiltasten, Esc schließt). Auf dem Handy (`< 768 px`) bleibt Zeile 1 kompakt (Logo, Mainframe nur als Ring, Profil, Menüknopf), während rechts angepinnte Aktionen („+ Neue Norm“) in der Leiste sichtbar bleiben; der Menüknopf öffnet die App-Übersicht als Vollbild inklusive Werbung-Schalter und Hell/Dunkel. „Bausteine“ (`/ui`) ist im Footer verlinkt.
 - **Mainframe-Anzeige** (#3, #24, #34): kleine, dauerhafte Anzeige in der Kopfleiste, dass man mit den IBSO-Mainframes verbunden ist (z. B. `MAINFRAME IBSO-01 · VERBUNDEN · 23 ms` mit rotierendem Kreis). Die Breite richtet sich nach dem Inhalt ohne Leerraum rechts und bleibt bei Zustandswechseln stabil (die längste Meldung `MAINFRAME IBSO-01 · VERBINDUNG GETRENNT` bestimmt die Breite). Auf schmalen Bildschirmen (`< 1024 px`) erscheint sie kompakt nur als Ring (44 × 44 px) mit voller Meldung per Tooltip bzw. Antippen. Echte Werte: Antwortzeit von `/api/ping`, bei Verbindungsverlust `VERBINDUNG GETRENNT`.
 - **Werbetafeln** (#7): eigene Welt mit festen Bildschirmfarben, gleich in beiden Modi, schrill und auffällig. Eigene Tokens mit Präfix `--tafel-`. Der Schalter „Werbung“ bleibt: Tafeln lassen sich jederzeit abschalten.
 - Weitere Gimmicks im selben Geist sind willkommen (Systemmeldungen, Stempel, Aktenvermerke, kleine Easter Eggs). Rausnehmen kann man sie immer noch.
