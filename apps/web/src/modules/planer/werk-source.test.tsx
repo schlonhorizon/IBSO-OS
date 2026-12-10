@@ -30,6 +30,8 @@ const werk = (id: number, name: string, status: Werk["status"]): Werk => ({
 
 const recipe = (werkId: number): WerkRecipe => ({
   werkId,
+  mode: "simple",
+  plan: null,
   power: { consumptionMw: 0, generationMw: 0 },
   inputs: [
     {
@@ -85,6 +87,8 @@ const capacityResult = (cementFree: number): CapacityResult => ({
       reserve: 0,
       free: cementFree,
       status: "ok",
+      producers: [],
+      deliveries: [],
     },
   ],
   power: { generatedMw: 0, consumedMw: 0, freeMw: 0 },

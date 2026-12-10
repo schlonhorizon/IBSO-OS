@@ -1,6 +1,7 @@
 import type { AppType } from "@ibso/server";
 import {
   capacityResultSchema,
+  type RecipeMode,
   type Werk,
   type WerkDeliveryInput,
   type WerkInput,
@@ -285,6 +286,23 @@ export function useDeleteDeliveryMutation(werkId: number) {
         param: { id: String(werkId), lid: String(deliveryId) },
       });
       if (!response.ok) throw await readError(response);
+    },
+    onSettled: invalidate,
+  });
+}
+
+/** Schaltet den Rezept-Modus um; zurück auf „Einfach“ löst die Verknüpfung. */
+export function useSetModeMutation(werkId: number) {
+  const invalidate = useRecipeInvalidation();
+  return useMutation({
+    mutationFn: async (mode: RecipeMode) => {
+      const param = { id: String(werkId) };
+      const response =
+        mode === "simple"
+          ? await werke[":id"].plan.$delete({ param })
+          : await werke[":id"].modus.$put({ param, json: { mode } });
+      if (!response.ok) throw await readError(response);
+      return werkRecipeSchema.parse(await response.json());
     },
     onSettled: invalidate,
   });

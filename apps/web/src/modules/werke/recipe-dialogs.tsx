@@ -19,9 +19,7 @@ import {
   Input,
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
   useToast,
@@ -32,6 +30,7 @@ import {
   useSavePowerMutation,
   useWerkeQuery,
 } from "./api";
+import { ProductPicker } from "./items";
 import { PRODUCT_OPTIONS } from "./products";
 
 /** Dezimalzahl aus einem Textfeld; Komma und Punkt sind erlaubt. */
@@ -43,44 +42,6 @@ function parseNumber(value: string) {
 
 const unitOf = (product: string): ProductUnit | null =>
   PRODUCT_OPTIONS.find((option) => option.id === product)?.unit ?? null;
-
-function ProductSelect({
-  id,
-  value,
-  onChange,
-}: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const solids = PRODUCT_OPTIONS.filter((option) => option.unit === "items");
-  const fluids = PRODUCT_OPTIONS.filter((option) => option.unit === "m3");
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger id={id}>
-        <SelectValue placeholder="Produkt wählen" />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectGroup>
-          <SelectLabel>Stückgut</SelectLabel>
-          {solids.map((option) => (
-            <SelectItem key={option.id} value={option.id}>
-              {option.name}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-        <SelectGroup>
-          <SelectLabel>Flüssigkeiten und Gase</SelectLabel>
-          {fluids.map((option) => (
-            <SelectItem key={option.id} value={option.id}>
-              {option.name}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
-  );
-}
 
 function FormError({ message }: { message: string | null }) {
   if (!message) return null;
@@ -208,13 +169,7 @@ function PositionForm({
             : "Rohstoff, den das Werk selbst fördert oder anliefert. Lieferungen aus anderen Werken stehen unter „Lieferungen“."}
         </DialogDescription>
       </DialogHeader>
-      <Field label="Produkt" htmlFor={`${ids}-product`} required>
-        <ProductSelect
-          id={`${ids}-product`}
-          value={product}
-          onChange={setProduct}
-        />
-      </Field>
+      <ProductPicker value={product} onChange={setProduct} />
       <Field
         label={`Menge pro Minute${unit ? ` (${PRODUCT_UNIT_LABELS[unit]})` : ""}`}
         htmlFor={`${ids}-rate`}
@@ -487,13 +442,7 @@ function DeliveryForm({
           </SelectContent>
         </Select>
       </Field>
-      <Field label="Produkt" htmlFor={`${ids}-product`} required>
-        <ProductSelect
-          id={`${ids}-product`}
-          value={product}
-          onChange={setProduct}
-        />
-      </Field>
+      <ProductPicker value={product} onChange={setProduct} />
       <Field
         label={`Menge pro Minute${unit ? ` (${PRODUCT_UNIT_LABELS[unit]})` : ""}`}
         htmlFor={`${ids}-rate`}
