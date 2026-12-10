@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
@@ -702,4 +703,291 @@ test("Ablauf und Liste lassen sich wechseln, Pfeile und Stufendetails bleiben zu
     }),
   ).toHaveCount(2);
   await capture("recycling-mit-rueckfuehrung");
+});
+
+function syntheticUpload(
+  sessionName: string,
+  savedAt: string,
+  playDurationSeconds: number,
+) {
+  return {
+    fileName: `${sessionName.replaceAll(" ", "-")}.sav`,
+    fileHash: randomBytes(32).toString("hex"),
+    snapshot: {
+      sessionName,
+      playDurationSeconds,
+      saveDateTime: savedAt,
+      phase: null,
+      highestPurchasedTier: 0,
+      highestAvailableTier: 0,
+      hubMilestones: [],
+      mamNodes: [],
+      alternateRecipes: [],
+      hardDriveSchematics: [],
+    },
+    stats: {
+      sinkPoints: [],
+      sinkLevels: [],
+      machines: {},
+      machineRecipes: {},
+      powerCircuits: 0,
+      powerConsumers: 0,
+      dynamicPowerProducers: 0,
+      generators: {},
+      vehicles: {},
+      buildings: {},
+      unassignedBuildings: {},
+      built: {},
+      dismantled: {},
+      crafted: {},
+      pickedUp: {},
+      kills: {},
+      nutsConsumed: 0,
+      lootedDropPods: 0,
+      dropPodsWithLootFlag: 0,
+      pendingHardDrives: 0,
+      destroyedPickups: 0,
+      resourceDeposits: 0,
+      emptiedDeposits: 0,
+      visitedAreas: [],
+      discoveredItems: [],
+      researchTrees: [],
+      players: [],
+      leaderboard: [],
+    },
+  };
+}
+
+test("Spielstand-Archiv im Planer ist ein Auswahlfeld mit vorausgewähltem aktiven Stand", async ({
+  page,
+  isMobile,
+}) => {
+  const device = isMobile ? "Handy" : "Desktop";
+  const older = `RECOA ${device}`;
+  const newer = `RECOB ${device}`;
+  const login = await page.request.post("/api/auth/login", {
+    data: { slug: "grill", pin: process.env.IBSO_E2E_START_PIN ?? "" },
+  });
+  expect(login.status()).toBe(200);
+  // Beide Stände sind neuer als alles andere im Archiv; der spätere wird übernommen.
+  const base = Date.UTC(2030, isMobile ? 1 : 0, 1, 20, 47);
+  for (const upload of [
+    syntheticUpload(older, new Date(base).toISOString(), 45 * 3600),
+    syntheticUpload(newer, new Date(base + 3_600_000).toISOString(), 90 * 3600),
+  ]) {
+    const response = await page.request.post("/api/spielstand/saves", {
+      data: upload,
+    });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+  }
+  await page.addInitScript(
+    (theme) => {
+      sessionStorage.setItem("ibso.booted", "1");
+      localStorage.setItem("ibso.theme", theme);
+    },
+    isMobile ? "light" : "dark",
+  );
+  await page.setViewportSize({ width: isMobile ? 320 : 1920, height: 900 });
+  await page.goto("/planer");
+  await page.getByRole("tab", { name: "Fortschritt" }).click();
+
+  const archive = page.getByRole("combobox", {
+    name: "Gewählter Stand",
+    exact: true,
+  });
+  await expect(archive).toBeVisible();
+  // Der aktive Stand ist vorausgewählt und markiert.
+  await expect(archive).toHaveText(
+    new RegExp(
+      `^${newer} \\(aktiv\\) · \\d{2}\\.\\d{2}\\.\\d{4}, \\d{2}:\\d{2} · 90 h 0 min$`,
+    ),
+  );
+  await contrast(archive);
+
+  await archive.click();
+  const options = page.getByRole("option");
+  await expect(options.filter({ hasText: older })).toHaveText(
+    new RegExp(`^${older} · .* · 45 h 0 min$`),
+  );
+  await expect(options.filter({ hasText: "(aktiv)" })).toHaveCount(1);
+  const switched = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PUT" &&
+      /\/api\/planer\/progress\/save\/\d+$/.test(response.url()),
+  );
+  await options.filter({ hasText: older }).click();
+  expect((await switched).status()).toBe(200);
+
+  await expect(archive).toHaveText(new RegExp(`^${older} \\(aktiv\\) · `));
+  await page.reload();
+  await page.getByRole("tab", { name: "Fortschritt" }).click();
+  await expect(
+    page.getByRole("combobox", { name: "Gewählter Stand", exact: true }),
+  ).toHaveText(new RegExp(`^${older} \\(aktiv\\) · `));
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test("Werk als Eingang: Beton aus dem Werk ohne Betonherstellung, Warnung bei Überkapazität", async ({
+  page,
+  isMobile,
+}) => {
+  const device = isMobile ? "Handy" : "Desktop";
+  const login = await page.request.post("/api/auth/login", {
+    data: { slug: "grill", pin: process.env.IBSO_E2E_START_PIN ?? "" },
+  });
+  expect(login.status()).toBe(200);
+  for (const gameId of [
+    "Schematic_Tutorial1_5_C",
+    "Schematic_Tutorial2_C",
+    "Schematic_Tutorial3_C",
+    "Schematic_Tutorial4_C",
+    "Schematic_2-1_C",
+    "Schematic_3-4_C",
+    "Schematic_4-1_C",
+  ]) {
+    expect(
+      (
+        await page.request.put("/api/planer/progress", {
+          data: { category: "hub", gameId, enabled: true },
+        })
+      ).ok(),
+    ).toBe(true);
+  }
+  const werkName = `Werk Beton ${device}`;
+  const created = await page.request.post("/api/werke", {
+    data: { name: werkName, status: "in_betrieb" },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const { id } = (await created.json()) as { id: number };
+  for (const position of [
+    { kind: "input", product: "Desc_Stone_C", rate: 480 },
+    { kind: "output", product: "Desc_Cement_C", rate: 160 },
+  ]) {
+    const added = await page.request.post(`/api/werke/${id}/positionen`, {
+      data: position,
+    });
+    expect(added.status(), await added.text()).toBe(201);
+  }
+
+  await page.addInitScript(
+    (theme) => {
+      sessionStorage.setItem("ibso.booted", "1");
+      localStorage.setItem("ibso.theme", theme);
+    },
+    isMobile ? "light" : "dark",
+  );
+  await page.setViewportSize({ width: isMobile ? 320 : 1920, height: 900 });
+  await page.goto("/planer");
+  await page.getByRole("tab", { name: "Rechner" }).click();
+
+  async function pick(label: string, item: string) {
+    await page.getByLabel(label, { exact: true }).click();
+    const picker = page.getByRole("dialog", { name: "Gegenstand wählen" });
+    await picker.getByLabel("Gegenstände suchen").fill(item);
+    await picker.getByRole("button", { name: item, exact: true }).click();
+  }
+
+  await pick("Ziel 1", "Stahlbetonträger");
+  await page.getByLabel("Menge pro Minute", { exact: true }).fill("15");
+
+  const sources = page.getByRole("region", { name: "Quellen" });
+  const addSource = sources.getByRole("button", { name: "Quelle hinzufügen" });
+  await addSource.click();
+  await addSource.click();
+  await pick("Rohstoff für Quelle 1", "Eisenerz");
+  await pick("Rohstoff für Quelle 2", "Kohle");
+  for (const count of await sources.getByLabel("Anzahl Quellen").all())
+    await count.fill("7");
+
+  const werke = page.getByRole("region", { name: "Werk-Eingänge" });
+  await werke.getByRole("button", { name: "Werk-Eingang hinzufügen" }).click();
+  await werke.getByRole("combobox", { name: "Werk 1", exact: true }).click();
+  await page.getByRole("option", { name: werkName, exact: true }).click();
+
+  // Zur Auswahl stehen nur die Ausgänge des Werks, nicht sein Kalkstein-Eingang.
+  const product = werke.getByRole("combobox", {
+    name: "Produkt von Werk 1",
+    exact: true,
+  });
+  await product.click();
+  await expect(page.getByRole("option")).toHaveText(["Beton"]);
+  await page.getByRole("option").filter({ hasText: "Beton" }).click();
+  await expect(
+    werke.getByText("Freie Kapazität: 160 Stk./min von 160 Stk./min"),
+  ).toBeVisible();
+
+  const amount = werke.getByLabel("Menge pro Minute");
+  await amount.fill("160");
+  await expect(werke.getByRole("status")).toHaveCount(0);
+
+  const calculate = page.getByRole("button", {
+    name: "Berechnen",
+    exact: true,
+  });
+  await calculate.click();
+  const result = page
+    .getByRole("heading", { name: "Berechnung", exact: true })
+    .locator("../..");
+  await expect(result.getByText("Vollständig", { exact: true })).toBeVisible();
+  await expect(
+    result.getByText(new RegExp(`Beton · 160 Stk\\./min aus „${werkName}“`)),
+  ).toBeVisible();
+  await expect(
+    result.getByText(/Beton · 90 Stk\.\/min → Stahlbetonträger/),
+  ).toBeVisible();
+  const chain = page
+    .getByRole("heading", { name: "Produktionskette" })
+    .locator("..");
+  await chain.getByRole("tab", { name: "Liste", exact: true }).click();
+  // Beton wird nicht hergestellt, und es gibt keine Kalkstein-Aufrechnung.
+  await expect(
+    chain.getByRole("heading", { name: "Beton", exact: true }),
+  ).toHaveCount(0);
+  await expect(result.getByText("Kalkstein")).toHaveCount(0);
+
+  // 900 pro Minute übersteigen die freie Kapazität: Warnung, Berechnung läuft trotzdem.
+  await amount.fill("900");
+  const warning = werke.getByRole("status");
+  await expect(warning).toContainText(
+    `Das Werk „${werkName}“ hat für Beton nur noch 160 Stk./min frei, geplant sind 900 Stk./min.`,
+  );
+  await expect(warning).toContainText("Du kannst trotzdem planen.");
+  await contrast(warning);
+  await calculate.click();
+  await expect(result.getByText("Vollständig", { exact: true })).toBeVisible();
+  await expect(
+    result.getByText(new RegExp(`Beton · 900 Stk\\./min aus „${werkName}“`)),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+
+  // Der Plan lässt sich mit Werk-Eingang speichern und wieder öffnen.
+  const name = `Werk-Eingang ${device}`;
+  await page.getByRole("button", { name: "Plan speichern" }).click();
+  const save = page.getByRole("dialog", { name: "Plan speichern" });
+  await save.getByLabel("Planname").fill(name);
+  await save.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Pläne" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  const saved = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name, exact: true }) });
+  await saved.getByRole("button", { name: "Öffnen" }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Werk-Eingänge" })
+      .getByRole("combobox", { name: "Werk 1", exact: true }),
+  ).toHaveText(werkName);
+  await expect(
+    result.getByText(new RegExp(`Beton · 900 Stk\\./min aus „${werkName}“`)),
+  ).toBeVisible();
 });
