@@ -177,6 +177,8 @@
   --link: #00a0ff;
   --danger: #ff8a8a;
   --on-danger: #0d0e0f;
+  --warning: #ffd23f;
+  --on-warning: #0d0e0f;
   --success: #6fdc8c;
   --on-success: #0d0e0f;
   /* Diagrammfarben (Serien, Grafikkontrast >= 3:1 auf den Flächen) */
@@ -233,6 +235,8 @@
   --link: #00669f;
   --danger: #b42323;
   --on-danger: #ffffff;
+  --warning: #7a5500;
+  --on-warning: #ffffff;
   --success: #1b6b34;
   --on-success: #ffffff;
   /* Diagrammfarben (Serien, Grafikkontrast >= 3:1 auf den Flächen) */
@@ -372,6 +376,8 @@
   --color-accent: var(--accent-text);
   --color-link: var(--link);
   --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-on-warning: var(--on-warning);
   --color-success: var(--success);
   --color-overlay: var(--overlay);
 

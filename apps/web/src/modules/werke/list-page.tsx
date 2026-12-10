@@ -27,6 +27,13 @@ import {
 } from "../../ui";
 import { useWerkeQuery } from "./api";
 import {
+  CAPACITY_FILTERS,
+  CAPACITY_SORTS,
+  type CapacityControls,
+  CapacityView,
+  DEFAULT_CAPACITY_SORT,
+} from "./capacity-view";
+import {
   formatStamp,
   WERK_STATUS_LABELS,
   WerkImage,
@@ -34,7 +41,7 @@ import {
 } from "./status";
 import { WerkFormDialog } from "./werk-form";
 
-type View = "kacheln" | "tabelle";
+type View = "kacheln" | "tabelle" | "kapazitaet";
 const ALL = "__alle";
 
 function WerkTiles({ items }: { items: readonly Werk[] }) {
@@ -118,8 +125,9 @@ export function WerkeListPage() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
 
+  const ansicht = params.get("ansicht");
   const view: View =
-    params.get("ansicht") === "tabelle" ? "tabelle" : "kacheln";
+    ansicht === "tabelle" || ansicht === "kapazitaet" ? ansicht : "kacheln";
   const q = params.get("q") ?? "";
   const parsedStatus = werkStatusSchema.safeParse(params.get("status"));
   const status: WerkStatus | undefined = parsedStatus.success
@@ -133,6 +141,16 @@ export function WerkeListPage() {
     ...(showArchived ? { archived: "include" as const } : {}),
   };
   const werke = useWerkeQuery(query);
+
+  const sortParam = params.get("sortierung");
+  const filterParam = params.get("filter");
+  const capacityControls: CapacityControls = {
+    q: params.get("produkt") ?? "",
+    sort:
+      CAPACITY_SORTS.find((value) => value === sortParam) ??
+      DEFAULT_CAPACITY_SORT,
+    filter: CAPACITY_FILTERS.find((value) => value === filterParam) ?? "alle",
+  };
 
   function update(patch: Record<string, string | null>) {
     const next = new URLSearchParams(params);
@@ -167,72 +185,104 @@ export function WerkeListPage() {
         </p>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] md:items-end">
-        <Input
-          type="search"
-          aria-label="Werke nach Name durchsuchen"
-          placeholder="Nach Name suchen …"
-          value={q}
-          onChange={(event) => update({ q: event.target.value })}
-        />
-        <Select
-          value={status ?? ALL}
-          onValueChange={(value) =>
-            update({ status: value === ALL ? null : value })
-          }
-        >
-          <SelectTrigger aria-label="Nach Status filtern">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Alle Status</SelectItem>
-            {WERK_STATUSES.map((value) => (
-              <SelectItem key={value} value={value}>
-                {WERK_STATUS_LABELS[value]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <SegmentedControl
-          ariaLabel="Ansicht wählen"
-          value={view}
-          onValueChange={(value) =>
-            update({ ansicht: value === "tabelle" ? "tabelle" : null })
-          }
-          options={[
-            { value: "kacheln", label: "Kacheln" },
-            { value: "tabelle", label: "Tabelle" },
-          ]}
-        />
-      </div>
-      <Toggle
-        pressed={showArchived}
-        onPressedChange={(pressed) => update({ archiv: pressed ? "1" : null })}
-        label="Archivierte Werke"
-        onLabel="Sichtbar"
-        offLabel="Ausgeblendet"
+      <SegmentedControl
+        ariaLabel="Ansicht wählen"
+        value={view}
+        onValueChange={(value) =>
+          update({ ansicht: value === "kacheln" ? null : value })
+        }
+        options={[
+          { value: "kacheln", label: "Kacheln" },
+          { value: "tabelle", label: "Tabelle" },
+          { value: "kapazitaet", label: "Kapazität" },
+        ]}
+        className="md:max-w-xl"
       />
 
-      {werke.isPending ? (
-        <LoadingState label="Werksregister wird geladen …" />
-      ) : werke.isError ? (
-        <ErrorState
-          message={werke.error.message}
-          onRetry={() => werke.refetch()}
-        />
-      ) : items.length === 0 ? (
-        <EmptyState
-          title={filtered ? "Keine Treffer" : "Noch keine Werke eingetragen"}
-          description={
-            filtered
-              ? "Für diese Auswahl liegt kein Eintrag vor."
-              : "Das Register ist leer. Das ändert sich mit dem ersten Eintrag."
+      {view === "kapazitaet" ? (
+        <CapacityView
+          controls={capacityControls}
+          includePlanned={params.get("geplant") === "1"}
+          onControls={(patch) =>
+            update({
+              ...(patch.q !== undefined ? { produkt: patch.q } : {}),
+              ...(patch.sort !== undefined
+                ? {
+                    sortierung:
+                      patch.sort === DEFAULT_CAPACITY_SORT ? null : patch.sort,
+                  }
+                : {}),
+              ...(patch.filter !== undefined
+                ? { filter: patch.filter === "alle" ? null : patch.filter }
+                : {}),
+            })
           }
+          onIncludePlanned={(value) => update({ geplant: value ? "1" : null })}
         />
-      ) : view === "tabelle" ? (
-        <WerkTable items={items} />
       ) : (
-        <WerkTiles items={items} />
+        <>
+          <div className="grid gap-3 md:grid-cols-2 md:items-end">
+            <Input
+              type="search"
+              aria-label="Werke nach Name durchsuchen"
+              placeholder="Nach Name suchen …"
+              value={q}
+              onChange={(event) => update({ q: event.target.value })}
+            />
+            <Select
+              value={status ?? ALL}
+              onValueChange={(value) =>
+                update({ status: value === ALL ? null : value })
+              }
+            >
+              <SelectTrigger aria-label="Nach Status filtern">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>Alle Status</SelectItem>
+                {WERK_STATUSES.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {WERK_STATUS_LABELS[value]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Toggle
+            pressed={showArchived}
+            onPressedChange={(pressed) =>
+              update({ archiv: pressed ? "1" : null })
+            }
+            label="Archivierte Werke anzeigen"
+            onLabel="An"
+            offLabel="Aus"
+            className="w-full sm:w-auto"
+          />
+
+          {werke.isPending ? (
+            <LoadingState label="Werksregister wird geladen …" />
+          ) : werke.isError ? (
+            <ErrorState
+              message={werke.error.message}
+              onRetry={() => werke.refetch()}
+            />
+          ) : items.length === 0 ? (
+            <EmptyState
+              title={
+                filtered ? "Keine Treffer" : "Noch keine Werke eingetragen"
+              }
+              description={
+                filtered
+                  ? "Für diese Auswahl liegt kein Eintrag vor."
+                  : "Das Register ist leer. Das ändert sich mit dem ersten Eintrag."
+              }
+            />
+          ) : view === "tabelle" ? (
+            <WerkTable items={items} />
+          ) : (
+            <WerkTiles items={items} />
+          )}
+        </>
       )}
 
       <WerkFormDialog

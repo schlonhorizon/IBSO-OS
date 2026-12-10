@@ -18,6 +18,7 @@ import {
   type CapacityPosition,
   type CapacityWerk,
   computeCapacity,
+  counts,
   outputBalance,
   round,
   supplyGap,
@@ -85,12 +86,18 @@ export function getCapacity(
 ): CapacityResult {
   const werkList = loadWerke(db);
   const byId = new Map(werkList.map((werk) => [werk.id, werk]));
+  const positions = db.select().from(werkPositions).all().map(toPosition);
+  const deliveryList = db.select().from(werkDeliveries).all().map(toDelivery);
   const outcome = computeCapacity({
     werke: werkList,
-    positions: db.select().from(werkPositions).all().map(toPosition),
-    deliveries: db.select().from(werkDeliveries).all().map(toDelivery),
+    positions,
+    deliveries: deliveryList,
     includePlanned,
   });
+  const active = (id: number) => {
+    const werk = byId.get(id);
+    return werk !== undefined && counts(werk, includePlanned);
+  };
   const ref = (id: number) => {
     const werk = byId.get(id);
     if (!werk) throw new Error(`Werk ${id} fehlt.`);
@@ -99,7 +106,40 @@ export function getCapacity(
   return {
     includePlanned,
     products: outcome.products
-      .map((entry) => ({ ...productInfo(entry.product), ...entry }))
+      .map((entry) => ({
+        ...productInfo(entry.product),
+        ...entry,
+        producers: positions
+          .filter(
+            (position) =>
+              position.kind === "output" &&
+              position.product === entry.product &&
+              active(position.werkId),
+          )
+          .map((position) => ({
+            werk: ref(position.werkId),
+            rate: round(position.rate),
+            reserve: round(position.reserve),
+          }))
+          .sort((a, b) => a.werk.name.localeCompare(b.werk.name, "de")),
+        deliveries: deliveryList
+          .filter(
+            (delivery) =>
+              delivery.product === entry.product &&
+              active(delivery.fromWerkId) &&
+              active(delivery.toWerkId),
+          )
+          .map((delivery) => ({
+            from: ref(delivery.fromWerkId),
+            to: ref(delivery.toWerkId),
+            rate: round(delivery.rate),
+          }))
+          .sort(
+            (a, b) =>
+              a.from.name.localeCompare(b.from.name, "de") ||
+              a.to.name.localeCompare(b.to.name, "de"),
+          ),
+      }))
       .sort((a, b) => a.productName.localeCompare(b.productName, "de")),
     power: outcome.power,
     undersupplied: outcome.undersupplied.map((gap) => ({

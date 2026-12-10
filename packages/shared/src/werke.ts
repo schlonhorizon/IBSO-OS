@@ -217,6 +217,18 @@ export const capacityResultSchema = z.object({
       reserve: z.number(),
       free: z.number(),
       status: z.enum(CAPACITY_STATUSES),
+      /** Zählende Werke, die das Produkt erzeugen. */
+      producers: z.array(
+        z.object({
+          werk: werkRefSchema,
+          rate: z.number(),
+          reserve: z.number(),
+        }),
+      ),
+      /** Zählende Empfänger-Werke und ihre Bezugsmenge, nach Lieferant gruppiert. */
+      deliveries: z.array(
+        z.object({ from: werkRefSchema, to: werkRefSchema, rate: z.number() }),
+      ),
     }),
   ),
   power: z.object({
