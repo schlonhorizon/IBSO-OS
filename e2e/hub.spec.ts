@@ -283,4 +283,91 @@ test("Hub: Feed-Widget postet, aktualisiert die Liste und begrenzt auf 140 Zeich
   const list = await (await page.request.get("/api/feed/posts")).json();
   const own = list.threads.find((t: { body: string }) => t.body === text);
   if (own) await page.request.delete(`/api/feed/posts/${own.id}`);
+
+test("Hub: Werke-Widget zeigt Engpässe, freie Kapazitäten und Strom passend zur Kapazitäts-API", async ({
+  page,
+  isMobile,
+}) => {
+  const suffix = isMobile ? "Handy" : "Desktop";
+  await loginAsGrill(page, isMobile);
+
+  // Ein Lieferant erzeugt 100/min, der Empfänger bezieht 130/min: überbucht.
+  const post = async (path: string, data: object) => {
+    const response = await page.request.post(path, { data });
+    expect(response.ok(), `${path}: ${response.status()}`).toBe(true);
+    return (await response.json()) as { id: number };
+  };
+  const from = await post("/api/werke", {
+    name: `Hub-Hütte ${suffix}`,
+    status: "in_betrieb",
+  });
+  const to = await post("/api/werke", {
+    name: `Hub-Zieherei ${suffix}`,
+    status: "in_betrieb",
+  });
+  await post(`/api/werke/${from.id}/positionen`, {
+    kind: "output",
+    product: "Desc_CopperIngot_C",
+    rate: 100,
+  });
+  await post(`/api/werke/${to.id}/lieferungen`, {
+    fromWerkId: from.id,
+    product: "Desc_CopperIngot_C",
+    rate: 130,
+  });
+
+  await page.goto("/");
+  const widget = page.locator('[data-hub-widget="werke"]');
+  await expect(widget).toBeVisible();
+
+  const capacity = await (
+    await page.request.get("/api/werke/kapazitaet?includePlanned=false")
+  ).json();
+  const list = await (
+    await page.request.get("/api/werke?status=in_betrieb")
+  ).json();
+  const number = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 4 });
+
+  // Kachel-Kennzahl und Werkeliste stimmen überein.
+  await expect(page.locator('a[data-hub-tile="werke"]')).toContainText(
+    `${list.length} in Betrieb`,
+  );
+
+  // Strombilanz wie in der Kapazitätsansicht.
+  const { generatedMw, consumedMw, freeMw } = capacity.power;
+  await expect(
+    widget.locator('[data-werke-hub-power="generated"]'),
+  ).toContainText(`${number.format(generatedMw)} MW`);
+  await expect(
+    widget.locator('[data-werke-hub-power="consumed"]'),
+  ).toContainText(`${number.format(consumedMw)} MW`);
+  await expect(widget.locator('[data-werke-hub-power="free"]')).toContainText(
+    `${number.format(freeMw)} MW`,
+  );
+
+  // Probleme: alle nicht-„ok“-Produkte, überbuchte zuerst, Warnstatus sichtbar.
+  const problems = capacity.products.filter(
+    (entry: { status: string }) => entry.status !== "ok",
+  );
+  const rows = widget.locator("[data-werke-hub-problems] li");
+  await expect(rows).toHaveCount(problems.length);
+  const copper = widget.locator('li[data-status="ueberbucht"]', {
+    hasText: "Kupferbarren",
+  });
+  await expect(copper).toBeVisible();
+  await expect(copper).toContainText("Überbucht");
+
+  // Größte freie Kapazitäten: höchstens drei, absteigend.
+  const free = capacity.products
+    .filter((entry: { free: number }) => entry.free > 0)
+    .sort((a: { free: number }, b: { free: number }) => b.free - a.free)
+    .slice(0, 3);
+  await expect(widget.locator("[data-werke-hub-free] li")).toHaveCount(
+    free.length,
+  );
+
+  // Link zur Kapazitätsansicht.
+  await widget.getByRole("link", { name: "Zur Kapazitätsansicht" }).click();
+  await expect(page).toHaveURL(/\/werke\?ansicht=kapazitaet$/);
+  await expect(page.getByRole("group", { name: "Strombilanz" })).toBeVisible();
 });
