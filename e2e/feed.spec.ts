@@ -275,6 +275,8 @@ test("Feed: Ungelesen-Zähler am Feed-Symbol (eigene und automatische Meldungen 
   expect(login.status()).toBe(200);
   await page.addInitScript(() => {
     sessionStorage.setItem("ibso.booted", "1");
+    // Die Tafel-Einblendung würde den Kopf während des Wartens auf das Polling sperren.
+    localStorage.setItem("ibso.tafeln", "off");
   });
   // Lesestand von Grill auf „jetzt“ setzen, damit frühere Beiträge nicht zählen.
   expect((await page.request.post("/api/feed/read")).status()).toBe(200);
