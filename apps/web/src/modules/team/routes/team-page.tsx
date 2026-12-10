@@ -144,6 +144,35 @@ export function TeamPage() {
             normsError={normsError}
             onRetryNorms={() => void normsQuery.refetch()}
           />
+
+          <section
+            aria-labelledby="team-gruppenbild-titel"
+            className="space-y-[var(--space-2)]"
+          >
+            <h2
+              id="team-gruppenbild-titel"
+              className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent"
+            >
+              Belegschaftsfoto
+            </h2>
+            <figure className="m-0 border-[length:var(--border)] border-strong bg-surface fx-shadow-hard">
+              <img
+                src="/team/gruppe-hq.webp"
+                srcSet="/team/gruppe-hq-1200.webp 1200w, /team/gruppe-hq.webp 2400w"
+                sizes="(min-width: 1280px) 1200px, 100vw"
+                width={2400}
+                height={1340}
+                loading="lazy"
+                decoding="async"
+                alt="Vier Teammitglieder in orangefarbenen und dunklen Arbeitsanzügen mit Helmen stehen nachts im Regen vor dem leuchtenden IBSO-Hauptquartier. Links neben der Mitte steht der Schneemann Rudolf mit Weihnachtsmütze und Schal, eine Person hält eine Zuckerstange."
+                className="block h-auto w-full"
+              />
+              <figcaption className="border-t border-line-soft p-[var(--space-2)] font-mono text-xs font-bold text-fg-dim">
+                Belegschaftsfoto vor der Hauptverwaltung, Wintersaison.
+                Schneemann: Rudolf, Mitarbeiter ehrenhalber.
+              </figcaption>
+            </figure>
+          </section>
         </>
       )}
     </div>
