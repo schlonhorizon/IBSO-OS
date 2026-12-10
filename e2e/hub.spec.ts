@@ -246,3 +246,41 @@ test("Hub: Coins-Widget zeigt Kontostand und Rangliste passend zu den Coins-APIs
   await widget.getByRole("link", { name: "Zum IBSO-Shop" }).click();
   await expect(page).toHaveURL(/\/shop$/);
 });
+
+test("Hub: Feed-Widget postet, aktualisiert die Liste und begrenzt auf 140 Zeichen", async ({
+  page,
+  isMobile,
+}) => {
+  await loginAsGrill(page, isMobile);
+  await page.goto("/");
+
+  const widget = page.locator('[data-hub-widget="feed"]');
+  await expect(widget).toBeVisible();
+  await expect(widget.getByRole("link", { name: "Zum Feed" })).toBeVisible();
+
+  const input = widget.getByRole("textbox", { name: "Kurzmeldung" });
+  const text = `Hub-E2E ${Date.now()}`;
+
+  // Limit: 141 Zeichen werden angezeigt, aber nicht gesendet.
+  await input.fill("x".repeat(141));
+  await expect(widget).toContainText("141 / 140 Zeichen");
+  await widget.getByRole("button", { name: "Posten" }).click();
+  await expect(widget).toContainText("höchstens 140 Zeichen");
+
+  // Gültiger Beitrag erscheint im Widget und im Feed.
+  await input.fill(text);
+  await widget.getByRole("button", { name: "Posten" }).click();
+  await expect(widget.locator("[data-feed-hub-post]").first()).toContainText(
+    text,
+  );
+  await expect(input).toHaveValue("");
+
+  await widget.getByRole("link", { name: "Zum Feed" }).click();
+  await expect(page).toHaveURL(/\/feed$/);
+  await expect(page.getByText(text).first()).toBeVisible();
+
+  // Aufräumen: eigenen Test-Beitrag löschen.
+  const list = await (await page.request.get("/api/feed/posts")).json();
+  const own = list.threads.find((t: { body: string }) => t.body === text);
+  if (own) await page.request.delete(`/api/feed/posts/${own.id}`);
+});
