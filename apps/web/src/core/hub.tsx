@@ -43,7 +43,7 @@ export interface HubWidgetData {
 
 /**
  * Eine Kachel je Modul mit Navigationseintrag, in der Reihenfolge der
- * Navigation. Der Link zeigt auf den ersten Navigationspunkt des Moduls.
+ * Navigation, sowie je Modul mit `hub.tile`. Der Link zeigt auf den ersten Navigationspunkt des Moduls.
  */
 export function buildHubTiles(modules: readonly WebModule[]): HubTileData[] {
   const byId = new Map(modules.map((module) => [module.id, module]));
@@ -74,7 +74,42 @@ export function buildHubTiles(modules: readonly WebModule[]): HubTileData[] {
       metric: module.hub?.tileMetric,
     });
   }
+  // Module ohne Navigationseintrag melden ihre Kachel über `hub.tile` an und
+  // werden nach `order` zwischen die Navigations-Kacheln einsortiert.
+  const orderOf = new Map(
+    modules.map((module) => [module.id, navOrderOf(module)]),
+  );
+  for (const module of modules) {
+    const tile = module.hub?.tile;
+    if (!tile || seen.has(module.id)) {
+      continue;
+    }
+    seen.add(module.id);
+    const entry: HubTileData = {
+      moduleId: module.id,
+      title: module.title,
+      icon: module.icon,
+      to: tile.to,
+      metric: module.hub?.tileMetric,
+    };
+    const at = tiles.findIndex(
+      (existing) => (orderOf.get(existing.moduleId) ?? 0) > tile.order,
+    );
+    tiles.splice(at === -1 ? tiles.length : at, 0, entry);
+    orderOf.set(module.id, tile.order);
+    orderOf.set(module.id, tile.order);
+  }
   return tiles;
+}
+
+/** Kleinste Navigationsposition eines Moduls (für das Einsortieren von `hub.tile`). */
+function navOrderOf(module: WebModule): number {
+  const orders = [
+    module.nav?.order,
+    module.menu?.order,
+    ...(module.menuItems ?? []).map((item) => item.order),
+  ].filter((order): order is number => order !== undefined);
+  return orders.length > 0 ? Math.min(...orders) : Number.POSITIVE_INFINITY;
 }
 
 /** Widgets der Module, aufsteigend nach `widgetOrder` (bei Gleichstand Modulreihenfolge). */

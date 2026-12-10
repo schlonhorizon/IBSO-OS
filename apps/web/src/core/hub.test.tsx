@@ -138,6 +138,40 @@ describe("Hub-Metadaten der Module", () => {
     ]);
   });
 
+  it("erzeugt eine Kachel für Module ohne Navigationseintrag über hub.tile und sortiert sie ein", () => {
+    const tiles = buildHubTiles([
+      mod("alpha", "Alpha", { nav: { label: "Alpha", order: 1 } }),
+      mod("beta", "Beta", { nav: { label: "Beta", order: 3 } }),
+      mod("still", "Still", {
+        nav: undefined,
+        hub: { tile: { to: "/still", order: 2 }, tileMetric: Metric },
+      }),
+      mod("ende", "Ende", {
+        nav: undefined,
+        hub: { tile: { to: "/ende", order: 9 } },
+      }),
+      // Ohne hub.tile und ohne nav bleibt es ohne Kachel.
+      mod("stumm", "Stumm", { nav: undefined }),
+    ]);
+    expect(tiles.map((tile) => [tile.moduleId, tile.to])).toEqual([
+      ["alpha", "/alpha"],
+      ["still", "/still"],
+      ["beta", "/beta"],
+      ["ende", "/ende"],
+    ]);
+    expect(tiles[1]?.metric).toBe(Metric);
+  });
+
+  it("lässt hub.tile bei Modulen mit Navigationseintrag unberücksichtigt", () => {
+    const tiles = buildHubTiles([
+      mod("alpha", "Alpha", {
+        nav: { label: "Alpha", order: 1 },
+        hub: { tile: { to: "/anders", order: 5 } },
+      }),
+    ]);
+    expect(tiles.map((tile) => tile.to)).toEqual(["/alpha"]);
+  });
+
   it("sortiert Widgets nach widgetOrder und merkt sich die Größe", () => {
     const widgets = buildHubWidgets(createModules());
     expect(widgets.map((w) => [w.moduleId, w.wide])).toEqual([

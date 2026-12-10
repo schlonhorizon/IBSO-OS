@@ -78,6 +78,13 @@ export interface ModuleHub {
   widgetSize?: HubWidgetSize;
   /** Kleine Kennzahl in der App-Kachel des Moduls (z. B. „4 in Betrieb“). */
   tileMetric?: ComponentType;
+  /**
+   * App-Kachel für ein Modul ohne Navigationseintrag (z. B. Feed, das nur ein
+   * Icon in der Kopfzeile hat). `order` ordnet die Kachel zwischen die Kacheln
+   * der Module mit Navigationseintrag (gleiche Skala wie `nav.order`). Module mit
+   * Navigationseintrag behalten ihre Kachel; dieses Feld gilt dann nicht.
+   */
+  tile?: { to: string; order: number };
 }
 
 /**

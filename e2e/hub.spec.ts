@@ -69,6 +69,7 @@ test("Hub: Lagebericht, Begrüßung und App-Kacheln auf /, Klick führt zur App"
   expect(await tiles.count()).toBeGreaterThanOrEqual(6);
   for (const id of [
     "normen",
+    "feed",
     "team",
     "coins",
     "planer",
@@ -77,9 +78,12 @@ test("Hub: Lagebericht, Begrüßung und App-Kacheln auf /, Klick führt zur App"
   ]) {
     await expect(page.locator(`a[data-hub-tile="${id}"]`)).toBeVisible();
   }
-  await expect(
-    page.locator("a[data-hub-tile]", { hasText: /^Feed/ }),
-  ).toHaveCount(0);
+  // Feed hat keinen Navigationseintrag, aber eine Kachel (hub.tile) mit Kennzahl.
+  const feedTile = page.locator('a[data-hub-tile="feed"]');
+  await expect(feedTile).toHaveAttribute("href", "/feed");
+  await expect(feedTile).toContainText(/Keine neuen Beiträge|ungelesen/);
+  // Die Hauptnavigation bleibt ohne Feed-Eintrag, Tafeln bekommen keine Kachel.
+  await expect(page.locator('a[data-hub-tile="tafeln"]')).toHaveCount(0);
 
   // Zwei Spalten auf dem Handy, kein seitliches Überlaufen.
   if (isMobile) {
