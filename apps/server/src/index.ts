@@ -28,6 +28,7 @@ const app = createApp({
     : fileURLToPath(new URL("../../web/dist/", import.meta.url)),
   sessionSecret,
   browserCredentials,
+  dataDir,
 });
 
 const server = serve(

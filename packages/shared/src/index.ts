@@ -54,6 +54,8 @@ export {
   updateProfileDetailsSchema,
 } from "./team.ts";
 
+export * from "./werke.ts";
+
 export const pingSchema = z.object({
   status: z.literal("ok"),
 });

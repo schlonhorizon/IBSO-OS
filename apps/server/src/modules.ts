@@ -8,6 +8,7 @@ import { manifest as ping } from "./modules/ping/index.ts";
 import { manifest as planer } from "./modules/planer/index.ts";
 import { manifest as spielstand } from "./modules/spielstand/index.ts";
 import { manifest as team } from "./modules/team/index.ts";
+import { manifest as werke } from "./modules/werke/index.ts";
 
 export interface ServerModule {
   id: string;
@@ -51,4 +52,5 @@ export const modules: readonly ServerModule[] = [
   coins,
   planer,
   spielstand,
+  werke,
 ];
