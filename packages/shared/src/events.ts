@@ -9,6 +9,7 @@ export type EventType =
   | "spielstand.save_deleted"
   | "planer.progress_updated"
   | "planer.plan_created"
+  | "planer.plan_updated"
   | "planer.plan_deleted"
   | "profile.created"
   | "profile.updated"
