@@ -53,11 +53,15 @@ function renderApp(
 }
 
 describe("App & Shell", () => {
-  it("zeigt IBSO-OS und das erfolgreiche Ping-Ergebnis ohne eingehängte Module", () => {
+  it("zeigt auf / den Hub mit Lagebericht, Begrüßung und Mainframe-Status ohne eingehängte Module", () => {
     const html = renderApp(["/"], []);
 
-    expect(html).toContain("IBSO-OS</h1>");
-    expect(html).toContain("Server verbunden.");
+    expect(html).toMatch(
+      /<h1[^>]*>Lagebericht vom <time dateTime="\d{4}-\d{2}-\d{2}">[^<]+<\/time><\/h1>/,
+    );
+    expect(html).toContain("Guten Tag, Tom.");
+    expect(html).toContain("Noch keine Apps eingehängt");
+    expect(html).not.toContain("Meldungen der Apps");
     expect(html).toContain("MAINFRAME IBSO-01");
     expect(html).toContain('data-slot="tafel-control"');
     expect(html).toContain(
@@ -119,7 +123,7 @@ describe("App & Shell", () => {
     }
   });
 
-  it("hängt das Modul Normen in Shell-Navigation und Startroute ein", () => {
+  it("hängt das Modul Normen in die Shell-Navigation ein und legt die Normtafel auf /normen", () => {
     const html = renderApp(["/"]);
 
     const navStart = html.indexOf('aria-label="Hauptnavigation"');
@@ -148,10 +152,26 @@ describe("App & Shell", () => {
 
     expect(html).toContain("MAINFRAME IBSO-01");
     expect(html).toContain('data-slot="tafel-control"');
+
+    // „/“ gehört dem Hub: Kachel „Normen“ führt auf die Normtafel unter /normen.
+    expect(html).toMatch(/<a data-hub-tile="normen"[^>]*href="\/normen"/);
+    expect(renderApp(["/normen"])).toContain("Normtafel wird geladen");
+    expect(renderApp(["/normen"])).not.toContain("Lagebericht vom");
   });
 
-  it("markiert Normensystem als aktiv auf / und /verzeichnis und Mitglieder als aktiv auf /team", () => {
-    for (const path of ["/", "/verzeichnis"]) {
+  it("markiert Übersicht als aktiv auf /, Normensystem auf /normen und /verzeichnis und Mitglieder auf /team", () => {
+    const hubHtml = renderApp(["/"]);
+    const hubNavStart = hubHtml.indexOf('aria-label="Hauptnavigation"');
+    const hubNav = hubHtml.slice(
+      hubNavStart,
+      hubHtml.indexOf("</nav>", hubNavStart),
+    );
+    expect(hubNav).toMatch(/aria-current="page"[^>]*href="\/"[^>]*>Übersicht/);
+    expect(hubNav).not.toMatch(
+      /<button[^>]*border-neon[^>]*><span>Normensystem<\/span>/,
+    );
+
+    for (const path of ["/normen", "/verzeichnis"]) {
       const html = renderApp([path]);
       const navStart = html.indexOf('aria-label="Hauptnavigation"');
       const navEnd = html.indexOf("</nav>", navStart);

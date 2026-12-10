@@ -1,0 +1,250 @@
+import type { SessionProfile } from "@ibso/shared";
+import { useQuery } from "@tanstack/react-query";
+import {
+  type ComponentType,
+  type ReactNode,
+  Suspense,
+  useMemo,
+  useState,
+} from "react";
+import { Link } from "react-router";
+import { modules as registeredModules, type WebModule } from "../modules";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Tile,
+  TileMeta,
+  TileTitle,
+} from "../ui";
+import { fetchSession } from "./api";
+import { sessionQueryKey } from "./auth/gate";
+import { ErrorBoundary } from "./error-boundary";
+import { MainframeStatus } from "./mainframe-status";
+import { buildLauncherEntries, buildNavEntries } from "./shell";
+
+/** Standardposition eines Widgets, das keine `widgetOrder` angibt. */
+export const DEFAULT_WIDGET_ORDER = 100;
+
+export interface HubTileData {
+  moduleId: string;
+  title: string;
+  icon: WebModule["icon"];
+  to: string;
+  metric?: ComponentType;
+}
+
+export interface HubWidgetData {
+  moduleId: string;
+  title: string;
+  widget: ComponentType;
+  wide: boolean;
+}
+
+/**
+ * Eine Kachel je Modul mit Navigationseintrag, in der Reihenfolge der
+ * Navigation. Der Link zeigt auf den ersten Navigationspunkt des Moduls.
+ */
+export function buildHubTiles(modules: readonly WebModule[]): HubTileData[] {
+  const byId = new Map(modules.map((module) => [module.id, module]));
+  const seen = new Set<string>();
+  const tiles: HubTileData[] = [];
+  for (const entry of buildLauncherEntries(buildNavEntries(modules))) {
+    const module = entry.moduleId ? byId.get(entry.moduleId) : undefined;
+    if (!module || seen.has(module.id)) {
+      continue;
+    }
+    seen.add(module.id);
+    tiles.push({
+      moduleId: module.id,
+      title: module.title,
+      icon: module.icon,
+      to: entry.to,
+      metric: module.hub?.tileMetric,
+    });
+  }
+  return tiles;
+}
+
+/** Widgets der Module, aufsteigend nach `widgetOrder` (bei Gleichstand Modulreihenfolge). */
+export function buildHubWidgets(
+  modules: readonly WebModule[],
+): HubWidgetData[] {
+  return modules
+    .flatMap((module, index) =>
+      module.hub?.widget
+        ? [
+            {
+              moduleId: module.id,
+              title: module.title,
+              widget: module.hub.widget,
+              wide: module.hub.widgetSize === "wide",
+              order: module.hub.widgetOrder ?? DEFAULT_WIDGET_ORDER,
+              index,
+            },
+          ]
+        : [],
+    )
+    .sort((a, b) => a.order - b.order || a.index - b.index)
+    .map(({ order: _order, index: _index, ...widget }) => widget);
+}
+
+const reportDateFormat = new Intl.DateTimeFormat("de-DE", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+function isoDay(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function WidgetFrame({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <ErrorBoundary
+      fallback={(_error, reset) => (
+        <ErrorState
+          title="Widget nicht verfügbar"
+          message={`Die Anzeige „${title}“ konnte nicht geladen werden. Der Rest der Übersicht ist nicht betroffen.`}
+          onRetry={reset}
+          retryLabel="Widget neu laden"
+        />
+      )}
+    >
+      <Suspense
+        fallback={
+          <LoadingState label={`${title} wird geladen …`} className="h-full" />
+        }
+      >
+        {children}
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
+function TileMetricFrame({ metric: Metric }: { metric: ComponentType }) {
+  return (
+    <ErrorBoundary fallback={() => <span>Kennzahl nicht verfügbar</span>}>
+      <Suspense fallback={<span>Wird geladen …</span>}>
+        <Metric />
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
+function HubTile({ tile }: { tile: HubTileData }) {
+  const Icon = tile.icon;
+  return (
+    <Tile asChild>
+      <Link to={tile.to} data-hub-tile={tile.moduleId}>
+        <span className="flex h-full min-h-24 flex-col justify-between gap-2">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center border-[length:var(--border-mid)] border-line bg-surface-2 text-accent">
+            <Icon className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+          </span>
+          <span className="block min-w-0">
+            <TileTitle className="mt-2 mb-0 text-base">{tile.title}</TileTitle>
+            {tile.metric && (
+              <TileMeta className="mt-1 justify-start font-mono">
+                <TileMetricFrame metric={tile.metric} />
+              </TileMeta>
+            )}
+          </span>
+        </span>
+      </Link>
+    </Tile>
+  );
+}
+
+export interface HubProps {
+  modules?: readonly WebModule[];
+  /** Stichtag des Lageberichts; ohne Angabe das heutige Datum. */
+  now?: Date;
+}
+
+export function Hub({ modules = registeredModules, now }: HubProps) {
+  const [today] = useState(() => now ?? new Date());
+  const session = useQuery<SessionProfile | null>({
+    queryKey: sessionQueryKey,
+    queryFn: ({ signal }) => fetchSession(signal),
+    enabled: false,
+  });
+  const name = session.data?.name;
+
+  const tiles = useMemo(() => buildHubTiles(modules), [modules]);
+  const widgets = useMemo(() => buildHubWidgets(modules), [modules]);
+
+  return (
+    <div className="space-y-8">
+      <section className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0 space-y-3">
+          <p className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
+            INTERGALAKTISCHE BAUSTANDARD ORGANISATION
+          </p>
+          <h1 className="wrap-anywhere text-3xl font-black font-wider uppercase leading-[0.95] tracking-[-0.02em] text-fg sm:text-5xl">
+            Lagebericht vom{" "}
+            <time dateTime={isoDay(today)}>
+              {reportDateFormat.format(today)}
+            </time>
+          </h1>
+          <p className="wrap-anywhere text-base text-fg-dim">
+            {name ? `Guten Tag, ${name}.` : "Guten Tag."}
+          </p>
+        </div>
+        <MainframeStatus />
+      </section>
+
+      <section aria-labelledby="hub-apps" className="space-y-3">
+        <h2
+          id="hub-apps"
+          className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-fg-faint"
+        >
+          Apps
+        </h2>
+        {tiles.length > 0 ? (
+          <div className="grid grid-cols-2 gap-[var(--space-2)] sm:grid-cols-3 lg:grid-cols-4">
+            {tiles.map((tile) => (
+              <HubTile key={tile.moduleId} tile={tile} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            title="Noch keine Apps eingehängt"
+            description="Module erscheinen hier, sobald sie sich mit einem Navigationseintrag in der Shell anmelden."
+          />
+        )}
+      </section>
+
+      {widgets.length > 0 && (
+        <section aria-labelledby="hub-widgets" className="space-y-3">
+          <h2
+            id="hub-widgets"
+            className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-fg-faint"
+          >
+            Meldungen der Apps
+          </h2>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            {widgets.map(({ moduleId, title, widget: Widget, wide }) => (
+              <div
+                key={moduleId}
+                data-hub-widget={moduleId}
+                className={wide ? "min-w-0 md:col-span-2" : "min-w-0"}
+              >
+                <WidgetFrame title={title}>
+                  <Widget />
+                </WidgetFrame>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
