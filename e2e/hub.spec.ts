@@ -157,3 +157,54 @@ test("Normen: Nach dem Löschen einer leeren Reihe landet man auf /normen", asyn
     page.getByRole("heading", { name: normtafelHeading }),
   ).toBeVisible();
 });
+
+test("Hub: Coins-Widget zeigt Kontostand und Rangliste passend zu den Coins-APIs", async ({
+  page,
+  isMobile,
+}) => {
+  await loginAsGrill(page, isMobile);
+  await page.goto("/");
+
+  const widget = page.locator('[data-hub-widget="coins"]');
+  await expect(widget).toBeVisible();
+
+  const account = await (
+    await page.request.get("/api/coins/profiles/grill")
+  ).json();
+  const board = await (await page.request.get("/api/coins/board")).json();
+  const sorted = [...board.ranking].sort(
+    (a, b) =>
+      b.earned - a.earned ||
+      b.balance - a.balance ||
+      a.name.localeCompare(b.name, "de"),
+  );
+
+  // Kontostand: Widget, Kachel-Kennzahl und API stimmen überein.
+  await expect(widget.locator("[data-coins-hub-balance]")).toContainText(
+    `${account.balance} Coins`,
+  );
+  await expect(page.locator('a[data-hub-tile="coins"]')).toContainText(
+    `${account.balance} Coins`,
+  );
+
+  // Rangliste: gleiche Profile, gleiche Reihenfolge, gleiche verdiente Coins.
+  const items = widget.locator("ol > li");
+  await expect(items).toHaveCount(sorted.length);
+  for (const [index, entry] of sorted.entries()) {
+    await expect(items.nth(index)).toContainText(entry.name);
+    await expect(items.nth(index)).toContainText(`${entry.earned} Coins`);
+  }
+
+  // Eigenes Profil ist genau einmal hervorgehoben.
+  const own = widget.locator("[data-coins-hub-own]");
+  await expect(own).toHaveCount(1);
+  await expect(own).toContainText("Grill");
+  await expect(own).toHaveAttribute("aria-current", "true");
+
+  // Links führen zu Rangliste und Shop.
+  await widget.getByRole("link", { name: "Zur Rangliste" }).click();
+  await expect(page).toHaveURL(/\/muenztafel$/);
+  await page.goto("/");
+  await widget.getByRole("link", { name: "Zum IBSO-Shop" }).click();
+  await expect(page).toHaveURL(/\/shop$/);
+});
