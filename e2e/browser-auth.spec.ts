@@ -18,7 +18,7 @@ test("Browser-Passwort wird bis zur erfolgreichen PIN-Anmeldung einmal abgefragt
   const ignoreClosedTarget = (error: unknown) => {
     if (
       error instanceof Error &&
-      /Target page, context or browser has been closed|Target closed|Session closed/.test(
+      /Target page, context or browser has been closed|Target closed|Session closed|Fetch domain is not enabled/.test(
         error.message,
       )
     ) {

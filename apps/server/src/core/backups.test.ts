@@ -1,6 +1,8 @@
 import {
+  mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -118,6 +120,37 @@ it("erstellt nach je 24 Stunden eine Sicherung", () => {
     expect(readdirSync(backupDir)).toHaveLength(2);
   } finally {
     clearInterval(timer);
+    sqlite.close();
+  }
+});
+
+it("sichert die Bilder mit demselben Zeitstempel und räumt sie mit auf", () => {
+  const { sqlite } = initializeDatabase(dataDir);
+  try {
+    const mediaDir = join(dataDir, "media", "werke");
+    mkdirSync(mediaDir, { recursive: true });
+    writeFileSync(join(mediaDir, "titel.webp"), "bild-eins");
+
+    const first = createBackup(sqlite, dataDir);
+    const firstMedia = `${first.slice(0, -".db".length)}.media`;
+    expect(readFileSync(join(firstMedia, "werke", "titel.webp"), "utf8")).toBe(
+      "bild-eins",
+    );
+
+    const old = new Date(Date.now() - 15 * dayMs);
+    utimesSync(firstMedia, old, old);
+    utimesSync(first, old, old);
+    writeFileSync(join(mediaDir, "titel.webp"), "bild-zwei");
+
+    const second = createBackup(sqlite, dataDir);
+    const secondMedia = `${second.slice(0, -".db".length)}.media`;
+    expect(readdirSync(join(dataDir, "backups")).sort()).toEqual(
+      [basename(second), basename(secondMedia)].sort(),
+    );
+    expect(readFileSync(join(secondMedia, "werke", "titel.webp"), "utf8")).toBe(
+      "bild-zwei",
+    );
+  } finally {
     sqlite.close();
   }
 });
