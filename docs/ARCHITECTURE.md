@@ -98,7 +98,7 @@ ibso-os/
 | `sessions` | `id` (zufällig), `profile_id`, `created_at`, `expires_at`, `last_seen_at`, `user_agent` |
 | `events` | `id`, `type`, `actor_id`, `subject_type`, `subject_id`, `data` (JSON), `created_at` |
 
-Modul-Tabellen (Plan): Normen `groups`, `series`, `norms`, `normen_meta` (Seed-Zustand; ohne Status: jede eingetragene Norm ist gültig); Team `profile_details` (Akte, 1:1 zu `profiles`); später Coins `ledger`, Shop `shop_items`, `inventory`; Feed `posts`, `reactions`, `mentions`; Medien `media_files`; Gebäude `buildings`; Planer `game_progress`, `plans`, `planer_save_state`; Spielstand `spielstand_saves`. Fremdschlüssel aus Modulen zeigen nur auf Kern-Tabellen oder auf Tabellen desselben Moduls.
+Modul-Tabellen (Plan): Normen `groups`, `series`, `norms`, `normen_meta` (Seed-Zustand; ohne Status: jede eingetragene Norm ist gültig); Team `profile_details` (Akte, 1:1 zu `profiles`); später Coins `ledger`, Shop `shop_items`, `inventory`; Feed `posts`, `reactions`, `mentions`; Medien `media_files`; Gebäude `buildings`; Planer `game_progress`, `plans`, `planer_save_state`; Spielstand `spielstand_saves`; Werke `werke` (Titelbild als generierter Dateiname unter `$DATA_DIR/media/werke/`, Inhaltsprüfung auf JPEG/PNG/WebP, 5 MB). Fremdschlüssel aus Modulen zeigen nur auf Kern-Tabellen oder auf Tabellen desselben Moduls.
 
 ## 6. Module
 
