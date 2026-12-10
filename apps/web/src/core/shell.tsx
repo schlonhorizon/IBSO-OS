@@ -43,6 +43,7 @@ export const MAX_INLINE_NAV_ITEMS = 6;
 /** Beschriftung der Navigationsgruppen; Module verweisen nur über die Id darauf. */
 export const NAV_GROUP_LABELS: Readonly<Record<string, string>> = {
   members: "Mitglieder",
+  konstruktion: "Konstruktion",
 };
 
 export interface ShellProps {

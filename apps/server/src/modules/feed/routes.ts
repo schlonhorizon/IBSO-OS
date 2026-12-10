@@ -7,6 +7,7 @@ import {
 import { type Context, Hono } from "hono";
 import type { AppEnv } from "../../core/app.ts";
 import {
+  countUnreadFeedPosts,
   createFeedPost,
   deleteFeedActivity,
   deleteFeedPost,
@@ -14,6 +15,7 @@ import {
   getFeedThread,
   listFeedActivity,
   listFeedPosts,
+  markFeedRead,
   toggleFeedReaction,
   updateFeedPost,
 } from "./service.ts";
@@ -36,6 +38,13 @@ function handleError(c: Context<AppEnv>, error: unknown) {
 }
 
 export const router = new Hono<AppEnv>()
+  .get("/unread", (c) =>
+    c.json({ count: countUnreadFeedPosts(c.var.db, c.var.profile.id) }),
+  )
+  .post("/read", (c) => {
+    markFeedRead(c.var.db, c.var.profile.id);
+    return c.json({ count: countUnreadFeedPosts(c.var.db, c.var.profile.id) });
+  })
   .get("/posts", (c) => c.json(listFeedPosts(c.var.db, c.var.profile.id)))
   .get("/posts/:id", (c) => {
     try {

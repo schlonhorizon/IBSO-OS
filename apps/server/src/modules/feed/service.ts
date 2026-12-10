@@ -18,11 +18,11 @@ import {
   type SessionProfile,
   type UpdateFeedPostOutput,
 } from "@ibso/shared";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import type { createEventEmitter } from "../../core/events.ts";
 import type { AppDatabase } from "../../db/client.ts";
 import { events, profiles, type StoredEvent } from "../../db/schema.ts";
-import { mentions, posts, reactions } from "./schema.ts";
+import { feedReadStates, mentions, posts, reactions } from "./schema.ts";
 
 export class FeedError extends Error {
   readonly status: 400 | 403 | 404;
@@ -850,4 +850,46 @@ export function deleteFeedActivity(
       subjectId: existing.subjectId,
     };
   });
+}
+
+/**
+ * Zählt echte Feed-Beiträge anderer Profile nach dem Lesestand. Ohne Lesestand
+ * gilt die Anlage des Profils als Stand. Aktivitätsmeldungen liegen in `events`
+ * und zählen nicht.
+ */
+export function countUnreadFeedPosts(
+  db: AppDatabase,
+  profileId: number,
+): number {
+  const profile = db
+    .select({ createdAt: profiles.createdAt })
+    .from(profiles)
+    .where(eq(profiles.id, profileId))
+    .get();
+  if (!profile) {
+    return 0;
+  }
+  const state = db
+    .select({ lastReadAt: feedReadStates.lastReadAt })
+    .from(feedReadStates)
+    .where(eq(feedReadStates.profileId, profileId))
+    .get();
+  const since = state?.lastReadAt ?? profile.createdAt;
+  const row = db
+    .select({ count: sql<number>`count(*)` })
+    .from(posts)
+    .where(and(ne(posts.authorId, profileId), gt(posts.createdAt, since)))
+    .get();
+  return row?.count ?? 0;
+}
+
+export function markFeedRead(db: AppDatabase, profileId: number): void {
+  const now = new Date().toISOString();
+  db.insert(feedReadStates)
+    .values({ profileId, lastReadAt: now })
+    .onConflictDoUpdate({
+      target: feedReadStates.profileId,
+      set: { lastReadAt: now },
+    })
+    .run();
 }

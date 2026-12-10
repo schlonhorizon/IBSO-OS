@@ -1,6 +1,13 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+  type APIRequestContext,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from "@playwright/test";
 
 const startPin = process.env.IBSO_E2E_START_PIN ?? "";
+const personalPin = process.env.IBSO_E2E_PERSONAL_PIN ?? "";
 
 test.use({
   httpCredentials: {
@@ -40,41 +47,29 @@ async function loginAsGrill(page: Page, isMobile: boolean) {
 }
 
 async function openFeed(page: Page, isMobile: boolean) {
-  if (isMobile) {
-    await page.getByRole("button", { name: "Alle Apps und Menü öffnen" }).tap();
-    const launcher = page.getByRole("dialog", {
-      name: "Alle Apps",
-      exact: true,
-    });
-    await launcher.getByRole("link", { name: /Feed/ }).click();
-  } else {
-    const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
+  const header = page.getByRole("banner");
+  const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
+  if (!isMobile) {
     const normenTrigger = nav.getByRole("button", { name: "Normensystem" });
     const membersTrigger = nav.getByRole("button", { name: "Mitglieder" });
-    const feedLink = nav.getByRole("link", { name: "Feed", exact: true });
+    const constructionTrigger = nav.getByRole("button", {
+      name: "Konstruktion",
+    });
     const newNormLink = nav.getByRole("link", {
       name: "+ Neue Norm",
       exact: true,
     });
     await expect(normenTrigger).toBeVisible();
     await expect(membersTrigger).toBeVisible();
-    await expect(feedLink).toBeVisible();
+    await expect(constructionTrigger).toBeVisible();
     await expect(newNormLink).toBeVisible();
     await expect(nav.getByRole("link", { name: "Bausteine" })).toHaveCount(0);
-
-    const normenBox = await normenTrigger.boundingBox();
-    const membersBox = await membersTrigger.boundingBox();
-    const feedBox = await feedLink.boundingBox();
-    const newNormBox = await newNormLink.boundingBox();
-    expect(normenBox && membersBox && feedBox && newNormBox).toBeTruthy();
-    if (normenBox && membersBox && feedBox && newNormBox) {
-      expect(normenBox.x).toBeLessThan(feedBox.x);
-      expect(feedBox.x).toBeLessThan(membersBox.x);
-      expect(membersBox.x).toBeLessThan(newNormBox.x);
-    }
-
-    await feedLink.click();
+    await expect(nav.getByRole("link", { name: /^Feed/ })).toHaveCount(0);
   }
+  // Der Feed-Eintrag sitzt rechts im Kopf und ist auch auf dem Handy sichtbar.
+  const feedLink = header.getByRole("link", { name: /^Feed/ });
+  await expect(feedLink).toBeVisible();
+  await feedLink.click();
   await expect(
     page.getByRole("heading", { name: "Feed", exact: true }),
   ).toBeVisible();
@@ -233,4 +228,122 @@ test("Feed: Beitrag (140/141 Zeichen), Antwort, Bearbeiten, Reaktionen, Reiterwe
   await expect(
     page.getByText(`Bearbeitet @Tom #1101 (${uniqueTag})`),
   ).toHaveCount(0);
+});
+
+/** Zweites Profil (Schlon) per API, damit Grill Beiträge „anderer“ sieht. */
+async function loginAsSchlonApi(
+  playwright: {
+    request: { newContext: (o: object) => Promise<APIRequestContext> };
+  },
+  baseURL: string | undefined,
+) {
+  const api = await playwright.request.newContext({
+    baseURL,
+    httpCredentials: {
+      username: "ibso-e2e",
+      password: process.env.IBSO_E2E_BROWSER_PASSWORD ?? "",
+    },
+  });
+  let login = await api.post("/api/auth/login", {
+    data: { slug: "schlon", pin: startPin },
+  });
+  if (login.status() === 200) {
+    const changed = await api.post("/api/auth/pin", {
+      data: { pin: personalPin },
+    });
+    expect(changed.status()).toBe(200);
+  } else {
+    login = await api.post("/api/auth/login", {
+      data: { slug: "schlon", pin: personalPin },
+    });
+    expect(login.status()).toBe(200);
+  }
+  return api;
+}
+
+test("Feed: Ungelesen-Zähler am Feed-Symbol (eigene und automatische Meldungen zählen nicht, 3, 9+, Öffnen setzt zurück)", async ({
+  page,
+  isMobile,
+  playwright,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const schlon = await loginAsSchlonApi(playwright, baseURL);
+  const login = await page.request.post("/api/auth/login", {
+    data: { slug: "grill", pin: startPin },
+  });
+  expect(login.status()).toBe(200);
+  await page.addInitScript(() => {
+    sessionStorage.setItem("ibso.booted", "1");
+    // Die Tafel-Einblendung würde den Kopf während des Wartens auf das Polling sperren.
+    localStorage.setItem("ibso.tafeln", "off");
+  });
+  // Lesestand von Grill auf „jetzt“ setzen, damit frühere Beiträge nicht zählen.
+  expect((await page.request.post("/api/feed/read")).status()).toBe(200);
+
+  const badge = page
+    .getByRole("banner")
+    .getByRole("link", { name: /^Feed/ })
+    .locator("[data-feed-unread]");
+  const createdIds: number[] = [];
+  const postAs = async (api: APIRequestContext, body: string) => {
+    const res = await api.post("/api/feed/posts", { data: { body } });
+    expect(res.status()).toBe(201);
+    createdIds.push(((await res.json()) as { id: number }).id);
+  };
+
+  try {
+    await page.goto("/");
+    await expect(page.getByRole("banner")).toBeVisible();
+    await expect(badge).toHaveCount(0);
+
+    // Eigener Beitrag und automatische Meldung erhöhen den Zähler nicht.
+    await postAs(page.request, "Eigener Beitrag (Zähler)");
+    const notice = await schlon.put("/api/team/profiles/schlon", {
+      data: { status: "im Dienst", title: "Zählerprüfung" },
+    });
+    expect(notice.status()).toBe(200);
+    await page.reload();
+    await expect(page.getByRole("banner")).toBeVisible();
+    await expect(badge).toHaveCount(0);
+
+    // Drei Beiträge eines anderen Profils: Zähler zeigt 3.
+    for (const n of [1, 2, 3]) {
+      await postAs(schlon, `Fremder Beitrag ${n} (Zähler)`);
+    }
+    await page.reload();
+    await expect(badge).toHaveText("3");
+    await expect(
+      page
+        .getByRole("banner")
+        .getByRole("link", { name: "Feed, 3 ungelesene Beiträge" }),
+    ).toBeVisible();
+
+    // Weitere Beiträge: ab zehn „9+“, ohne Neuladen über das Polling.
+    for (let n = 4; n <= 12; n++) {
+      await postAs(schlon, `Fremder Beitrag ${n} (Zähler)`);
+    }
+    await expect(badge).toHaveText("9+", { timeout: 45_000 });
+
+    // Feed öffnen: Abzeichen verschwindet und bleibt weg.
+    await page.getByRole("banner").getByRole("link", { name: /^Feed/ }).click();
+    await expect(
+      page.getByRole("heading", { name: "Feed", exact: true }),
+    ).toBeVisible();
+    await expect(badge).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("banner")).toBeVisible();
+    await expect(badge).toHaveCount(0);
+    if (isMobile) {
+      await expect(
+        page.getByRole("banner").getByRole("link", { name: /^Feed/ }),
+      ).toBeVisible();
+    }
+  } finally {
+    for (const id of createdIds) {
+      await schlon.delete(`/api/feed/posts/${id}`);
+      await page.request.delete(`/api/feed/posts/${id}`);
+    }
+    await schlon.dispose();
+  }
 });

@@ -11,7 +11,12 @@ export const manifest: WebModule = {
   id: "planer",
   title: "Fabrikplaner",
   icon: Factory,
-  nav: { to: "/planer", label: "Fabrikplaner", order: 6 },
+  nav: {
+    to: "/planer",
+    label: "Fabrikplaner",
+    order: 6,
+    group: "konstruktion",
+  },
   routes: [
     {
       path: "/planer",

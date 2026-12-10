@@ -128,15 +128,17 @@ describe("App & Shell", () => {
     const order = [
       "Alle Apps",
       "Normensystem",
-      "Feed",
-      "Fabrikplaner",
       "Mitglieder",
+      "Konstruktion",
       "+ Neue Norm",
     ].map((label) => navHtml.indexOf(label));
 
     expect(order[0]).toBeGreaterThan(-1);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
     expect(navHtml).not.toContain("Bausteine");
+    expect(navHtml).not.toContain('href="/planer"');
+    expect(html).toContain('aria-label="Feed"');
+    expect(html).toContain('href="/feed"');
 
     const footerStart = html.indexOf("<footer");
     const footerHtml = html.slice(footerStart);
