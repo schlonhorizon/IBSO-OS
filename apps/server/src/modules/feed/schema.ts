@@ -76,3 +76,10 @@ export const mentions = sqliteTable(
     index("mentions_profile_id_idx").on(table.profileId),
   ],
 );
+
+export const feedReadStates = sqliteTable("feed_read_states", {
+  profileId: integer("profile_id")
+    .primaryKey()
+    .references(() => profiles.id, { onDelete: "cascade" }),
+  lastReadAt: text("last_read_at").notNull().default(utcNow),
+});

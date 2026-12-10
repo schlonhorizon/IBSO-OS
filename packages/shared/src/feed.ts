@@ -279,3 +279,19 @@ export function matchMentionProfile<
 
   return null;
 }
+
+export const FEED_UNREAD_POLL_MS = 30_000;
+
+export const feedUnreadResponseSchema = z.object({
+  count: z.number().int().nonnegative(),
+});
+
+export type FeedUnreadResponse = z.infer<typeof feedUnreadResponseSchema>;
+
+/** Text im Abzeichen: leer bei 0, 1–9, ab 10 „9+“. */
+export function formatFeedUnreadBadge(count: number): string | null {
+  if (!Number.isFinite(count) || count <= 0) {
+    return null;
+  }
+  return count > 9 ? "9+" : String(Math.floor(count));
+}

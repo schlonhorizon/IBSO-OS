@@ -23,7 +23,7 @@ import { type AppType, createApp } from "../../core/app.ts";
 import { setStartPin } from "../../core/auth/pins.ts";
 import { events, profiles } from "../../db/schema.ts";
 import { seedProfiles } from "../../db/seed.ts";
-import { mentions, posts, reactions } from "./schema.ts";
+import { feedReadStates, mentions, posts, reactions } from "./schema.ts";
 
 let database: ReturnType<typeof createTestDatabase>;
 
@@ -722,5 +722,153 @@ describe("Feed-API (/api/feed)", () => {
       .get();
     expect(stillPresent).toBeDefined();
     expect(stillPresent?.id).toBe(protectedEvent.id);
+  });
+});
+
+describe("Ungelesen-Zähler (/api/feed/unread, /api/feed/read)", () => {
+  const FUTURE = "2999-01-01T00:00:00.000Z";
+
+  async function unread(
+    client: Awaited<ReturnType<typeof createAuthenticatedClient>>,
+  ) {
+    const res = await client.request("/api/feed/unread");
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { count: number }).count;
+  }
+
+  function profileId(slug: string) {
+    const row = database.db
+      .select()
+      .from(profiles)
+      .where(eq(profiles.slug, slug))
+      .get();
+    if (!row) throw new Error(`Profil ${slug} fehlt`);
+    return row.id;
+  }
+
+  it("verlangt eine Sitzung für beide Routen", async () => {
+    const app = createTestApp();
+    for (const [method, path] of [
+      ["GET", "/api/feed/unread"],
+      ["POST", "/api/feed/read"],
+    ] as const) {
+      const res = await app.request(path, { method });
+      expect(res.status).toBe(403);
+    }
+    expect(database.db.select().from(feedReadStates).all()).toHaveLength(0);
+  });
+
+  it("zählt nur Beiträge anderer Profile, keine eigenen und keine Meldungen", async () => {
+    const app = createTestApp();
+    const tom = await createAuthenticatedClient(app, "tom");
+    const grill = await createAuthenticatedClient(app, "grill");
+
+    for (const body of ["Eins", "Zwei", "Drei"]) {
+      const res = await grill.request("/api/feed/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body }),
+      });
+      expect(res.status).toBe(201);
+    }
+    database.db
+      .insert(posts)
+      .values({
+        authorId: profileId("tom"),
+        body: "Eigener",
+        createdAt: FUTURE,
+      })
+      .run();
+    database.db
+      .insert(events)
+      .values({
+        type: "norm.created",
+        actorId: profileId("grill"),
+        subjectType: "norm",
+        subjectId: 1,
+        data: { ibsoId: "IBSO 1101", number: 1101, title: "Meldung" },
+        createdAt: FUTURE,
+      })
+      .run();
+    // Beiträge sind in Millisekunden gestempelt; Lesestand von Tom vor die Beiträge legen.
+    database.db
+      .insert(feedReadStates)
+      .values({
+        profileId: profileId("tom"),
+        lastReadAt: "2000-01-01T00:00:00.000Z",
+      })
+      .run();
+
+    expect(await unread(tom)).toBe(3);
+    expect(await unread(grill)).toBe(1);
+  });
+
+  it("setzt den Lesestand beim Öffnen und zählt danach nur Neues", async () => {
+    const app = createTestApp();
+    const tom = await createAuthenticatedClient(app, "tom");
+    const grillId = profileId("grill");
+    database.db
+      .insert(posts)
+      .values([
+        { authorId: grillId, body: "A", createdAt: FUTURE },
+        { authorId: grillId, body: "B", createdAt: FUTURE },
+      ])
+      .run();
+    expect(await unread(tom)).toBe(2);
+
+    const readRes = await tom.request("/api/feed/read", { method: "POST" });
+    expect(readRes.status).toBe(200);
+    expect(await readRes.json()).toEqual({ count: 2 });
+
+    const stored = database.db
+      .select()
+      .from(feedReadStates)
+      .where(eq(feedReadStates.profileId, profileId("tom")))
+      .get();
+    expect(stored?.lastReadAt).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
+
+    // Lesestand weit in die Zukunft schieben: danach zählen nur noch neuere Beiträge.
+    database.db
+      .update(feedReadStates)
+      .set({ lastReadAt: "2999-06-01T00:00:00.000Z" })
+      .where(eq(feedReadStates.profileId, profileId("tom")))
+      .run();
+    expect(await unread(tom)).toBe(0);
+    database.db
+      .insert(posts)
+      .values({
+        authorId: grillId,
+        body: "C",
+        createdAt: "2999-07-01T00:00:00.000Z",
+      })
+      .run();
+    expect(await unread(tom)).toBe(1);
+  });
+
+  it("liefert bei zwölf Beiträgen die echte Zahl (Abzeichen kürzt auf 9+)", async () => {
+    const app = createTestApp();
+    const tom = await createAuthenticatedClient(app, "tom");
+    const grillId = profileId("grill");
+    database.db
+      .insert(posts)
+      .values(
+        Array.from({ length: 12 }, (_, i) => ({
+          authorId: grillId,
+          body: `P${i}`,
+          createdAt: FUTURE,
+        })),
+      )
+      .run();
+    expect(await unread(tom)).toBe(12);
+  });
+
+  it("legt den Lesestand pro Profil getrennt ab", async () => {
+    const app = createTestApp();
+    const tom = await createAuthenticatedClient(app, "tom");
+    const grill = await createAuthenticatedClient(app, "grill");
+    await tom.request("/api/feed/read", { method: "POST" });
+    const states = database.db.select().from(feedReadStates).all();
+    expect(states.map((row) => row.profileId)).toEqual([profileId("tom")]);
+    expect(await unread(grill)).toBe(0);
   });
 });
