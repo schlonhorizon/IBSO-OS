@@ -301,7 +301,7 @@ describe("Produktauswahl", () => {
     expect(document.body.textContent).toContain("Keine passenden Produkte.");
   });
 
-  it("wählt per Tastatur: Pfeil nach unten, Enter bestätigt den ersten Treffer", () => {
+  it("wählt per Tastatur: Enter in der Suche bestätigt den ersten Treffer", () => {
     const onChange = pick();
     act(() => (container.querySelector("button") as HTMLButtonElement).click());
     search("eisenerz");

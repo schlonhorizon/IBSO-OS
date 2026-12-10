@@ -109,8 +109,12 @@ async function createWerk(page: Page, name: string) {
 }
 
 async function pickProduct(dialog: Locator, page: Page, product: string) {
-  await dialog.getByRole("combobox", { name: /Produkt/ }).click();
-  await page.getByRole("option", { name: product, exact: true }).click();
+  await dialog.getByRole("button", { name: /Produkt/ }).click();
+  const picker = page.getByRole("dialog", { name: "Produkt wählen" });
+  await picker
+    .getByRole("searchbox", { name: "Produkte suchen" })
+    .fill(product);
+  await picker.getByRole("button", { name: product, exact: true }).click();
 }
 
 test("Werksregister: Rezept pflegen, Lieferung mit Warnung anlegen, Verteilung ansehen", async ({
@@ -301,4 +305,120 @@ test("Werksliste: Archiv-Schalter überlappt nicht mit seinem Zustandstext", asy
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(/archiv=1/);
+});
+
+async function apiSend(
+  page: Page,
+  method: "put" | "delete",
+  path: string,
+  data?: object,
+) {
+  const response = await page.request[method](path, data ? { data } : {});
+  expect(response.ok(), `${path}: ${response.status()}`).toBe(true);
+}
+
+test("Werksregister: Rezept-Modus zwischen Einfach und Detailplanung wechseln", async ({
+  page,
+  isMobile,
+}) => {
+  const suffix = isMobile ? "Handy" : "Desktop";
+  const name = `Planwerk ${suffix}`;
+  await loginAsGrill(page, isMobile);
+  await createWerk(page, name);
+  const id = Number(page.url().split("/").pop());
+  const einfach = page.getByRole("radio", { name: "Einfach" });
+  const detail = page.getByRole("radio", { name: "Detailplanung" });
+  await expect(einfach).toBeChecked();
+  await expect(page.getByLabel("Planung", { exact: true })).toHaveCount(0);
+
+  // Einfach → Detailplanung: ohne Planung erscheint der Weg in den Planer.
+  await detail.click();
+  await expect(detail).toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "Rohstoff hinzufügen" }),
+  ).toHaveCount(0);
+  const plannen = page.getByRole("link", { name: "Im Fabrikplaner planen" });
+  await expect(plannen).toHaveAttribute("href", `/planer?werk=${id}`);
+  await page.reload();
+  await expect(detail).toBeChecked();
+
+  // Der Planer übernimmt eine Planung (PUT, wie von #138 genutzt).
+  await apiSend(page, "put", `/api/werke/${id}/plan`, {
+    planId: 42,
+    title: "Betonlinie",
+    stages: [
+      {
+        machine: "Desc_ConstructorMk1_C",
+        machineName: "Konstruktor",
+        count: 3,
+        recipe: "Recipe_Cement_C",
+        recipeName: "Beton",
+        clockPercent: 150,
+      },
+    ],
+    inputs: [{ product: "Desc_Stone_C", rate: 90 }],
+    deliveries: [],
+    outputs: [{ product: "Desc_Cement_C", rate: 480 }],
+    power: { consumptionMw: 30, generationMw: 0 },
+  });
+  await page.reload();
+  const planung = page.getByRole("region", { name: "Planung" });
+  await expect(planung.getByText("Betonlinie")).toBeVisible();
+  await expect(planung.getByText("3 × Konstruktor")).toBeVisible();
+  await expect(planung.getByText("Takt 150 %")).toBeVisible();
+  await expect(
+    planung.getByRole("link", { name: "Im Fabrikplaner öffnen" }),
+  ).toHaveAttribute("href", `/planer?werk=${id}&plan=42`);
+  const rezept = page.getByRole("region", { name: "Rezept" });
+  await expect(rezept.getByText("480 Stück/min")).toBeVisible();
+  await expect(rezept.getByText("30 MW")).toBeVisible();
+  await expect(
+    rezept.getByRole("img", { name: "Symbol für Beton" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Beton ändern" })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("button", { name: "Strom ändern" })).toHaveCount(
+    0,
+  );
+
+  // Detailplanung → Einfach: Rückfrage, Abbrechen lässt alles stehen.
+  await einfach.click();
+  const confirm = page.getByRole("dialog", {
+    name: "Verknüpfung mit der Planung lösen?",
+  });
+  await confirm.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(detail).toBeChecked();
+  await expect(planung).toBeVisible();
+
+  // Bestätigen: Verknüpfung weg, Positionen bleiben und sind bearbeitbar.
+  await einfach.click();
+  await confirm.getByRole("button", { name: "Verknüpfung lösen" }).click();
+  await expect(einfach).toBeChecked();
+  await expect(planung).toHaveCount(0);
+  await expect(rezept.getByText("480 Stück/min")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Beton ändern" }),
+  ).toBeVisible();
+
+  // Produktauswahl: Suche und Auswahl per Tastatur, Bild im Auslöser.
+  await page.getByRole("button", { name: "Rohstoff hinzufügen" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Rohstoff-Eingang hinzufügen",
+  });
+  await dialog.getByRole("button", { name: /Produkt/ }).click();
+  const picker = page.getByRole("dialog", { name: "Produkt wählen" });
+  const search = picker.getByRole("searchbox", { name: "Produkte suchen" });
+  await search.fill("kalkst");
+  await expect(picker.getByRole("button", { name: "Kalkstein" })).toBeVisible();
+  await expect(
+    picker.getByRole("img", { name: "Symbol für Kalkstein" }),
+  ).toBeVisible();
+  await search.press("Enter");
+  await expect(
+    dialog.getByRole("button", { name: /Produkt/ }).getByRole("img"),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /Produkt/ })).toContainText(
+    "Kalkstein",
+  );
 });
