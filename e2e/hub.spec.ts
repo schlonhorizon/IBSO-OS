@@ -95,9 +95,10 @@ test("Hub: Lagebericht, Begrüßung und App-Kacheln auf /, Klick führt zur App"
   }
   for (const width of [320, 768, 1920]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(width);
+    // Nach dem Umbruch kurz warten lassen, bis das Layout (Video-Kopf, Laufband) steht.
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(width);
   }
 
   await page.locator('a[data-hub-tile="normen"]').click();
@@ -423,7 +424,9 @@ test("Normtafel: kein Video-Kopf, aber beide Knöpfe in der Kopfzeile", async ({
   ).toBeVisible();
   await expect(page.locator("video")).toHaveCount(0);
   await expect(page.locator("[data-normen-hero]")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "+ Neue Norm" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "+ Neue Norm", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "+ Neue Hauptgruppe" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });

@@ -271,8 +271,9 @@ describe("Hub", () => {
     const hero = container.querySelector('[data-testid="hero-a"]');
     const h1 = container.querySelector("h1");
     expect(hero).not.toBeNull();
+    expect(h1).not.toBeNull();
     expect(
-      hero?.compareDocumentPosition(h1 as Node) &
+      (hero as Element).compareDocumentPosition(h1 as Node) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
