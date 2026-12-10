@@ -204,3 +204,35 @@ describe("Design-Tokens & Kontrast (WCAG AA >= 4,5:1)", () => {
     expect(skipSection).not.toMatch(/transition-property:[^;]*box-shadow/);
   });
 });
+
+describe("Diagramm-Palette", () => {
+  const names = [
+    ...Array.from({ length: 8 }, (_, i) => `--chart-series-${i + 1}`),
+    "--chart-neutral",
+  ];
+  const CHARTS_CSS = readFileSync(
+    resolve(import.meta.dirname, "../ui/charts/charts.css"),
+    "utf8",
+  );
+
+  it("definiert alle Serienfarben als Hex-Tokens in Dunkel und Hell", () => {
+    const dark = parseBlockVars(
+      TOKENS_CSS_CLEAN,
+      ':where([data-theme="dark"])',
+    );
+    const light = parseBlockVars(
+      TOKENS_CSS_CLEAN,
+      ':where([data-theme="light"])',
+    );
+    for (const name of names) {
+      expect(dark[name], `dunkel ${name}`).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(light[name], `hell ${name}`).toMatch(/^#[0-9a-f]{6}$/i);
+    }
+    expect(dark["--chart-series-1"]).toBe("#ff8a3d");
+    expect(light["--chart-series-1"]).toBe("#a84300");
+  });
+
+  it("hat in charts.css keine festen Hex-Farben mehr", () => {
+    expect(CHARTS_CSS).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+});

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { formatPlayTime, saveDateTime } from "../../core/savegame/format";
 import { Avatar, Panel, PanelTitle } from "../../ui";
 import type { ArchivedSave } from "./api";
+import { sinkSummary } from "./derive";
 import { collectibles, label } from "./labels";
 import { GameNameNote, identityName } from "./player-identity";
 
@@ -58,6 +59,15 @@ function Table({
       )}
     </Panel>
   );
+}
+
+function sinkRows(sinkPoints: ReadonlyArray<string>): TableRow[] {
+  const sink = sinkSummary(sinkPoints);
+  return [
+    ["Sink-Punkte gesamt", numbers.format(sink.total)],
+    ["Teile", numbers.format(sink.parts)],
+    ["Alien-DNA", numbers.format(sink.alienDna)],
+  ];
 }
 
 function rowsOfCounts(counts: Record<string, number>): TableRow[] {
@@ -174,13 +184,7 @@ export function SaveDetails({ save }: { save: ArchivedSave }) {
               ]),
             ]}
           />
-          <Table
-            title="AWESOME Sink"
-            rows={stats.sinkPoints.map((points, index) => [
-              `Kanal ${index + 1}`,
-              `${numbers.format(BigInt(points))} Punkte · Stufe ${stats.sinkLevels[index] ?? "–"}`,
-            ])}
-          />
+          <Table title="AWESOME Sink" rows={sinkRows(stats.sinkPoints)} />
           {(
             [
               ["Maschinen nach Typ", stats.machines],

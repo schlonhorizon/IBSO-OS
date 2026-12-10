@@ -13,9 +13,14 @@ export const WORLD_TOTALS = {
   hardDrives: 118,
 } as const;
 
+/**
+ * HUB-Meilensteine zählen die Tier-0-Tutorials mit (6) plus die Meilensteine
+ * der Stufen 1–9 (42): so passt das Maximum zu `snapshot.hubMilestones`.
+ */
 export const TOTALS = {
   milestones: Object.values(gameData.schematics).filter(
-    (schematic) => schematic.kind === "milestone",
+    (schematic) =>
+      schematic.kind === "milestone" || schematic.kind === "tutorial",
   ).length,
   mamNodes: Object.values(gameData.schematics).filter(
     (schematic) => schematic.kind === "mam",
@@ -29,6 +34,21 @@ export const TOTALS = {
   phases: Object.keys(gameData.phases).length,
   tiers: 9,
 };
+
+export interface SinkSummary {
+  total: bigint;
+  /** Zähler 0: normale Teile. */
+  parts: bigint;
+  /** Zähler 1: Alien-DNA-Kapseln (separater Zähler im Spiel). */
+  alienDna: bigint;
+}
+
+/** Summe beider Sink-Zähler als BigInt, ohne Rundungsfehler. */
+export function sinkSummary(sinkPoints: ReadonlyArray<string>): SinkSummary {
+  const parts = BigInt(sinkPoints[0] ?? "0");
+  const alienDna = BigInt(sinkPoints[1] ?? "0");
+  return { total: parts + alienDna, parts, alienDna };
+}
 
 export const UNASSIGNED_ID = "unassigned";
 export const OTHERS_ID = "others";

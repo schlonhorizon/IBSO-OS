@@ -179,6 +179,16 @@
   --on-danger: #0d0e0f;
   --success: #6fdc8c;
   --on-success: #0d0e0f;
+  /* Diagrammfarben (Serien, Grafikkontrast >= 3:1 auf den Flächen) */
+  --chart-series-1: #ff8a3d;
+  --chart-series-2: #4cc2ff;
+  --chart-series-3: #7be07b;
+  --chart-series-4: #ffd21f;
+  --chart-series-5: #d68bff;
+  --chart-series-6: #ff7a9c;
+  --chart-series-7: #3fe0c8;
+  --chart-series-8: #d2ad84;
+  --chart-neutral: #a3abaf;
   --overlay: rgb(0 0 0 / 0.75);
 
   --glow:
@@ -225,6 +235,16 @@
   --on-danger: #ffffff;
   --success: #1b6b34;
   --on-success: #ffffff;
+  /* Diagrammfarben (Serien, Grafikkontrast >= 3:1 auf den Flächen) */
+  --chart-series-1: #a84300;
+  --chart-series-2: #00669f;
+  --chart-series-3: #1b6b34;
+  --chart-series-4: #7a5d00;
+  --chart-series-5: #7a3fa8;
+  --chart-series-6: #b3234a;
+  --chart-series-7: #00796b;
+  --chart-series-8: #6b5a43;
+  --chart-neutral: #555c60;
   --overlay: rgb(13 14 15 / 0.6);
 
   --glow: 0 0 3px rgb(255 140 50 / 0.8), 0 0 12px rgb(255 102 0 / 0.45);

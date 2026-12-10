@@ -1,9 +1,9 @@
 import { gameData } from "@ibso/shared/gamedata";
 import { formatPlayTime } from "../../core/savegame/format";
 import { Panel, PanelTitle } from "../../ui";
-import { KpiTile, ProgressRing, StepBar } from "../../ui/charts";
+import { KpiTile, StepBar } from "../../ui/charts";
 import type { ArchivedSave } from "./api";
-import { TOTALS } from "./derive";
+import { sinkSummary, TOTALS } from "./derive";
 
 const numbers = new Intl.NumberFormat("de-DE");
 
@@ -14,16 +14,13 @@ function steps(count: number, first = 1) {
   }));
 }
 
-/** Nächste volle Hunderterstufe als Ziel des Rings (die Sink-Stufentabelle liegt nicht vor). */
-export function nextHundred(level: number) {
-  return (Math.floor(level / 100) + 1) * 100;
-}
-
 export function OverviewTab({ save }: { save: ArchivedSave }) {
   const { snapshot, stats } = save;
   const phase = snapshot.phase
     ? (gameData.phases[snapshot.phase]?.number ?? 0)
     : 0;
+  const milestones = Math.min(snapshot.hubMilestones.length, TOTALS.milestones);
+  const sink = sinkSummary(stats?.sinkPoints ?? []);
 
   return (
     <div className="grid min-w-0 gap-[var(--space-3)]">
@@ -46,29 +43,12 @@ export function OverviewTab({ save }: { save: ArchivedSave }) {
         </Panel>
         <Panel className="grid min-w-0 content-start gap-[var(--space-2)] p-[var(--space-2)]">
           <PanelTitle>AWESOME Sink</PanelTitle>
-          {stats && stats.sinkLevels.length > 0 ? (
-            <div className="grid grid-cols-1 gap-[var(--space-2)] sm:grid-cols-2">
-              {stats.sinkLevels.map((level, index) => (
-                <div
-                  // biome-ignore lint/suspicious/noArrayIndexKey: Kanäle sind positionsbasiert
-                  key={index}
-                  className="grid min-w-0 justify-items-center gap-1"
-                >
-                  <ProgressRing
-                    label={`Sink-Stufe Kanal ${index + 1}`}
-                    value={level}
-                    max={nextHundred(level)}
-                    unit="bis zur nächsten Hunderterstufe"
-                    centerText={`Stufe ${level}`}
-                    tone={index === 0 ? 0 : 1}
-                  />
-                  <span className="font-mono text-xs tabular-nums text-fg-dim">
-                    {numbers.format(BigInt(stats.sinkPoints[index] ?? "0"))}{" "}
-                    Punkte
-                  </span>
-                </div>
-              ))}
-            </div>
+          {stats && stats.sinkPoints.length > 0 ? (
+            <KpiTile
+              label="Sink-Punkte gesamt"
+              value={numbers.format(sink.total)}
+              hint={`Teile: ${numbers.format(sink.parts)} · Alien-DNA: ${numbers.format(sink.alienDna)}`}
+            />
           ) : (
             <p className="text-fg-dim">
               Für diesen Spielstand liegen keine Sink-Werte vor.
@@ -84,9 +64,9 @@ export function OverviewTab({ save }: { save: ArchivedSave }) {
         />
         <KpiTile
           label="HUB-Meilensteine"
-          value={snapshot.hubMilestones.length}
+          value={milestones}
           progress={{
-            value: snapshot.hubMilestones.length,
+            value: milestones,
             max: TOTALS.milestones,
           }}
         />

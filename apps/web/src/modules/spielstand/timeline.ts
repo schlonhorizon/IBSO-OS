@@ -1,5 +1,5 @@
 import type { ArchivedSave } from "./api";
-import { sum } from "./derive";
+import { sinkSummary, sum, TOTALS } from "./derive";
 import { identityName } from "./player-identity";
 
 /** Schlüssel für Spieler ohne Zuordnung zu einem Konto. */
@@ -78,8 +78,11 @@ export function buildTimeline(
       tier: snapshot?.highestPurchasedTier ?? 0,
       built: sum(stats.built),
       dismantled: sum(stats.dismantled),
-      sink: Number(stats.sinkPoints[0] ?? 0),
-      milestones: snapshot?.hubMilestones?.length ?? 0,
+      sink: Number(sinkSummary(stats.sinkPoints).total),
+      milestones: Math.min(
+        snapshot?.hubMilestones?.length ?? 0,
+        TOTALS.milestones,
+      ),
       mam: snapshot?.mamNodes?.length ?? 0,
       machines: sum(stats.machines),
       players,

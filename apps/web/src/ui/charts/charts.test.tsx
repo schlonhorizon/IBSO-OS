@@ -31,7 +31,14 @@ function tooltipText(host: HTMLElement) {
 }
 
 describe("Chart-Farben", () => {
-  const css = readFileSync(resolve(import.meta.dirname, "charts.css"), "utf8");
+  const css = readFileSync(
+    resolve(import.meta.dirname, "../../styles/tokens.css"),
+    "utf8",
+  );
+  const chartsCss = readFileSync(
+    resolve(import.meta.dirname, "charts.css"),
+    "utf8",
+  );
   const block = (marker: string) => {
     const start = css.indexOf(marker);
     return css.slice(css.indexOf("{", start), css.indexOf("}", start));
@@ -72,7 +79,7 @@ describe("Chart-Farben", () => {
   });
 
   it("schaltet die Aufbau-Animation bei reduzierter Bewegung ab", () => {
-    expect(css).toMatch(
+    expect(chartsCss).toMatch(
       /prefers-reduced-motion: reduce\)\s*{[^}]*chart-grow-x[^}]*chart-pop[^}]*animation: none/,
     );
   });
