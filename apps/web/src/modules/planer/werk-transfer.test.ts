@@ -93,7 +93,9 @@ describe("Übertragung der Planung ans Werk", () => {
       expect(stage.clockPercent).toBeLessThanOrEqual(250);
     }
     expect(
-      body.stages.find(({ recipe }) => recipe === "Recipe_EncasedIndustrialBeam_C"),
+      body.stages.find(
+        ({ recipe }) => recipe === "Recipe_EncasedIndustrialBeam_C",
+      ),
     ).toMatchObject({
       machine: "Build_AssemblerMk1_C",
       recipeName: expect.any(String),
