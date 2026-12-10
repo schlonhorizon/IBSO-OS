@@ -60,11 +60,11 @@ export const DEFAULT_CAPACITY_SORT: CapacitySort = "frei_ab";
 
 const number = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 4 });
 
-function amount(value: number) {
+export function amount(value: number) {
   return number.format(value);
 }
 
-function unitLabel(unit: ProductUnit) {
+export function unitLabel(unit: ProductUnit) {
   return PRODUCT_UNIT_LABELS[unit];
 }
 
@@ -112,7 +112,7 @@ const badgeExtra: Record<CapacityStatus, string> = {
   ueberbucht: "",
 };
 
-function StatusBadge({ status }: { status: CapacityStatus }) {
+export function StatusBadge({ status }: { status: CapacityStatus }) {
   return (
     <Badge variant={badgeVariants[status]} className={badgeExtra[status]}>
       {CAPACITY_STATUS_LABELS[status]}

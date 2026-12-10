@@ -136,6 +136,7 @@ hub?: {
 - Jedes Widget und jede Kennzahl hat eigenen Ladezustand (`Suspense`, „<Modul> wird geladen …“) und eine eigene Error-Boundary: Wirft ein Widget, zeigt nur dessen Platz „Widget nicht verfügbar“ mit „Widget neu laden“, der Rest des Hubs bleibt. Eine fehlerhafte Kennzahl zeigt „Kennzahl nicht verfügbar“, die Kachel bleibt ein Link.
 - Ohne angemeldete Widgets entfällt der Bereich „Meldungen der Apps“ ganz. Module ohne Navigationseintrag bekommen keine Kachel.
 - Das Modul `coins` meldet Widget (Kontostand, Mini-Rangliste nach verdienten Coins, eigenes Profil hervorgehoben, Links auf Rangliste und Shop) und Kachel-Kennzahl (eigener Kontostand) an. Die Mechanik ist in `core/hub.test.tsx` mit Testmanifesten (Widget, Kennzahl, werfendes Widget, träges Widget) abgesichert.
+- Das Modul `werke` meldet Widget (überbuchte Produkte und Reserve-Eingriffe mit Warnfarbe, die drei größten freien Kapazitäten, Strombilanz erzeugt/verbraucht/frei, ohne Probleme „Keine Engpässe gemeldet.“, Link auf die Kapazitätsansicht) und Kachel-Kennzahl („<n> in Betrieb“) an. Daten: `GET /api/werke/kapazitaet` (ohne geplante Werke, wie die Ansicht) und die Werkeliste; `werke/hub.test.tsx` vergleicht die Werte mit der Kapazitätsansicht.
 
 ### Spielstand und Fabrikplaner
 

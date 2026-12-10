@@ -2,6 +2,7 @@ import { Factory } from "lucide-react";
 import { createElement, lazy, Suspense } from "react";
 import type { WebModule } from "../../modules";
 import { LoadingState } from "../../ui";
+import { WerkeHubWidget, WerkeTileMetric } from "./hub";
 import { WerkeListPage } from "./list-page";
 
 // Die Detailseite bringt die Spieldaten für die Produktwahl mit und lädt
@@ -23,6 +24,11 @@ export const manifest: WebModule = {
   create: [
     { label: "Neues Werk", to: "/werke?neu=1", order: 30, icon: Factory },
   ],
+  hub: {
+    widget: WerkeHubWidget,
+    widgetOrder: 30,
+    tileMetric: WerkeTileMetric,
+  },
   routes: [
     { path: "/werke", element: createElement(WerkeListPage) },
     {
