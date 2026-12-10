@@ -363,7 +363,7 @@ export function GeneratorPage() {
         description="Lege zuerst auf der Normtafel eine Reihe an."
         action={
           <Button variant="primary" asChild>
-            <Link to="/">Zur Normtafel</Link>
+            <Link to="/normen">Zur Normtafel</Link>
           </Button>
         }
       />

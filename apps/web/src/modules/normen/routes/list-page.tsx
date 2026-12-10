@@ -533,7 +533,7 @@ export function ListPage() {
           existing={selectedSeries}
           allSeries={seriesList}
           groups={groupsList}
-          onDeleted={() => navigate("/")}
+          onDeleted={() => navigate("/normen")}
         />
       )}
     </div>

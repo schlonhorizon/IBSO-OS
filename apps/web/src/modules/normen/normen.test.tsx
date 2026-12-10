@@ -130,7 +130,7 @@ function renderRoute(initialEntry: string) {
       <QueryClientProvider client={client}>
         <ToastProvider>
           <Routes>
-            <Route path="/" element={<BoardPage />} />
+            <Route path="/normen" element={<BoardPage />} />
             <Route path="/verzeichnis" element={<ListPage />} />
             <Route path="/neu" element={<GeneratorPage />} />
             <Route path="/norm/:id" element={<DetailPage />} />
@@ -143,7 +143,7 @@ function renderRoute(initialEntry: string) {
 
 describe("Modul Normen – Ansichten", () => {
   it("rendert die Normtafel mit Hero-Video, Rückfall-HQ-Foto, Kennzahlen und einklappbaren Hauptgruppen ohne Status", () => {
-    const html = renderRoute("/");
+    const html = renderRoute("/normen");
 
     expect(html).toContain("/hero.mp4");
     expect(html).toContain('poster="/hero-poster.jpg"');
@@ -173,7 +173,7 @@ describe("Modul Normen – Ansichten", () => {
     ]);
 
     const boardHtml = renderToStaticMarkup(
-      <MemoryRouter initialEntries={["/"]}>
+      <MemoryRouter initialEntries={["/normen"]}>
         <QueryClientProvider client={client}>
           <ToastProvider>
             <BoardPage />
