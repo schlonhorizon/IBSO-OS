@@ -20,4 +20,9 @@ export type EventType =
   | "feed.post_edited"
   | "feed.post_deleted"
   | "feed.activity_deleted"
-  | "feed.reacted";
+  | "feed.reacted"
+  | "werk.created"
+  | "werk.updated"
+  | "werk.archived"
+  | "werk.restored"
+  | "werk.image_set";

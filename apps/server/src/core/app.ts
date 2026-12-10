@@ -12,6 +12,7 @@ import * as ping from "../modules/ping/index.ts";
 import * as planer from "../modules/planer/index.ts";
 import * as spielstand from "../modules/spielstand/index.ts";
 import * as team from "../modules/team/index.ts";
+import * as werke from "../modules/werke/index.ts";
 import type { BrowserCredentials } from "./auth/basic.ts";
 import {
   adminAuthRoutes,
@@ -29,6 +30,7 @@ export type AppEnv = {
   Variables: {
     db: AppDatabase;
     emit: ReturnType<typeof createEventEmitter>;
+    dataDir: string;
     profile: SessionProfile;
     sessionId: string;
   };
@@ -39,6 +41,8 @@ interface AppOptions {
   webRoot?: string;
   sessionSecret: string;
   browserCredentials?: BrowserCredentials;
+  /** Persistentes Datenverzeichnis (Standard: `DATA_DIR` oder `/data`). */
+  dataDir?: string;
 }
 
 export function createApp({
@@ -46,6 +50,7 @@ export function createApp({
   webRoot,
   sessionSecret,
   browserCredentials,
+  dataDir = process.env.DATA_DIR ?? "/data",
 }: AppOptions) {
   const app = new Hono<AppEnv>()
     .use(
@@ -97,6 +102,7 @@ export function createApp({
         );
       }
       c.set("db", db);
+      c.set("dataDir", dataDir);
       c.set("emit", emit);
       await next();
     })
@@ -111,7 +117,8 @@ export function createApp({
     .route("/api/feed", feed.router)
     .route("/api/coins", coins.router)
     .route("/api/planer", planer.router)
-    .route("/api/spielstand", spielstand.router);
+    .route("/api/spielstand", spielstand.router)
+    .route("/api/werke", werke.router);
   routes.onError((error, c) => {
     if (error instanceof HTTPException) {
       if (error.status === 401) return error.getResponse();
