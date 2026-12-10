@@ -1,6 +1,12 @@
 import { FEED_POST_MAX_LENGTH, feedPostBodySchema } from "@ibso/shared";
 import { Send } from "lucide-react";
-import { type FormEvent, type KeyboardEvent, useId, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useId,
+  useState,
+} from "react";
 import { FeedAction, type FeedActionProps } from "../../../core/feed-action";
 import { Button, cn, Field, Textarea } from "../../../ui";
 
@@ -14,6 +20,8 @@ export interface PostComposerProps {
   onSubmit: (body: string) => Promise<void> | void;
   onCancel?: () => void;
   autoFocus?: boolean;
+  /** Zähler: Jede Erhöhung setzt den Fokus ins Eingabefeld. */
+  focusRequest?: number;
   compact?: boolean;
   action?: Omit<FeedActionProps, "onDraft" | "disabled">;
 }
@@ -28,12 +36,19 @@ export function PostComposer({
   onSubmit,
   onCancel,
   autoFocus = false,
+  focusRequest = 0,
   compact = false,
   action,
 }: PostComposerProps) {
   const inputId = useId();
   const [value, setValue] = useState(initialValue);
   const [validationError, setValidationError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (focusRequest > 0) {
+      document.getElementById(inputId)?.focus();
+    }
+  }, [focusRequest, inputId]);
 
   const trimmedLength = value.trim().length;
   const isOverLimit = trimmedLength > FEED_POST_MAX_LENGTH;

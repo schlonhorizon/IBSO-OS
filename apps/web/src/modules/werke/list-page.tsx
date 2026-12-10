@@ -8,6 +8,7 @@ import {
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { useCreateIntent } from "../../core/create-intent";
 import {
   Button,
   EmptyState,
@@ -124,6 +125,7 @@ export function WerkeListPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
+  useCreateIntent(() => setCreating(true));
 
   const ansicht = params.get("ansicht");
   const view: View =

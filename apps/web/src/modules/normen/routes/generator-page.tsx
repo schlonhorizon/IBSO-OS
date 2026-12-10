@@ -11,6 +11,7 @@ import { Check, Copy, Plus } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { sessionQueryKey } from "../../../core/auth/gate";
+import { useCreateIntent } from "../../../core/create-intent";
 import { notifyNormCreated } from "../../../core/norm-created";
 import {
   Button,
@@ -59,7 +60,7 @@ const MODE_OPTIONS = [
   { value: "manual" as const, label: "Wunschnummer" },
 ];
 
-export function GeneratorPage() {
+function GeneratorForm() {
   const [searchParams] = useSearchParams();
   const preSeriesParam = Number.parseInt(searchParams.get("reihe") ?? "", 10);
   const prePartParam = Number.parseInt(searchParams.get("teil_von") ?? "", 10);
@@ -626,4 +627,14 @@ export function GeneratorPage() {
       </div>
     </div>
   );
+}
+
+/**
+ * „+ Neu → Neue Norm“ (`?neu=1`) startet den Generator frisch, auch wenn er
+ * schon offen ist oder die letzte Norm noch angezeigt wird.
+ */
+export function GeneratorPage() {
+  const [resetCount, setResetCount] = useState(0);
+  useCreateIntent(() => setResetCount((count) => count + 1));
+  return <GeneratorForm key={resetCount} />;
 }

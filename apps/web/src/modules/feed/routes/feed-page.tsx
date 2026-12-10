@@ -1,7 +1,9 @@
 import type { SessionProfile } from "@ibso/shared";
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { sessionQueryKey } from "../../../core/auth/gate";
+import { useCreateIntent } from "../../../core/create-intent";
 import {
   Avatar,
   EmptyState,
@@ -37,6 +39,12 @@ export function FeedPage() {
 
   const currentProfile =
     queryClient.getQueryData<SessionProfile | null>(sessionQueryKey) ?? null;
+
+  const [focusRequest, setFocusRequest] = useState(0);
+  useCreateIntent((next) => {
+    next.delete("reiter");
+    setFocusRequest((count) => count + 1);
+  });
 
   const activeTab: FeedTab =
     searchParams.get("reiter") === "meldungen" ? "system" : "menschen";
@@ -114,6 +122,7 @@ export function FeedPage() {
                   : undefined
               }
               label="Neuer Beitrag"
+              focusRequest={focusRequest}
               placeholder="Was liegt im Werk an? @Name oder #1101 verlinken …"
               submitLabel="Veröffentlichen"
               hint="Nur Text, maximal 140 Zeichen · @Name verlinkt aufs Profil · #1101 auf die Norm."

@@ -140,9 +140,9 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
   ).toBeVisible();
 
   if (isMobile) {
-    // Kompakte Handy-Leiste: Mainframe nur als Ring, Profil, Menüknopf; „+ Neue Norm“ bleibt sichtbar; kein Überlauf bei 320 px und 390 px.
+    // Kompakte Handy-Leiste: Mainframe nur als Ring, Profil, Menüknopf; „+ Neu“ bleibt sichtbar; kein Überlauf bei 320 px und 390 px.
     const originalViewport = page.viewportSize();
-    const newNormMobile = header.getByRole("link", { name: "+ Neue Norm" });
+    const newNormMobile = header.getByRole("button", { name: "+ Neu" });
     const footerBausteine = page
       .getByRole("contentinfo")
       .getByRole("link", { name: "Bausteine" });
@@ -261,11 +261,11 @@ test("Boot, Erstanmeldung, Benutzerwechsel und Abmeldung", async ({
       await tafelToggle.click();
       await expect(tafelToggle).toHaveAttribute("aria-pressed", "true");
 
-      // Hauptmenü-Reihenfolge: Alle Apps · Normensystem (Dropdown) · Mitglieder (Dropdown) · + Neue Norm rechts; Bausteine im Footer.
+      // Hauptmenü-Reihenfolge: Alle Apps · Normensystem (Dropdown) · Mitglieder (Dropdown) · + Neu rechts; Bausteine im Footer.
       const allAppsBtn = nav.getByRole("button", { name: "Alle Apps" });
       const normenTrigger = nav.getByRole("button", { name: "Normensystem" });
       const membersTrigger = nav.getByRole("button", { name: "Mitglieder" });
-      const newNormLink = nav.getByRole("link", { name: "+ Neue Norm" });
+      const newNormLink = nav.getByRole("button", { name: "+ Neu" });
       await expect(allAppsBtn).toBeVisible();
       await expect(normenTrigger).toBeVisible();
       await expect(membersTrigger).toBeVisible();

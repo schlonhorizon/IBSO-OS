@@ -74,6 +74,17 @@ export interface ModuleHub {
   tileMetric?: ComponentType;
 }
 
+/**
+ * Eintrag im Menü „+ Neu“ der Kopfzeile. Das Modul nennt Beschriftung und Ziel
+ * (z. B. `/werke?neu=1`); der Kern sortiert nach `order` und kennt keine Pfade.
+ */
+export interface ModuleCreateEntry {
+  label: string;
+  to: string;
+  order: number;
+  icon?: ComponentType<SVGProps<SVGSVGElement>>;
+}
+
 export interface WebModule {
   id: string;
   title: string;
@@ -85,6 +96,8 @@ export interface WebModule {
   menuComponent?: ComponentType<{ label: string }>;
   shell?: ShellSlots;
   hub?: ModuleHub;
+  /** Optionale Anlege-Aktionen für das Menü „+ Neu“ (siehe `ModuleCreateEntry`). */
+  create?: readonly ModuleCreateEntry[];
 }
 
 export const modules: readonly WebModule[] = [

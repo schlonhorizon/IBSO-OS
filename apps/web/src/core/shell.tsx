@@ -32,6 +32,7 @@ import {
   NavMenuTrigger,
 } from "../ui";
 import { AppLauncher } from "./app-launcher";
+import { buildCreateEntries, CreateMenu } from "./create-menu";
 import { ErrorBoundary } from "./error-boundary";
 import { MainframeStatus } from "./mainframe-status";
 import { ProfileTabsProvider } from "./profile-tabs";
@@ -428,6 +429,8 @@ export function Shell({
     () => navEntries.filter((entry) => entry.position === "right"),
     [navEntries],
   );
+  const createEntries = useMemo(() => buildCreateEntries(modules), [modules]);
+  const hasRightControls = rightEntries.length > 0 || createEntries.length > 0;
   const launcherEntries = useMemo(
     () => buildLauncherEntries(navEntries),
     [navEntries],
@@ -521,7 +524,8 @@ export function Shell({
         const totalAll =
           itemWidths.reduce((sum, width) => sum + width, 0) +
           gap * Math.max(0, itemWidths.length - 1);
-        if (totalAll <= leftAvailable) {
+        // „Alle Apps“ steht immer links vor den Einträgen und braucht ebenfalls Platz.
+        if (totalAll + gap + moreWidth <= leftAvailable) {
           setVisibleCount(leftEntries.length);
           return;
         }
@@ -749,7 +753,7 @@ export function Shell({
         <div
           className={cn(
             "border-t border-line-soft",
-            rightEntries.length === 0 && "hidden md:block",
+            !hasRightControls && "hidden md:block",
           )}
         >
           <div className="mx-auto flex h-[var(--head-nav-height)] max-w-[var(--content-width)] items-center px-3 sm:px-6">
@@ -782,9 +786,10 @@ export function Shell({
                 {visibleEntries.map(renderNavEntry)}
               </div>
 
-              {rightEntries.length > 0 && (
+              {hasRightControls && (
                 <div className="flex shrink-0 items-center gap-1 md:ml-auto">
                   {rightEntries.map(renderNavEntry)}
+                  <CreateMenu entries={createEntries} />
                 </div>
               )}
 
@@ -830,6 +835,14 @@ export function Shell({
                       {entry.label}
                     </span>
                   ))}
+                  {createEntries.length > 0 && (
+                    <span
+                      data-measure-right=""
+                      className="inline-flex h-11 shrink-0 items-center whitespace-nowrap border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none"
+                    >
+                      + Neu
+                    </span>
+                  )}
                   <span
                     data-measure-more=""
                     className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap border-[length:var(--border)] px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none"

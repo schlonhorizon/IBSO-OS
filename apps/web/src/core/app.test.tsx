@@ -134,7 +134,7 @@ describe("App & Shell", () => {
       "Normensystem",
       "Mitglieder",
       "Konstruktion",
-      "+ Neue Norm",
+      "+ Neu",
     ].map((label) => navHtml.indexOf(label));
 
     expect(order[0]).toBeGreaterThan(-1);
