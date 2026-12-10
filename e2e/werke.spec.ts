@@ -150,7 +150,9 @@ test("Werksregister: Rezept pflegen, Lieferung mit Warnung anlegen, Verteilung a
   await dialog.getByLabel(/Reserve pro Minute/).fill("200");
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("480 Stück/min").first()).toBeVisible();
-  await expect(page.getByText("Reserve 200 Stück/min")).toBeVisible();
+  await expect(
+    page.getByText("Reserve 200 Stück/min", { exact: true }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Strom ändern" }).click();
   dialog = page.getByRole("dialog", { name: "Strom ändern" });
@@ -167,8 +169,10 @@ test("Werksregister: Rezept pflegen, Lieferung mit Warnung anlegen, Verteilung a
   await pickProduct(dialog, page, "Beton");
   await dialog.getByLabel(/Menge pro Minute/).fill("300");
   await dialog.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Warnung: Reserve")).toBeVisible();
-  await expect(page.getByText("300 Stück/min")).toBeVisible();
+  await expect(
+    page.getByText("Warnung: Reserve", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("300 Stück/min", { exact: true })).toBeVisible();
 
   await page
     .getByRole("button", { name: `Beton von ${lieferant} ändern` })
@@ -176,7 +180,9 @@ test("Werksregister: Rezept pflegen, Lieferung mit Warnung anlegen, Verteilung a
   dialog = page.getByRole("dialog", { name: "Lieferung ändern" });
   await dialog.getByLabel(/Menge pro Minute/).fill("600");
   await dialog.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Warnung: Überbucht")).toBeVisible();
+  await expect(
+    page.getByText("Warnung: Überbucht", { exact: true }),
+  ).toBeVisible();
 
   // Der Lieferant zeigt die Verteilung samt Status.
   await page.getByRole("link", { name: lieferant }).first().click();

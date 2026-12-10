@@ -98,7 +98,7 @@ ibso-os/
 | `sessions` | `id` (zufällig), `profile_id`, `created_at`, `expires_at`, `last_seen_at`, `user_agent` |
 | `events` | `id`, `type`, `actor_id`, `subject_type`, `subject_id`, `data` (JSON), `created_at` |
 
-Modul-Tabellen (Plan): Normen `groups`, `series`, `norms`, `normen_meta` (Seed-Zustand; ohne Status: jede eingetragene Norm ist gültig); Team `profile_details` (Akte, 1:1 zu `profiles`); später Coins `ledger`, Shop `shop_items`, `inventory`; Feed `posts`, `reactions`, `mentions`; Medien `media_files`; Gebäude `buildings`; Planer `game_progress`, `plans`, `planer_save_state`; Spielstand `spielstand_saves`; Werke `werke` (Titelbild als generierter Dateiname unter `$DATA_DIR/media/werke/`, Inhaltsprüfung auf JPEG/PNG/WebP, 5 MB). Fremdschlüssel aus Modulen zeigen nur auf Kern-Tabellen oder auf Tabellen desselben Moduls.
+Modul-Tabellen (Plan): Normen `groups`, `series`, `norms`, `normen_meta` (Seed-Zustand; ohne Status: jede eingetragene Norm ist gültig); Team `profile_details` (Akte, 1:1 zu `profiles`); später Coins `ledger`, Shop `shop_items`, `inventory`; Feed `posts`, `reactions`, `mentions`; Medien `media_files`; Gebäude `buildings`; Planer `game_progress`, `plans`, `planer_save_state`; Spielstand `spielstand_saves`; Werke `werke` (Titelbild als generierter Dateiname unter `$DATA_DIR/media/werke/`, Inhaltsprüfung auf JPEG/PNG/WebP, 5 MB; Strom in MW als Spalten), `werk_positions` (Rohstoff-Eingänge und Ausgänge samt Nebenprodukt und Reserve, Produkt als Schlüssel der Spieldaten) und `werk_deliveries` (Lieferung von Werk zu Werk, Selbstbelieferung per `CHECK` verboten). Die Kapazitätsberechnung (`GET /api/werke/kapazitaet`) ist eine reine Funktion im Werke-Servermodul. Fremdschlüssel aus Modulen zeigen nur auf Kern-Tabellen oder auf Tabellen desselben Moduls.
 
 ## 6. Module
 
@@ -127,7 +127,7 @@ Upload, `spielstand.save_uploaded` und die Reaktion des Planers laufen synchron 
 
 `core/events.ts` bindet `emit(type, { actorId, subjectType, subjectId, data })` an die Datenbank. Modul-Routen greifen über `c.var.emit` darauf zu. Das Ereignis wird gespeichert, danach ruft der Server die Abonnenten aus den Modul-Manifesten im selben Prozess auf.
 
-Vor einem Spielstand-Reset sichert der Kern die Datenbank mit `createBackup`. Das Ereignis `admin.reset_requested` hält den Bereich und den Sicherungspfad fest. Seine Abonnenten laufen synchron mit dem Protokolleintrag in einer SQLite-Transaktion. Coins und Feed reagieren jeweils auf ihren eigenen Bereich sowie auf `all`, Normen ausschließlich auf `norms`. Den Startsaldo legt `coinRules.startingBalance` fest.
+Vor einem Spielstand-Reset sichert der Kern die Datenbank mit `createBackup`. Das Ereignis `admin.reset_requested` hält den Bereich und den Sicherungspfad fest. Seine Abonnenten laufen synchron mit dem Protokolleintrag in einer SQLite-Transaktion. Coins, Feed und Werke reagieren jeweils auf ihren eigenen Bereich sowie auf `all`, Normen ausschließlich auf `norms`. Das Werksregister löscht Werke, Rezept-Positionen und Lieferungen in der Transaktion; die Titelbilder unter `media/werke/` gehen unmittelbar nach deren Abschluss weg und nur, wenn kein Werk mehr existiert. Den Startsaldo legt `coinRules.startingBalance` fest.
 
 Fehlgeschlagene Anmeldungen werden mit `auth.failed` erfasst. Wenn der Versuch keinem Profil zugeordnet werden kann, bleibt `actorId` leer.
 
