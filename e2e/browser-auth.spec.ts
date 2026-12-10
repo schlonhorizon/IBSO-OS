@@ -14,9 +14,22 @@ test("Browser-Passwort wird bis zur erfolgreichen PIN-Anmeldung einmal abgefragt
   const challenges: { path: string; resource: string; scheme: string }[] = [];
   const answered = new Set<string>();
 
+  // Nach Testende kann das Target schon geschlossen sein; das ist kein Fehler.
+  const ignoreClosedTarget = (error: unknown) => {
+    if (
+      error instanceof Error &&
+      /Target page, context or browser has been closed|Target closed|Session closed/.test(
+        error.message,
+      )
+    ) {
+      return;
+    }
+    throw error;
+  };
+
   // Use Chromium's own auth cache instead of Playwright's httpCredentials.
   cdp.on("Fetch.requestPaused", ({ requestId }) =>
-    cdp.send("Fetch.continueRequest", { requestId }),
+    cdp.send("Fetch.continueRequest", { requestId }).catch(ignoreClosedTarget),
   );
   cdp.on(
     "Fetch.authRequired",
@@ -34,10 +47,12 @@ test("Browser-Passwort wird bis zur erfolgreichen PIN-Anmeldung einmal abgefragt
             password,
           };
       answered.add(requestId);
-      return cdp.send("Fetch.continueWithAuth", {
-        requestId,
-        authChallengeResponse,
-      });
+      return cdp
+        .send("Fetch.continueWithAuth", {
+          requestId,
+          authChallengeResponse,
+        })
+        .catch(ignoreClosedTarget);
     },
   );
   await cdp.send("Fetch.enable", { handleAuthRequests: true });
@@ -70,4 +85,5 @@ test("Browser-Passwort wird bis zur erfolgreichen PIN-Anmeldung einmal abgefragt
   expect(challenges).toEqual([
     { path: "/", resource: "Document", scheme: "basic" },
   ]);
+  await cdp.send("Fetch.disable");
 });
