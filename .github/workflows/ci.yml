@@ -24,7 +24,27 @@ jobs:
       - run: pnpm -r typecheck
       - run: pnpm -r test
       - run: pnpm -r build
-      - run: pnpm exec playwright install --with-deps chromium --only-shell
+      - name: Playwright-Version aus der Lockfile lesen
+        id: playwright
+        run: echo "version=$(grep -m1 -oP '^  playwright@\K[0-9.]+' pnpm-lock.yaml)" >> "$GITHUB_OUTPUT"
+      - name: Playwright-Browser aus dem Cache holen
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Playwright-Browser installieren
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install chromium --only-shell
+      - name: Playwright-Browser aus dem Cache (kein Download)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: echo "Cache-Treffer für Playwright ${{ steps.playwright.outputs.version }}, Browser-Download entfällt."
+      - name: Systempakete für Chromium installieren (ein zweiter Versuch)
+        run: |
+          pnpm exec playwright install-deps chromium && exit 0
+          echo "::warning::apt-Installation fehlgeschlagen, zweiter Versuch nach apt-get update."
+          sudo apt-get update
+          pnpm exec playwright install-deps chromium
       - run: pnpm test:e2e
 
   docker:
