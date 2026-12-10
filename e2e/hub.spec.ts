@@ -39,7 +39,8 @@ async function loginAsGrill(page: Page, isMobile: boolean) {
   ).toBeVisible();
 }
 
-const normtafelHeading = "Ein Standard für alles, was wir bauen.";
+const heroHeading = "Das Normsystem für echte Macher!";
+const normtafelHeading = "Normtafel";
 
 test("Hub: Lagebericht, Begrüßung und App-Kacheln auf /, Klick führt zur App", async ({
   page,
@@ -57,9 +58,10 @@ test("Hub: Lagebericht, Begrüßung und App-Kacheln auf /, Klick führt zur App"
   await expect(page.locator('[data-slot="mainframe-line"]')).toContainText(
     /^MAINFRAME IBSO-01 · /,
   );
-  // Der Hub gehört zu „/“, nicht mehr die Normtafel.
+  // Der Hub gehört zu „/“: Video-Kopf des Normen-Moduls ganz oben, nicht die Normtafel.
+  await expect(page.getByRole("heading", { name: heroHeading })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: normtafelHeading }),
+    page.getByRole("heading", { name: normtafelHeading, exact: true }),
   ).toHaveCount(0);
 
   const tiles = page.locator("a[data-hub-tile]");
@@ -101,7 +103,7 @@ test("Hub: Lagebericht, Begrüßung und App-Kacheln auf /, Klick führt zur App"
   await page.locator('a[data-hub-tile="normen"]').click();
   await expect(page).toHaveURL(/\/normen$/);
   await expect(
-    page.getByRole("heading", { name: normtafelHeading }),
+    page.getByRole("heading", { name: normtafelHeading, exact: true }),
   ).toBeVisible();
 });
 
@@ -150,7 +152,7 @@ test("Normtafel unter /normen: Direktaufruf, Navigation und Zurück zum Hub", as
   await loginAsGrill(page, isMobile);
   await page.goto("/normen");
   await expect(
-    page.getByRole("heading", { name: normtafelHeading }),
+    page.getByRole("heading", { name: normtafelHeading, exact: true }),
   ).toBeVisible();
 
   if (!isMobile) {
@@ -162,7 +164,7 @@ test("Normtafel unter /normen: Direktaufruf, Navigation und Zurück zum Hub", as
     await page.getByRole("menuitem", { name: "Normtafel" }).click();
     await expect(page).toHaveURL(/\/normen$/);
     await expect(
-      page.getByRole("heading", { name: normtafelHeading }),
+      page.getByRole("heading", { name: normtafelHeading, exact: true }),
     ).toBeVisible();
     await nav.getByRole("link", { name: "Übersicht" }).click();
   } else {
@@ -192,7 +194,7 @@ test("Normen: Nach dem Löschen einer leeren Reihe landet man auf /normen", asyn
 
   await expect(page).toHaveURL(/\/normen$/);
   await expect(
-    page.getByRole("heading", { name: normtafelHeading }),
+    page.getByRole("heading", { name: normtafelHeading, exact: true }),
   ).toBeVisible();
 });
 
@@ -371,4 +373,101 @@ test("Hub: Werke-Widget zeigt Engpässe, freie Kapazitäten und Strom passend zu
   await widget.getByRole("link", { name: "Zur Kapazitätsansicht" }).click();
   await expect(page).toHaveURL(/\/werke\?ansicht=kapazitaet$/);
   await expect(page.getByRole("group", { name: "Strombilanz" })).toBeVisible();
+});
+
+test("Hub: Video-Kopf oben mit neuen Texten, Knöpfe führen zu Generator und Hauptgruppen-Dialog", async ({
+  page,
+  isMobile,
+}) => {
+  await loginAsGrill(page, isMobile);
+  await page.goto("/");
+
+  const hero = page.locator("[data-normen-hero]");
+  await expect(hero).toBeVisible();
+  await expect(hero.getByText("IBSO-Hauptquartier")).toBeVisible();
+  await expect(
+    hero.getByRole("heading", { name: "Das Normsystem für echte Macher!" }),
+  ).toBeVisible();
+  await expect(hero).toContainText(
+    "Jetzt neu: IBSO-OS! Alle Normen plus Fabrikplaner, Werksregister, Social Media, Shop, Statistiken und mehr in einem System!",
+  );
+  // Der Kopf liegt über dem Lagebericht.
+  const heroBox = await hero.boundingBox();
+  const reportBox = await page
+    .getByRole("heading", { name: /^Lagebericht vom/ })
+    .boundingBox();
+  expect((heroBox?.y ?? 1) + (heroBox?.height ?? 0)).toBeLessThanOrEqual(
+    (reportBox?.y ?? 0) + 1,
+  );
+
+  await hero.getByRole("link", { name: "+ Neue Norm" }).click();
+  await expect(page).toHaveURL(/\/neu$/);
+
+  await page.goto("/");
+  await page
+    .locator("[data-normen-hero]")
+    .getByRole("link", { name: "+ Neue Hauptgruppe" })
+    .click();
+  await expect(page).toHaveURL(/\/normen$/);
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("Normtafel: kein Video-Kopf, aber beide Knöpfe in der Kopfzeile", async ({
+  page,
+  isMobile,
+}) => {
+  await loginAsGrill(page, isMobile);
+  await page.goto("/normen");
+  await expect(
+    page.getByRole("heading", { name: normtafelHeading, exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("video")).toHaveCount(0);
+  await expect(page.locator("[data-normen-hero]")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "+ Neue Norm" })).toBeVisible();
+  await page.getByRole("button", { name: "+ Neue Hauptgruppe" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("Hub: Normen-Widget zeigt die neuesten Normen und die Norm des Tages passend zur API", async ({
+  page,
+  isMobile,
+}) => {
+  await loginAsGrill(page, isMobile);
+  const response = await page.request.get("/api/normen/norms");
+  expect(response.ok()).toBe(true);
+  const norms = (await response.json()) as Array<{
+    id: number;
+    ibsoId: string;
+    createdAt: string;
+  }>;
+  await page.goto("/");
+
+  const widget = page.locator('[data-hub-widget="normen"]');
+  await expect(widget).toBeVisible();
+  await expect(page.locator('a[data-hub-tile="normen"]')).toContainText(
+    `${norms.length} ${norms.length === 1 ? "Norm" : "Normen"}`,
+  );
+  if (norms.length === 0) {
+    await expect(widget.getByText("Noch keine Normen angelegt")).toBeVisible();
+    return;
+  }
+  const rows = widget.locator("[data-normen-latest] li");
+  await expect(rows).toHaveCount(Math.min(5, norms.length));
+  const newest = [...norms].sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id,
+  )[0];
+  await expect(rows.first()).toContainText(newest?.ibsoId ?? "");
+  await expect(widget.locator("[data-normen-of-the-day]")).toBeVisible();
+  await widget.getByRole("link", { name: "Zur Normtafel" }).click();
+  await expect(page).toHaveURL(/\/normen$/);
+});
+
+test("Normtafel: ?hauptgruppe=neu öffnet den Dialog und verschwindet aus der Adresse", async ({
+  page,
+  isMobile,
+}) => {
+  await loginAsGrill(page, isMobile);
+  await page.goto("/normen?hauptgruppe=neu");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page).toHaveURL(/\/normen$/);
 });
