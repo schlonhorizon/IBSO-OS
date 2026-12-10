@@ -33,7 +33,7 @@ export function FeedHeaderControl() {
       title="Feed"
       className={({ isActive }) =>
         cn(
-          "group relative inline-flex h-11 w-11 shrink-0 items-center justify-center border-[length:var(--border)] text-white no-underline hover:no-underline fx-transition-fast",
+          "group relative inline-flex h-11 w-8 shrink-0 items-center justify-center border-[length:var(--border)] text-white sm:w-11 no-underline hover:no-underline fx-transition-fast",
           isActive
             ? "border-neon fx-glow-active"
             : "border-anthracite hover:border-neon hover:fx-glow-soft",
