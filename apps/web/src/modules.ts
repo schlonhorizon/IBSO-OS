@@ -7,6 +7,7 @@ import { manifest as planer } from "./modules/planer";
 import { manifest as spielstand } from "./modules/spielstand";
 import { manifest as tafeln } from "./modules/tafeln";
 import { manifest as team } from "./modules/team";
+import { manifest as werke } from "./modules/werke";
 
 export interface ModuleMenuSubItem {
   to: string;
@@ -76,4 +77,5 @@ export const modules: readonly WebModule[] = [
   tafeln,
   planer,
   spielstand,
+  werke,
 ];
