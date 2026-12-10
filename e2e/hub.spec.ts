@@ -105,6 +105,44 @@ test("Hub: Lagebericht, Begrüßung und App-Kacheln auf /, Klick führt zur App"
   ).toBeVisible();
 });
 
+test("Hub: Spielstand-Widget und Kachel-Kennzahl passen zum Archiv", async ({
+  page,
+  isMobile,
+}) => {
+  await loginAsGrill(page, isMobile);
+  const response = await page.request.get("/api/spielstand/saves");
+  expect(response.ok()).toBe(true);
+  const { saves } = (await response.json()) as {
+    saves: Array<{ savedAt: string; playDurationSeconds: number }>;
+  };
+  await page.goto("/");
+
+  const widget = page.locator('[data-hub-widget="spielstand"]');
+  const tile = page.locator('a[data-hub-tile="spielstand"]');
+  if (saves.length === 0) {
+    await expect(widget.getByText("Noch kein Spielstand")).toBeVisible();
+    await expect(tile).toContainText("Noch kein Stand");
+    return;
+  }
+  const newest = [...saves].sort(
+    (a, b) => Date.parse(b.savedAt) - Date.parse(a.savedAt),
+  )[0];
+  const hours = Math.floor((newest?.playDurationSeconds ?? 0) / 3600);
+  await expect(tile).toContainText(`Spielzeit ${hours} h`);
+  await expect(
+    widget.getByRole("heading", { name: "Seit der letzten Sitzung" }),
+  ).toBeVisible();
+  await expect(
+    widget.getByRole("heading", { name: "Spielfortschritt" }),
+  ).toBeVisible();
+  await expect(widget.getByRole("progressbar")).toHaveAttribute(
+    "aria-valuemax",
+    "48",
+  );
+  await widget.getByRole("link", { name: "Zum Spielstand" }).click();
+  await expect(page).toHaveURL(/\/spielstand$/);
+});
+
 test("Normtafel unter /normen: Direktaufruf, Navigation und Zurück zum Hub", async ({
   page,
   isMobile,
