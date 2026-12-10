@@ -1017,3 +1017,308 @@ test("Werk als Eingang: Beton aus dem Werk ohne Betonherstellung, Warnung bei Ü
     ),
   ).toBeVisible();
 });
+
+test("Planer und Werk: im Werk planen, ändern, löschen und Pläne an Werke hängen", async ({
+  page,
+  isMobile,
+}) => {
+  const device = isMobile ? "Handy" : "Desktop";
+  const login = await page.request.post("/api/auth/login", {
+    data: { slug: "grill", pin: process.env.IBSO_E2E_START_PIN ?? "" },
+  });
+  expect(login.status()).toBe(200);
+  for (const gameId of [
+    "Schematic_Tutorial1_5_C",
+    "Schematic_Tutorial2_C",
+    "Schematic_Tutorial3_C",
+    "Schematic_Tutorial4_C",
+    "Schematic_2-1_C",
+    "Schematic_3-4_C",
+    "Schematic_4-1_C",
+  ]) {
+    expect(
+      (
+        await page.request.put("/api/planer/progress", {
+          data: { category: "hub", gameId, enabled: true },
+        })
+      ).ok(),
+    ).toBe(true);
+  }
+  const beam = "Desc_SteelPlateReinforced_C";
+  const cement = "Desc_Cement_C";
+  const werkName = `Stahlwerk Planung ${device}`;
+  const supplierName = `Betonlieferant ${device}`;
+  const planName = `Stahlbeton im Werk ${device}`;
+  const api = async <T>(
+    path: string,
+    init?: { method: string; data?: object },
+  ) => {
+    const response = init
+      ? await page.request.fetch(path, init)
+      : await page.request.get(path);
+    expect(response.ok(), `${path}: ${await response.text()}`).toBe(true);
+    return (await response.json()) as T;
+  };
+  type Recipe = {
+    mode: string;
+    plan: { id: number; title: string; stages: unknown[] } | null;
+    power: { consumptionMw: number; generationMw: number };
+    inputs: { product: string; rate: number }[];
+    deliveries: { product: string; rate: number; from: { id: number } }[];
+    outputs: { product: string; rate: number; planned: number }[];
+  };
+  const recipeOf = (id: number) => api<Recipe>(`/api/werke/${id}/rezept`);
+
+  const supplier = await api<{ id: number }>("/api/werke", {
+    method: "POST",
+    data: { name: supplierName, status: "in_betrieb" },
+  });
+  for (const position of [
+    { kind: "input", product: "Desc_Stone_C", rate: 480 },
+    { kind: "output", product: cement, rate: 160 },
+  ]) {
+    await api(`/api/werke/${supplier.id}/positionen`, {
+      method: "POST",
+      data: position,
+    });
+  }
+  const werk = await api<{ id: number }>("/api/werke", {
+    method: "POST",
+    data: { name: werkName, status: "in_betrieb" },
+  });
+
+  await page.addInitScript(
+    (theme) => {
+      sessionStorage.setItem("ibso.booted", "1");
+      localStorage.setItem("ibso.theme", theme);
+    },
+    isMobile ? "light" : "dark",
+  );
+  await page.setViewportSize({ width: isMobile ? 320 : 1920, height: 900 });
+
+  // Vom Werk in den Planer: Detailplanung wählen, „Im Fabrikplaner planen“.
+  await page.goto(`/werke/${werk.id}`);
+  await page.getByRole("radio", { name: "Detailplanung" }).click();
+  await page.getByRole("link", { name: "Im Fabrikplaner planen" }).click();
+  await expect(page).toHaveURL(new RegExp(`/planer\\?werk=${werk.id}$`));
+  const context = page.getByRole("region", { name: "Werk-Kontext" });
+  await expect(context).toContainText(`Planung für Werk „${werkName}“`);
+  await expect(page.getByRole("tab", { name: "Rechner" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(
+    page.getByRole("button", { name: "Plan speichern" }),
+  ).toHaveCount(0);
+
+  async function pick(label: string, item: string) {
+    await page.getByLabel(label, { exact: true }).click();
+    const picker = page.getByRole("dialog", { name: "Gegenstand wählen" });
+    await picker.getByLabel("Gegenstände suchen").fill(item);
+    await picker.getByRole("button", { name: item, exact: true }).click();
+  }
+  await pick("Ziel 1", "Stahlbetonträger");
+  await page.getByLabel("Menge pro Minute", { exact: true }).fill("15");
+  const sources = page.getByRole("region", { name: "Quellen" });
+  const addSource = sources.getByRole("button", { name: "Quelle hinzufügen" });
+  await addSource.click();
+  await addSource.click();
+  await pick("Rohstoff für Quelle 1", "Eisenerz");
+  await pick("Rohstoff für Quelle 2", "Kohle");
+  for (const count of await sources.getByLabel("Anzahl Quellen").all())
+    await count.fill("7");
+
+  // Der liefernde Werk-Eingang: das Werk selbst steht nicht zur Wahl.
+  const werkInputs = page.getByRole("region", { name: "Werk-Eingänge" });
+  await werkInputs
+    .getByRole("button", { name: "Werk-Eingang hinzufügen" })
+    .click();
+  await werkInputs
+    .getByRole("combobox", { name: "Werk 1", exact: true })
+    .click();
+  await expect(
+    page.getByRole("option", { name: werkName, exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("option", { name: supplierName, exact: true }).click();
+  await werkInputs
+    .getByRole("combobox", { name: "Produkt von Werk 1", exact: true })
+    .click();
+  await page.getByRole("option").filter({ hasText: "Beton" }).click();
+  await werkInputs.getByLabel("Menge pro Minute").fill("160");
+  await page.getByRole("button", { name: "Berechnen", exact: true }).click();
+  await expect(
+    page
+      .getByRole("heading", { name: "Berechnung", exact: true })
+      .locator("../..")
+      .getByText("Vollständig", { exact: true }),
+  ).toBeVisible();
+
+  // Im Werk speichern: Plan anlegen und ans Werk übertragen.
+  await page.getByRole("button", { name: "Im Werk speichern" }).click();
+  const save = page.getByRole("dialog", { name: "Im Werk speichern" });
+  await expect(save.getByLabel("Planname")).toHaveValue(`Planung ${werkName}`);
+  await save.getByLabel("Planname").fill(planName);
+  await save.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(context).toContainText(`„${planName}“ ist im Werk gespeichert.`);
+  await expect(page).toHaveURL(new RegExp(`werk=${werk.id}&plan=\\d+`));
+  const planId = Number(new URL(page.url()).searchParams.get("plan"));
+
+  const first = await recipeOf(werk.id);
+  expect(first.mode).toBe("plan");
+  expect(first.plan).toMatchObject({ id: planId, title: planName });
+  expect(first.plan?.stages.length).toBeGreaterThan(2);
+  expect(first.outputs).toMatchObject([{ product: beam, rate: 15 }]);
+  expect(first.power.consumptionMw).toBeGreaterThan(0);
+  expect(first.inputs.map(({ product }) => product).sort()).toEqual([
+    "Desc_Coal_C",
+    "Desc_OreIron_C",
+  ]);
+  // Der Plan braucht 90/min Beton, mehr wird dem Lieferanten nicht gebucht.
+  expect(first.deliveries).toMatchObject([
+    { product: cement, rate: 90, from: { id: supplier.id } },
+  ]);
+  expect((await recipeOf(supplier.id)).outputs[0].planned).toBe(90);
+
+  // Das Werk zeigt Planung, Positionen und Lieferung.
+  await page.goto(`/werke/${werk.id}`);
+  await expect(
+    page.getByRole("region", { name: "Planung" }).getByText(planName),
+  ).toBeVisible();
+  await expect(page.getByRole("region", { name: "Lieferungen" })).toContainText(
+    supplierName,
+  );
+  const capacity = await api<{
+    products: { product: string; produced: number }[];
+  }>("/api/werke/kapazitaet");
+  expect(
+    capacity.products.find(({ product }) => product === beam)?.produced,
+  ).toBeGreaterThanOrEqual(15);
+
+  // Ändern: Der Link öffnet die angehängte Planung, Speichern ändert sie.
+  await page.getByRole("link", { name: "Im Fabrikplaner öffnen" }).click();
+  await expect(page).toHaveURL(new RegExp(`werk=${werk.id}&plan=${planId}$`));
+  await expect(page.getByLabel("Ziel 1", { exact: true })).toContainText(
+    "Stahlbetonträger",
+  );
+  await expect(
+    page.getByLabel("Menge pro Minute", { exact: true }).first(),
+  ).toHaveValue("15");
+  await page.getByLabel("Menge pro Minute", { exact: true }).first().fill("12");
+  await page.getByRole("button", { name: "Berechnen", exact: true }).click();
+  await page.getByRole("button", { name: "Im Werk speichern" }).click();
+  await expect(save.getByLabel("Planname")).toHaveValue(planName);
+  await save.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(context).toContainText(`„${planName}“ ist im Werk gespeichert.`);
+  await expect(page).toHaveURL(new RegExp(`plan=${planId}$`));
+  const second = await recipeOf(werk.id);
+  expect(second.plan?.id).toBe(planId);
+  expect(second.outputs).toMatchObject([{ product: beam, rate: 12 }]);
+  expect(second.deliveries).toMatchObject([{ product: cement, rate: 72 }]);
+  expect((await recipeOf(supplier.id)).outputs[0].planned).toBe(72);
+  const named = (
+    await api<{ plans: { id: number; name: string }[] }>("/api/planer/plans")
+  ).plans.filter(({ name }) => name === planName);
+  expect(named).toHaveLength(1);
+
+  // Löschen: Rückfrage nennt das Werk, die Verknüpfung wird zuerst gelöst.
+  await page.getByRole("tab", { name: "Pläne" }).click();
+  const card = page.getByRole("listitem").filter({
+    has: page.getByRole("heading", { name: planName, exact: true }),
+  });
+  await expect(card.getByRole("link", { name: werkName })).toBeVisible();
+  await card.getByRole("button", { name: "Löschen" }).click();
+  const confirm = page.getByRole("dialog", { name: "Plan löschen?" });
+  await expect(confirm).toContainText(`hängt am Werk „${werkName}“`);
+  await confirm.getByRole("button", { name: "Abbrechen" }).click();
+  expect((await recipeOf(werk.id)).plan?.id).toBe(planId);
+  await card.getByRole("button", { name: "Löschen" }).click();
+  await confirm.getByRole("button", { name: "Plan löschen" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/planer\\?werk=${werk.id}$`));
+  const unlinked = await recipeOf(werk.id);
+  expect(unlinked.mode).toBe("simple");
+  expect(unlinked.plan).toBeNull();
+  expect(unlinked.outputs).toMatchObject([{ product: beam, rate: 12 }]);
+  expect((await page.request.get(`/api/planer/plans/${planId}`)).status()).toBe(
+    404,
+  );
+
+  // An Werk hängen, ohne Werk-Kontext: ein gespeicherter Plan.
+  const ironPlate = "Desc_IronPlate_C";
+  const attachName = `Eisenplatten für Werke ${device}`;
+  const created = await page.request.post("/api/planer/plans", {
+    data: {
+      name: attachName,
+      input: {
+        version: 2,
+        mode: "targets",
+        targets: [{ itemId: ironPlate, perMinute: 20 }],
+        recipeChoices: {},
+        modifiers: { stages: {} },
+        sources: [
+          {
+            itemId: "Desc_OreIron_C",
+            extractorId: "Build_MinerMk1_C",
+            purity: "normal",
+            count: 4,
+            clock: 1,
+          },
+        ],
+        existingInputs: [],
+      },
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const attachId = ((await created.json()) as { plan: { id: number } }).plan.id;
+  const newName = `Neues Walzwerk ${device}`;
+  async function openAttach() {
+    await page.goto("/planer");
+    await page.getByRole("tab", { name: "Pläne" }).click();
+    const entry = page.getByRole("listitem").filter({
+      has: page.getByRole("heading", { name: attachName, exact: true }),
+    });
+    await entry.getByRole("button", { name: "An Werk hängen" }).click();
+    return page.getByRole("dialog", { name: "An Werk hängen" });
+  }
+
+  let attach = await openAttach();
+  await expect(attach.getByLabel("Name des neuen Werks")).toHaveValue(
+    attachName,
+  );
+  await attach.getByLabel("Name des neuen Werks").fill(newName);
+  await attach.getByRole("button", { name: "An Werk hängen" }).click();
+  await expect(attach.getByRole("status").first()).toContainText(
+    `„${attachName}“ hängt jetzt am Werk „${newName}“ (neu angelegt).`,
+  );
+  await attach.getByRole("link", { name: "Zum Werk" }).click();
+  await expect(page).toHaveURL(/\/werke\/\d+$/);
+  const newId = Number(new URL(page.url()).pathname.split("/").pop());
+  await expect(
+    page.getByRole("region", { name: "Planung" }).getByText(attachName),
+  ).toBeVisible();
+  const fresh = await recipeOf(newId);
+  expect(fresh.plan?.id).toBe(attachId);
+  expect(fresh.outputs).toMatchObject([{ product: ironPlate, rate: 20 }]);
+
+  // Ein bestehendes Werk mit Rezept: Rückfrage vor dem Ersetzen.
+  attach = await openAttach();
+  await attach.getByRole("combobox", { name: "Werk", exact: true }).click();
+  await page.getByRole("option", { name: werkName, exact: true }).click();
+  await attach.getByRole("button", { name: "An Werk hängen" }).click();
+  await expect(attach).toContainText("hat bereits sein einfaches Rezept");
+  expect((await recipeOf(werk.id)).plan).toBeNull();
+  await attach.getByRole("button", { name: "Zurück" }).click();
+  await attach.getByRole("button", { name: "An Werk hängen" }).click();
+  await attach.getByRole("button", { name: "Rezept ersetzen" }).click();
+  await expect(attach.getByRole("status").first()).toContainText(
+    `„${attachName}“ hängt jetzt am Werk „${werkName}“.`,
+  );
+  const replaced = await recipeOf(werk.id);
+  expect(replaced.plan?.id).toBe(attachId);
+  expect(replaced.outputs).toMatchObject([{ product: ironPlate, rate: 20 }]);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+});

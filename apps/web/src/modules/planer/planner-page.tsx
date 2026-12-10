@@ -193,6 +193,15 @@ export function PlannerPage() {
             onNotice={setNotice}
             inWerkContext={context !== undefined}
             onOpen={openPlan}
+            onDeleted={(id) => {
+              // Ein gelöschter Plan bleibt nicht im Rechner und nicht in der URL.
+              if (opened?.plan.id !== id && planId !== id) return;
+              setManual(undefined);
+              setSaved(undefined);
+              setParams(werkId === undefined ? {} : { werk: String(werkId) }, {
+                replace: true,
+              });
+            }}
           />
         </TabsContent>
       </Tabs>

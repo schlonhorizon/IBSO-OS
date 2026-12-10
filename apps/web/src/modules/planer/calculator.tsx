@@ -453,10 +453,22 @@ export function Calculator({
       try {
         plan = await updatePlan(existing.id, name, input, expectedProgress);
       } catch (error) {
-        if (!(error instanceof RequestError && error.status === 403))
+        if (
+          !(
+            error instanceof RequestError &&
+            (error.status === 403 || error.status === 404)
+          )
+        )
           throw error;
-        plan = await savePlan(name, input, sourcePlanId, expectedProgress);
-        copied = true;
+        // 403: Plan eines anderen Profils, 404: inzwischen gelöscht.
+        const gone = error.status === 404;
+        plan = await savePlan(
+          name,
+          input,
+          gone ? undefined : sourcePlanId,
+          expectedProgress,
+        );
+        copied = !gone;
       }
     } else {
       plan = await savePlan(name, input, sourcePlanId, expectedProgress);

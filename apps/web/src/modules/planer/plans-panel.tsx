@@ -241,11 +241,14 @@ export function PlansPanel({
   onOpen,
   notice,
   onNotice,
+  onDeleted,
   inWerkContext = false,
 }: {
   onOpen: (plan: SavedPlan) => void;
   notice: string;
   onNotice: (notice: string) => void;
+  /** Ein Plan wurde gelöscht, nachdem seine Werk-Verknüpfungen gelöst waren. */
+  onDeleted?: (id: number) => void;
   /** Im Werk-Kontext hängt der Planer nur über „Im Werk speichern“ an. */
   inWerkContext?: boolean;
 }) {
@@ -339,7 +342,10 @@ export function PlansPanel({
                       <DeleteDialog
                         id={id}
                         name={name}
-                        onDeleted={() => onNotice(`„${name}“ wurde gelöscht.`)}
+                        onDeleted={() => {
+                          onNotice(`„${name}“ wurde gelöscht.`);
+                          onDeleted?.(id);
+                        }}
                       />
                     )}
                   </div>
