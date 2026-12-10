@@ -1,8 +1,27 @@
 import { zValidator } from "@hono/zod-validator";
-import { werkInputSchema, werkListQuerySchema } from "@ibso/shared";
+import {
+  werkCapacityQuerySchema,
+  werkDeliveryInputSchema,
+  werkInputSchema,
+  werkListQuerySchema,
+  werkPositionInputSchema,
+  werkPositionUpdateSchema,
+  werkPowerInputSchema,
+} from "@ibso/shared";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { AppEnv } from "../../core/app.ts";
+import {
+  addDelivery,
+  addPosition,
+  deleteDelivery,
+  deletePosition,
+  getCapacity,
+  getRecipe,
+  setPower,
+  updateDelivery,
+  updatePosition,
+} from "./recipe.ts";
 import {
   createWerk,
   getWerk,
@@ -53,6 +72,23 @@ function parseId(c: Context<AppEnv>) {
   return id;
 }
 
+function parseSubId(
+  c: Context<AppEnv>,
+  name: string,
+  code: string,
+  message: string,
+) {
+  const raw = c.req.param(name) ?? "";
+  const id = /^\d{1,9}$/.test(raw) ? Number(raw) : 0;
+  if (id < 1) throw new WerkeError(404, code, message);
+  return id;
+}
+
+const parsePositionId = (c: Context<AppEnv>) =>
+  parseSubId(c, "pid", "position_not_found", "Rezept-Position nicht gefunden.");
+const parseDeliveryId = (c: Context<AppEnv>) =>
+  parseSubId(c, "lid", "delivery_not_found", "Lieferung nicht gefunden.");
+
 export const router = new Hono<AppEnv>()
   .get("/", zValidator("query", werkListQuerySchema, validation), (c) =>
     c.json(listWerke(c.var.db, c.req.valid("query"))),
@@ -71,6 +107,14 @@ export const router = new Hono<AppEnv>()
       return handleError(c, error);
     }
   })
+  .get(
+    "/kapazitaet",
+    zValidator("query", werkCapacityQuerySchema, validation),
+    (c) =>
+      c.json(
+        getCapacity(c.var.db, c.req.valid("query").includePlanned === "true"),
+      ),
+  )
   .get("/:id", (c) => {
     try {
       return c.json(getWerk(c.var.db, parseId(c)));
@@ -177,6 +221,165 @@ export const router = new Hono<AppEnv>()
         "Content-Type": image.type,
         "Content-Length": String(image.bytes.byteLength),
       });
+    } catch (error) {
+      return handleError(c, error);
+    }
+  })
+  .get("/:id/rezept", (c) => {
+    try {
+      return c.json(getRecipe(c.var.db, parseId(c)));
+    } catch (error) {
+      return handleError(c, error);
+    }
+  })
+  .put(
+    "/:id/strom",
+    zValidator("json", werkPowerInputSchema, validation),
+    async (c) => {
+      try {
+        const id = parseId(c);
+        setPower(c.var.db, id, c.req.valid("json"));
+        await c.var.emit("werk.recipe_changed", {
+          actorId: c.var.profile.id,
+          subjectType: "werk",
+          subjectId: id,
+          data: { change: "power" },
+        });
+        return c.json(getRecipe(c.var.db, id));
+      } catch (error) {
+        return handleError(c, error);
+      }
+    },
+  )
+  .post(
+    "/:id/positionen",
+    zValidator("json", werkPositionInputSchema, validation),
+    async (c) => {
+      try {
+        const id = parseId(c);
+        const input = c.req.valid("json");
+        const position = addPosition(c.var.db, id, input);
+        await c.var.emit("werk.recipe_changed", {
+          actorId: c.var.profile.id,
+          subjectType: "werk",
+          subjectId: id,
+          data: {
+            change: "position_added",
+            kind: position.kind,
+            product: position.product,
+          },
+        });
+        return c.json(getRecipe(c.var.db, id), 201);
+      } catch (error) {
+        return handleError(c, error);
+      }
+    },
+  )
+  .put(
+    "/:id/positionen/:pid",
+    zValidator("json", werkPositionUpdateSchema, validation),
+    async (c) => {
+      try {
+        const id = parseId(c);
+        const position = updatePosition(
+          c.var.db,
+          id,
+          parsePositionId(c),
+          c.req.valid("json"),
+        );
+        await c.var.emit("werk.recipe_changed", {
+          actorId: c.var.profile.id,
+          subjectType: "werk",
+          subjectId: id,
+          data: {
+            change: "position_updated",
+            kind: position.kind,
+            product: position.product,
+          },
+        });
+        return c.json(getRecipe(c.var.db, id));
+      } catch (error) {
+        return handleError(c, error);
+      }
+    },
+  )
+  .delete("/:id/positionen/:pid", async (c) => {
+    try {
+      const id = parseId(c);
+      deletePosition(c.var.db, id, parsePositionId(c));
+      await c.var.emit("werk.recipe_changed", {
+        actorId: c.var.profile.id,
+        subjectType: "werk",
+        subjectId: id,
+        data: { change: "position_removed" },
+      });
+      return c.json(getRecipe(c.var.db, id));
+    } catch (error) {
+      return handleError(c, error);
+    }
+  })
+  .post(
+    "/:id/lieferungen",
+    zValidator("json", werkDeliveryInputSchema, validation),
+    async (c) => {
+      try {
+        const id = parseId(c);
+        const { row, warning } = addDelivery(c.var.db, id, c.req.valid("json"));
+        await c.var.emit("werk.delivery_changed", {
+          actorId: c.var.profile.id,
+          subjectType: "werk",
+          subjectId: id,
+          data: {
+            change: "added",
+            fromWerkId: row.fromWerkId,
+            product: row.product,
+          },
+        });
+        return c.json({ id: row.id, warning }, 201);
+      } catch (error) {
+        return handleError(c, error);
+      }
+    },
+  )
+  .put(
+    "/:id/lieferungen/:lid",
+    zValidator("json", werkDeliveryInputSchema, validation),
+    async (c) => {
+      try {
+        const id = parseId(c);
+        const { row, warning } = updateDelivery(
+          c.var.db,
+          id,
+          parseDeliveryId(c),
+          c.req.valid("json"),
+        );
+        await c.var.emit("werk.delivery_changed", {
+          actorId: c.var.profile.id,
+          subjectType: "werk",
+          subjectId: id,
+          data: {
+            change: "updated",
+            fromWerkId: row.fromWerkId,
+            product: row.product,
+          },
+        });
+        return c.json({ id: row.id, warning });
+      } catch (error) {
+        return handleError(c, error);
+      }
+    },
+  )
+  .delete("/:id/lieferungen/:lid", async (c) => {
+    try {
+      const id = parseId(c);
+      deleteDelivery(c.var.db, id, parseDeliveryId(c));
+      await c.var.emit("werk.delivery_changed", {
+        actorId: c.var.profile.id,
+        subjectType: "werk",
+        subjectId: id,
+        data: { change: "removed" },
+      });
+      return c.json({ deleted: true });
     } catch (error) {
       return handleError(c, error);
     }

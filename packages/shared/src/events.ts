@@ -25,4 +25,6 @@ export type EventType =
   | "werk.updated"
   | "werk.archived"
   | "werk.restored"
-  | "werk.image_set";
+  | "werk.image_set"
+  | "werk.recipe_changed"
+  | "werk.delivery_changed";

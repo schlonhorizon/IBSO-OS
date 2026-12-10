@@ -76,3 +76,229 @@ export const werkSchema = z.object({
 });
 
 export type Werk = z.infer<typeof werkSchema>;
+
+// ---------------------------------------------------------------------------
+// Rezept, Lieferungen, Strom und Kapazität
+// ---------------------------------------------------------------------------
+
+export const WERK_POSITION_KINDS = ["input", "output"] as const;
+export type WerkPositionKind = (typeof WERK_POSITION_KINDS)[number];
+
+export const MAX_RATE_PER_MINUTE = 1_000_000;
+export const MAX_POWER_MW = 1_000_000;
+
+const rateField = z
+  .number({ error: "Bitte eine Menge pro Minute angeben." })
+  .positive("Die Menge pro Minute muss größer als 0 sein.")
+  .max(MAX_RATE_PER_MINUTE, "Die Menge pro Minute ist zu groß.");
+
+const productField = z
+  .string({ error: "Bitte ein Produkt wählen." })
+  .trim()
+  .min(1, "Bitte ein Produkt wählen.")
+  .max(120, "Ungültiges Produkt.");
+
+/** Felder einer Rezept-Position; `kind` ist beim Ändern fest. */
+export const werkPositionFieldsSchema = z.object({
+  product: productField,
+  rate: rateField,
+  byproduct: z.boolean({ error: "Ungültiges Nebenprodukt." }).default(false),
+  reserve: z
+    .number({ error: "Ungültige Reserve." })
+    .min(0, "Die Reserve darf nicht negativ sein.")
+    .max(MAX_RATE_PER_MINUTE, "Die Reserve ist zu groß.")
+    .default(0),
+});
+
+export const werkPositionInputSchema = werkPositionFieldsSchema
+  .extend({
+    kind: z.enum(WERK_POSITION_KINDS, { error: "Ungültige Rezept-Art." }),
+  })
+  .refine((value) => value.reserve <= value.rate, {
+    path: ["reserve"],
+    message: "Die Reserve darf die Produktionsmenge nicht übersteigen.",
+  });
+
+export const werkPositionUpdateSchema = werkPositionFieldsSchema.refine(
+  (value) => value.reserve <= value.rate,
+  {
+    path: ["reserve"],
+    message: "Die Reserve darf die Produktionsmenge nicht übersteigen.",
+  },
+);
+
+export type WerkPositionInput = z.input<typeof werkPositionInputSchema>;
+export type WerkPositionUpdate = z.input<typeof werkPositionUpdateSchema>;
+export type WerkPositionOutput = z.output<typeof werkPositionInputSchema>;
+export type WerkPositionUpdateOutput = z.output<
+  typeof werkPositionUpdateSchema
+>;
+
+export const werkPowerInputSchema = z.object({
+  consumptionMw: z
+    .number({ error: "Bitte den Stromverbrauch in MW angeben." })
+    .min(0, "Der Stromverbrauch darf nicht negativ sein.")
+    .max(MAX_POWER_MW, "Der Stromverbrauch ist zu groß."),
+  generationMw: z
+    .number({ error: "Bitte die Stromerzeugung in MW angeben." })
+    .min(0, "Die Stromerzeugung darf nicht negativ sein.")
+    .max(MAX_POWER_MW, "Die Stromerzeugung ist zu groß."),
+});
+
+export type WerkPowerInput = z.input<typeof werkPowerInputSchema>;
+
+export const werkDeliveryInputSchema = z.object({
+  fromWerkId: z
+    .number({ error: "Bitte das liefernde Werk wählen." })
+    .int("Bitte das liefernde Werk wählen.")
+    .positive("Bitte das liefernde Werk wählen."),
+  product: productField,
+  rate: rateField,
+});
+
+export type WerkDeliveryInput = z.input<typeof werkDeliveryInputSchema>;
+
+export const werkCapacityQuerySchema = z.object({
+  includePlanned: z.enum(["true", "false"]).optional(),
+});
+
+export type WerkCapacityQuery = z.infer<typeof werkCapacityQuerySchema>;
+
+export const CAPACITY_STATUSES = ["ok", "reserve", "ueberbucht"] as const;
+export type CapacityStatus = (typeof CAPACITY_STATUSES)[number];
+
+export const CAPACITY_STATUS_LABELS: Record<CapacityStatus, string> = {
+  ok: "In Ordnung",
+  reserve: "Reserve angegriffen",
+  ueberbucht: "Überbucht",
+};
+
+export const SUPPLY_GAP_REASONS = [
+  "stillgelegt",
+  "archiviert",
+  "nicht_in_betrieb",
+] as const;
+export type SupplyGapReason = (typeof SUPPLY_GAP_REASONS)[number];
+
+export const SUPPLY_GAP_LABELS: Record<SupplyGapReason, string> = {
+  stillgelegt: "stillgelegt",
+  archiviert: "archiviert",
+  nicht_in_betrieb: "noch nicht in Betrieb",
+};
+
+export type ProductUnit = "items" | "m3";
+
+export const PRODUCT_UNIT_LABELS: Record<ProductUnit, string> = {
+  items: "Stück/min",
+  m3: "m³/min",
+};
+
+const werkRefSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  status: werkStatusSchema,
+  archived: z.boolean(),
+});
+export type WerkRef = z.infer<typeof werkRefSchema>;
+
+const productFields = {
+  product: z.string(),
+  productName: z.string(),
+  unit: z.enum(["items", "m3"]),
+};
+
+export const capacityResultSchema = z.object({
+  includePlanned: z.boolean(),
+  products: z.array(
+    z.object({
+      ...productFields,
+      produced: z.number(),
+      planned: z.number(),
+      reserve: z.number(),
+      free: z.number(),
+      status: z.enum(CAPACITY_STATUSES),
+    }),
+  ),
+  power: z.object({
+    generatedMw: z.number(),
+    consumedMw: z.number(),
+    freeMw: z.number(),
+  }),
+  undersupplied: z.array(
+    z.object({
+      werk: werkRefSchema,
+      missing: z.array(
+        z.object({
+          ...productFields,
+          from: werkRefSchema,
+          rate: z.number(),
+          reason: z.enum(SUPPLY_GAP_REASONS),
+        }),
+      ),
+    }),
+  ),
+});
+
+export type CapacityResult = z.infer<typeof capacityResultSchema>;
+
+const warningSchema = z.object({
+  status: z.enum(["reserve", "ueberbucht"]),
+  message: z.string(),
+});
+export type CapacityWarning = z.infer<typeof warningSchema>;
+
+export const werkInputPositionSchema = z.object({
+  id: z.number().int(),
+  ...productFields,
+  rate: z.number(),
+});
+export type WerkInputPosition = z.infer<typeof werkInputPositionSchema>;
+
+export const werkIncomingDeliverySchema = z.object({
+  id: z.number().int(),
+  from: werkRefSchema,
+  ...productFields,
+  rate: z.number(),
+  /** `null`: Lieferant liefert, sonst der Grund für die Unterversorgung. */
+  gap: z.enum(SUPPLY_GAP_REASONS).nullable(),
+});
+export type WerkIncomingDelivery = z.infer<typeof werkIncomingDeliverySchema>;
+
+export const werkOutputPositionSchema = z.object({
+  id: z.number().int(),
+  ...productFields,
+  rate: z.number(),
+  byproduct: z.boolean(),
+  reserve: z.number(),
+  planned: z.number(),
+  free: z.number(),
+  status: z.enum(CAPACITY_STATUSES),
+  deliveries: z.array(
+    z.object({ id: z.number().int(), to: werkRefSchema, rate: z.number() }),
+  ),
+});
+export type WerkOutputPosition = z.infer<typeof werkOutputPositionSchema>;
+
+export const werkRecipeSchema = z.object({
+  werkId: z.number().int(),
+  power: z.object({ consumptionMw: z.number(), generationMw: z.number() }),
+  inputs: z.array(werkInputPositionSchema),
+  deliveries: z.array(werkIncomingDeliverySchema),
+  outputs: z.array(werkOutputPositionSchema),
+  /** Lieferungen ohne passenden Ausgang (Werk erzeugt das Produkt nicht). */
+  orphanDeliveries: z.array(
+    z.object({
+      id: z.number().int(),
+      ...productFields,
+      to: werkRefSchema,
+      rate: z.number(),
+    }),
+  ),
+});
+export type WerkRecipe = z.infer<typeof werkRecipeSchema>;
+
+export const werkDeliverySavedSchema = z.object({
+  id: z.number().int(),
+  warning: warningSchema.nullable(),
+});
+export type WerkDeliverySaved = z.infer<typeof werkDeliverySavedSchema>;

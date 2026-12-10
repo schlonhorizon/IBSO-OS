@@ -1,5 +1,11 @@
 import { randomInt, randomUUID } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { coinRules, resetAreas, resetConfirmation } from "@ibso/shared";
@@ -18,6 +24,8 @@ let app: ReturnType<typeof createApp>;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "ibso-reset-"));
   database = initializeDatabase(dir);
+  mkdirSync(join(dir, "media", "werke"), { recursive: true });
+  writeFileSync(join(dir, "media", "werke", "titel-1.png"), "bild");
   app = createApp({ db: database.db, sessionSecret: randomUUID() });
   database.sqlite.exec(`
     INSERT INTO ledger (profile_id, actor_id, amount, kind, memo) VALUES (1,1,7,'adjustment','Probe');
@@ -36,6 +44,10 @@ beforeEach(() => {
     INSERT INTO posts (author_id, parent_id, body) VALUES (1,1,'Antwort');
     INSERT INTO reactions (post_id,profile_id,type) VALUES (1,1,'like');
     INSERT INTO mentions (post_id,profile_id) VALUES (2,1);
+    INSERT INTO werke (name, status, image_file, image_type, power_generation_mw) VALUES ('Betonwerk','in_betrieb','titel-1.png','image/png',300);
+    INSERT INTO werke (name, status) VALUES ('Stahlwerk','geplant');
+    INSERT INTO werk_positions (werk_id, kind, product, rate_per_min, reserve_per_min) VALUES (1,'output','Desc_Cement_C',480,200);
+    INSERT INTO werk_deliveries (from_werk_id, to_werk_id, product, rate_per_min) VALUES (1,2,'Desc_Cement_C',160);
     INSERT INTO profile_skins (profile_id, skin_id) VALUES (1,'pruefstand');
     UPDATE profiles SET skin='pruefstand' WHERE id=1;
     INSERT INTO groups VALUES (1,'Hauptgruppe');
@@ -80,12 +92,14 @@ const coinTables = [
 ];
 const feedTables = ["posts", "reactions", "mentions"];
 const normTables = ["norms", "series", "groups"];
+const werkeTables = ["werke", "werk_positions", "werk_deliveries"];
 const skinTables = ["profile_skins"];
 const tables = [
   ...coinTables,
   ...skinTables,
   ...feedTables,
   ...normTables,
+  ...werkeTables,
   "profiles",
   "profile_details",
   "shop_items",
@@ -147,6 +161,7 @@ it.each(resetAreas)(
       ...(area === "coins" || area === "all" ? coinTables : []),
       ...(area === "feed" || area === "all" ? feedTables : []),
       ...(area === "norms" ? normTables : []),
+      ...(area === "werke" || area === "all" ? werkeTables : []),
       ...(area === "all" ? skinTables : []),
     ];
     const withoutSkin = (rows: unknown[]) =>
@@ -227,6 +242,10 @@ it.each(resetAreas)(
         ),
       ).toBe(true);
     }
+    // Die Titelbilder gehören zum Werksregister und gehen mit ihm.
+    expect(existsSync(join(dir, "media", "werke", "titel-1.png"))).toBe(
+      !(area === "werke" || area === "all"),
+    );
     if (cleared.includes("posts")) {
       const feed = await app.request("/api/feed/posts", {
         headers: { cookie },
@@ -258,3 +277,23 @@ it.each(["backup", "subscription"])(
     expect(snapshot(database.sqlite)).toEqual(original);
   },
 );
+
+it("behält Werke und Titelbilder, wenn die Reset-Transaktion nach dem Werksregister scheitert", async () => {
+  const cookie = await login("schlon");
+  // resetSkins läuft nach allen Modulen und bricht hier ab.
+  database.sqlite.exec(
+    "CREATE TRIGGER stop_skins BEFORE DELETE ON profile_skins BEGIN SELECT RAISE(ABORT,'abbruch'); END;",
+  );
+  const original = snapshot(database.sqlite);
+  const logger = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect((await reset(cookie, "all", resetConfirmation("all"))).status).toBe(
+      500,
+    );
+  } finally {
+    logger.mockRestore();
+  }
+  await Promise.resolve();
+  expect(snapshot(database.sqlite)).toEqual(original);
+  expect(existsSync(join(dir, "media", "werke", "titel-1.png"))).toBe(true);
+});
