@@ -156,6 +156,40 @@ describe("Modul Team", () => {
     expect(html).toContain("1 Norm gesamt");
   });
 
+  it("zeigt am Ende der TeamPage das Gruppenbild mit srcset, Alt-Text und Bildunterschrift", () => {
+    const client = createSeededClient();
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/team"]}>
+        <QueryClientProvider client={client}>
+          <ToastProvider>
+            <TeamPage />
+          </ToastProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const img = doc.querySelector('img[src="/team/gruppe-hq.webp"]');
+
+    expect(img).not.toBeNull();
+    expect(img?.getAttribute("srcset")).toContain(
+      "/team/gruppe-hq-1200.webp 1200w",
+    );
+    expect(img?.getAttribute("srcset")).toContain("/team/gruppe-hq.webp 2400w");
+    expect(img?.getAttribute("sizes")).toBeTruthy();
+    expect(img?.getAttribute("loading")).toBe("lazy");
+    expect(img?.getAttribute("width")).toBe("2400");
+    expect(img?.getAttribute("height")).toBe("1340");
+    expect(img?.getAttribute("alt")).toContain("Rudolf");
+    expect(img?.hasAttribute("style")).toBe(false);
+    expect(html).not.toContain("gruppe-studio");
+    expect(doc.querySelector("figcaption")?.textContent).toContain(
+      "Mitarbeiter ehrenhalber",
+    );
+    expect(html.lastIndexOf("gruppe-hq.webp")).toBeGreaterThan(
+      html.lastIndexOf("/profil/"),
+    );
+  });
+
   it("zeigt TeamPage sauber mit leerer Normen-Liste an", () => {
     const client = createSeededClient([]);
     const html = renderToStaticMarkup(
