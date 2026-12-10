@@ -283,6 +283,7 @@ test("Hub: Feed-Widget postet, aktualisiert die Liste und begrenzt auf 140 Zeich
   const list = await (await page.request.get("/api/feed/posts")).json();
   const own = list.threads.find((t: { body: string }) => t.body === text);
   if (own) await page.request.delete(`/api/feed/posts/${own.id}`);
+});
 
 test("Hub: Werke-Widget zeigt Engpässe, freie Kapazitäten und Strom passend zur Kapazitäts-API", async ({
   page,
