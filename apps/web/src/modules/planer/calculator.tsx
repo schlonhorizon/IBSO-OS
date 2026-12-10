@@ -8,7 +8,8 @@ import {
   planInputSchema,
   toPlanRequest,
 } from "@ibso/shared/planer";
-import { useId, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useId, useMemo, useRef, useState } from "react";
 import {
   Button,
   Collapsible,
@@ -17,7 +18,16 @@ import {
   Panel,
   PanelTitle,
 } from "../../ui";
-import type { SavedPlan } from "./api";
+import {
+  fetchWerkRecipe,
+  messageFor,
+  plansKey,
+  putWerkPlan,
+  RequestError,
+  type SavedPlan,
+  savePlan,
+  updatePlan,
+} from "./api";
 import {
   choiceOptions,
   itemName,
@@ -27,11 +37,13 @@ import {
 } from "./catalog";
 import { ChoiceField, NumberField } from "./fields";
 import { ItemField, ItemIcon } from "./items";
-import { PlanNameDialog } from "./plans-panel";
+import { PlanNameDialog, type PlanToSave } from "./plans-panel";
 import { RecipeDetails } from "./recipe-details";
 import { ResultPanel } from "./result-panel";
 import { newSource, SourceFields } from "./source-fields";
+import type { WerkContext, WerkSaveResult } from "./werk-context";
 import { useWerke, WerkFields } from "./werk-fields";
+import { buildWerkPlanInput } from "./werk-transfer";
 
 const initialInput: PlanInput = {
   version: 2,
@@ -309,11 +321,19 @@ export function Calculator({
   liveProgress,
   opened,
   onSaved,
+  werkContext,
+  onWerkSaved,
 }: {
   liveProgress: Progress;
   opened?: SavedPlan;
   onSaved: (plan: SavedPlan) => void;
+  /** Gesetzt, wenn der Planer für ein Werk plant (`/planer?werk=<id>`). */
+  werkContext?: WerkContext;
+  onWerkSaved?: (result: WerkSaveResult) => void;
 }) {
+  const client = useQueryClient();
+  /** Plan, der im Werk-Kontext schon gespeichert wurde, auch wenn die Übertragung scheiterte. */
+  const savedInWerk = useRef<SavedPlan | undefined>(undefined);
   const formId = useId();
   const sourcesTitleId = useId();
   const inputsTitleId = useId();
@@ -414,6 +434,55 @@ export function Calculator({
     setError("");
   }
 
+  /**
+   * Speichert den Plan und überträgt ihn ans Werk. Ein angehängter Plan wird
+   * geändert statt neu angelegt. Gehört er einem anderen Profil, entsteht eine
+   * eigene Kopie, die das Werk dann übernimmt.
+   */
+  async function saveInWerk(
+    name: string,
+    { input, sourcePlanId, expectedProgress }: PlanToSave,
+  ): Promise<WerkSaveResult> {
+    if (!werkContext || !calculation) throw new Error("Bitte erst berechnen.");
+    const existing =
+      savedInWerk.current ??
+      (opened && opened.id === werkContext.planId ? opened : undefined);
+    let plan: SavedPlan;
+    let copied = false;
+    if (existing) {
+      try {
+        plan = await updatePlan(existing.id, name, input, expectedProgress);
+      } catch (error) {
+        if (!(error instanceof RequestError && error.status === 403))
+          throw error;
+        plan = await savePlan(name, input, sourcePlanId, expectedProgress);
+        copied = true;
+      }
+    } else {
+      plan = await savePlan(name, input, sourcePlanId, expectedProgress);
+    }
+    savedInWerk.current = plan;
+    void client.invalidateQueries({ queryKey: plansKey });
+    try {
+      const recipe = await fetchWerkRecipe(werkContext.id);
+      const saved = await putWerkPlan(
+        werkContext.id,
+        buildWerkPlanInput({
+          planId: plan.id,
+          title: plan.name,
+          input: calculation.usedInput,
+          result: calculation.result,
+          generationMw: recipe.power.generationMw,
+        }),
+      );
+      return { plan, warnings: saved.warnings, copied };
+    } catch (error) {
+      throw new Error(
+        `Der Plan „${plan.name}“ ist gespeichert, konnte aber nicht ans Werk übertragen werden: ${messageFor(error)}`,
+      );
+    }
+  }
+
   const dirty = Boolean(submitted && draft !== submitted);
   const choices = Object.fromEntries(
     Object.entries(draft.recipeChoices).filter(([id, recipe]) =>
@@ -428,6 +497,14 @@ export function Calculator({
         className="grid gap-[var(--space-2)] p-[var(--space-2)]"
       >
         <PanelTitle>{opened ? opened.name : "Produktionsauftrag"}</PanelTitle>
+        {werkContext &&
+          calculation &&
+          calculation.result.status !== "complete" && (
+            <p className="text-sm text-fg-dim" role="status">
+              Der Plan ist nicht vollständig. Das Werk übernimmt nur, was der
+              Planer berechnet hat.
+            </p>
+          )}
         {useSnapshot && (
           <div className="flex flex-wrap items-center gap-[var(--space-1)] text-sm text-fg-dim">
             <p>Rechnet mit dem Fortschritt beim Speichern.</p>
@@ -521,6 +598,7 @@ export function Calculator({
           <WerkFields
             titleId={werkTitleId}
             rows={draft.werkInputs ?? []}
+            excludeWerkId={werkContext?.id}
             onChange={(werkInputs) => update({ ...draft, werkInputs })}
           />
           <RecipeChoices
@@ -559,7 +637,23 @@ export function Calculator({
           <Button variant="primary" type="submit" form={formId}>
             Berechnen
           </Button>
-          {calculation && !dirty && (
+          {calculation && !dirty && werkContext && (
+            <PlanNameDialog
+              label="Im Werk speichern"
+              description={`Der Plan wird für die Gruppe gespeichert und an das Werk „${werkContext.name}“ übertragen. Das Werk übernimmt Stufen, Eingänge, Ausgänge und Strom.`}
+              initialName={(
+                opened?.name ?? `Planung ${werkContext.name}`
+              ).slice(0, 100)}
+              prepare={() => ({
+                input: calculation.usedInput,
+                sourcePlanId: useSnapshot ? opened?.id : undefined,
+                expectedProgress: calculation.request.progress,
+              })}
+              persist={saveInWerk}
+              onSaved={(result) => onWerkSaved?.(result)}
+            />
+          )}
+          {calculation && !dirty && !werkContext && (
             <PlanNameDialog
               label="Plan speichern"
               initialName={opened?.name}

@@ -1,7 +1,9 @@
 import type { PlanInput, Progress } from "@ibso/shared/planer";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
+import { Link } from "react-router";
 import {
+  Badge,
   Button,
   Card,
   CardTitle,
@@ -23,37 +25,48 @@ import {
   deletePlan,
   fetchPlan,
   fetchPlans,
+  fetchWerkOverview,
   messageFor,
   plansKey,
   progressKey,
   type SavedPlan,
   savePlan,
+  unlinkWerkPlan,
+  werkeKey,
+  werkOverviewKey,
 } from "./api";
+import { AttachToWerkDialog } from "./attach-dialog";
 import { formatNumber } from "./catalog";
 import { statusLabels } from "./result-panel";
 import { powerLabel } from "./stage-card";
+import { useWerkOverview } from "./werk-links";
 
 const date = new Intl.DateTimeFormat("de-DE", {
   dateStyle: "medium",
   timeStyle: "short",
 });
 
-type PlanToSave = {
+export type PlanToSave = {
   input: PlanInput;
   sourcePlanId?: number;
   expectedProgress?: Progress;
 };
 
-export function PlanNameDialog({
+export function PlanNameDialog<Result = SavedPlan>({
   label,
+  description = "Der Plan wird für die Gruppe gespeichert.",
   initialName = "",
   prepare,
+  persist,
   onSaved,
 }: {
   label: string;
+  description?: string;
   initialName?: string;
   prepare: () => PlanToSave | Promise<PlanToSave>;
-  onSaved: (plan: SavedPlan) => void;
+  /** Speichert den Plan; ohne Angabe wird ein neuer Plan angelegt. */
+  persist?: (name: string, plan: PlanToSave) => Promise<Result>;
+  onSaved: (result: Result) => void;
 }) {
   const client = useQueryClient();
   const id = useId();
@@ -61,14 +74,24 @@ export function PlanNameDialog({
   const [name, setName] = useState(initialName);
   const mutation = useMutation({
     mutationFn: async () => {
-      const { input, sourcePlanId, expectedProgress } = await prepare();
-      return savePlan(name, input, sourcePlanId, expectedProgress);
+      const plan = await prepare();
+      return persist
+        ? persist(name, plan)
+        : ((await savePlan(
+            name,
+            plan.input,
+            plan.sourcePlanId,
+            plan.expectedProgress,
+          )) as Result);
     },
-    onError: () => void client.invalidateQueries({ queryKey: progressKey }),
-    onSuccess: (plan) => {
+    onError: () => {
+      void client.invalidateQueries({ queryKey: progressKey });
+      void client.invalidateQueries({ queryKey: plansKey });
+    },
+    onSuccess: (result) => {
       void client.invalidateQueries({ queryKey: plansKey });
       setOpen(false);
-      onSaved(plan);
+      onSaved(result);
     },
   });
   return (
@@ -89,9 +112,7 @@ export function PlanNameDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{label}</DialogTitle>
-          <DialogDescription>
-            Der Plan wird für die Gruppe gespeichert.
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <form
           onSubmit={(event) => {
@@ -144,8 +165,23 @@ function DeleteDialog({
 }) {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
+  const overview = useWerkOverview(open);
+  const attached = (overview.data ?? []).filter(({ planId }) => planId === id);
   const mutation = useMutation({
-    mutationFn: () => deletePlan(id),
+    mutationFn: async () => {
+      // Erst die Verknüpfung lösen, aus frischen Daten: Das Werk behält seine
+      // zuletzt übernommenen Positionen als einfaches Rezept.
+      const current = await client.fetchQuery({
+        queryKey: werkOverviewKey,
+        queryFn: ({ signal }) => fetchWerkOverview(signal),
+        staleTime: 0,
+      });
+      for (const { werk, planId } of current) {
+        if (planId === id) await unlinkWerkPlan(werk.id);
+      }
+      await deletePlan(id);
+    },
+    onSettled: () => void client.invalidateQueries({ queryKey: werkeKey }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: plansKey });
       setOpen(false);
@@ -171,6 +207,14 @@ function DeleteDialog({
             „{name}“ wird für die gesamte Gruppe gelöscht.
           </DialogDescription>
         </DialogHeader>
+        {attached.length > 0 && (
+          <p role="status" className="wrap-anywhere">
+            Der Plan hängt am Werk{" "}
+            {attached.map(({ werk }) => `„${werk.name}“`).join(", ")}. Beim
+            Löschen löst der Planer die Verknüpfung zuerst. Das Werk behält
+            seine zuletzt übernommenen Positionen als einfaches Rezept.
+          </p>
+        )}
         {mutation.isError && (
           <p className="text-danger" role="alert">
             {messageFor(mutation.error)}
@@ -197,15 +241,19 @@ export function PlansPanel({
   onOpen,
   notice,
   onNotice,
+  inWerkContext = false,
 }: {
   onOpen: (plan: SavedPlan) => void;
   notice: string;
   onNotice: (notice: string) => void;
+  /** Im Werk-Kontext hängt der Planer nur über „Im Werk speichern“ an. */
+  inWerkContext?: boolean;
 }) {
   const query = useQuery({
     queryKey: plansKey,
     queryFn: ({ signal }) => fetchPlans(signal),
   });
+  const overview = useWerkOverview();
   const opening = useMutation({ mutationFn: fetchPlan, onSuccess: onOpen });
 
   if (query.isPending) return <LoadingState label="Pläne werden geladen …" />;
@@ -249,6 +297,22 @@ export function PlansPanel({
                     {formatNumber(totals.machineCount)} Maschinen ·{" "}
                     {powerLabel(totals.powerMw)}
                   </p>
+                  {(overview.data ?? [])
+                    .filter(({ planId }) => planId === id)
+                    .map(({ werk }) => (
+                      <p
+                        key={werk.id}
+                        className="flex flex-wrap items-center gap-[var(--space-1)] text-sm"
+                      >
+                        <Badge variant="valid">Am Werk</Badge>
+                        <Link
+                          className="wrap-anywhere underline"
+                          to={`/werke/${werk.id}`}
+                        >
+                          {werk.name}
+                        </Link>
+                      </p>
+                    ))}
                   <div className="flex flex-wrap items-end gap-[var(--space-1)]">
                     <Button
                       variant="primary"
@@ -268,6 +332,9 @@ export function PlansPanel({
                         onNotice(`„${plan.name}“ wurde dupliziert.`)
                       }
                     />
+                    {!inWerkContext && (
+                      <AttachToWerkDialog planId={id} planName={name} />
+                    )}
                     {canDelete && (
                       <DeleteDialog
                         id={id}

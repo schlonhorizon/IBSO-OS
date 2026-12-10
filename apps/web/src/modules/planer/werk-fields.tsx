@@ -172,12 +172,19 @@ export function WerkFields({
   titleId,
   rows,
   onChange,
+  excludeWerkId,
 }: {
   titleId: string;
   rows: PlanWerkInput[];
   onChange: (rows: PlanWerkInput[]) => void;
+  /** Das Werk, für das geplant wird: Es kann sich nicht selbst beliefern. */
+  excludeWerkId?: number;
 }) {
-  const werke = useWerke();
+  const query = useWerke();
+  const werke = {
+    ...query,
+    data: query.data?.filter(({ id }) => id !== excludeWerkId),
+  };
   const [keys, setKeys] = useState(() => rows.map(() => crypto.randomUUID()));
   return (
     <section aria-labelledby={titleId} className="grid gap-[var(--space-1)]">
@@ -188,7 +195,7 @@ export function WerkFields({
         Produkte aus bestehenden Werken zählen wie ein Rohstoff. Was hinter dem
         Werk liegt, rechnet der Planer nicht auf.
       </p>
-      {werke.isError && (
+      {query.isError && (
         <p className="text-danger" role="alert">
           Die Werke konnten nicht geladen werden.
         </p>
