@@ -1,4 +1,4 @@
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, FilePlus } from "lucide-react";
 import type { WebModule } from "../../modules";
 import { BoardPage } from "./routes/board-page";
 import { DetailPage } from "./routes/detail-page";
@@ -24,12 +24,6 @@ export const manifest: WebModule = {
         { to: "/verzeichnis", label: "Verzeichnis" },
       ],
     },
-    {
-      to: "/neu",
-      label: "+ Neue Norm",
-      order: 90,
-      accent: true,
-      position: "right",
-    },
   ],
+  create: [{ label: "Neue Norm", to: "/neu?neu=1", order: 10, icon: FilePlus }],
 };

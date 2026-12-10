@@ -20,6 +20,9 @@ export const manifest: WebModule = {
     order: 8,
     group: "konstruktion",
   },
+  create: [
+    { label: "Neues Werk", to: "/werke?neu=1", order: 30, icon: Factory },
+  ],
   routes: [
     { path: "/werke", element: createElement(WerkeListPage) },
     {

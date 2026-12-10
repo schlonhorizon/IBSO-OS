@@ -2,6 +2,7 @@ import { resolveProgress } from "@ibso/shared/planer";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { useCreateIntent } from "../../core/create-intent";
 import {
   ErrorState,
   LoadingState,
@@ -43,6 +44,16 @@ export function PlannerPage() {
   const openCount = useRef(0);
   const [notice, setNotice] = useState("");
   const [saved, setSaved] = useState<WerkSaveResult>();
+  const [resetCount, setResetCount] = useState(0);
+  // „+ Neu → Neuer Plan“: leerer Rechner ohne geöffneten Plan und ohne Werk.
+  useCreateIntent((next) => {
+    next.delete("plan");
+    next.delete("werk");
+    setManual(undefined);
+    setSaved(undefined);
+    setResetCount((count) => count + 1);
+    setTab("calculator");
+  });
   const query = useQuery({
     queryKey: progressKey,
     queryFn: ({ signal }) => fetchProgress(signal),
@@ -168,7 +179,7 @@ export function PlannerPage() {
         >
           {query.data && !waitingForPlan ? (
             <Calculator
-              key={opened?.key ?? "empty"}
+              key={`${resetCount}-${opened?.key ?? "empty"}`}
               liveProgress={liveProgress}
               opened={opened?.plan}
               werkContext={context}

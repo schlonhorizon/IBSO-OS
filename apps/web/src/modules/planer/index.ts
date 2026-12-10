@@ -1,4 +1,4 @@
-import { Factory } from "lucide-react";
+import { Calculator, Factory } from "lucide-react";
 import { createElement, lazy, Suspense } from "react";
 import type { WebModule } from "../../modules";
 import { LoadingState } from "../../ui";
@@ -17,6 +17,9 @@ export const manifest: WebModule = {
     order: 6,
     group: "konstruktion",
   },
+  create: [
+    { label: "Neuer Plan", to: "/planer?neu=1", order: 20, icon: Calculator },
+  ],
   routes: [
     {
       path: "/planer",
