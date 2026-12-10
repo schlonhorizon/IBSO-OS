@@ -26,6 +26,8 @@ export const manifest: WebModule = {
     widgetOrder: 30,
     widgetSize: "wide",
     tileMetric: FeedTileMetric,
+    // Kein Navigationseintrag (nur Icon in der Kopfzeile): Kachel direkt nach Normensystem.
+    tile: { to: "/feed", order: 1.5 },
   },
   shell: { headerControl: FeedHeaderControl, headerControlAlwaysVisible: true },
 };
