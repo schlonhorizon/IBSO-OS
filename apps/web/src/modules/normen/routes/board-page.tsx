@@ -6,8 +6,8 @@ import {
   Pencil,
   Plus,
 } from "lucide-react";
-import { useMemo, useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import {
   Button,
   Collapsible,
@@ -26,12 +26,13 @@ import { SeriesDialog } from "../components/series-dialog";
 import { readCollapsedGroups, writeCollapsedGroups } from "../storage";
 import { groupTitleOf } from "../utils";
 
+const NEW_GROUP_PARAM = "hauptgruppe";
+
 export function BoardPage() {
   const seriesQuery = useSeriesQuery();
   const normsQuery = useNormsQuery();
   const groupsQuery = useGroupsQuery();
 
-  const [videoFailed, setVideoFailed] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Set<number>>(() =>
     readCollapsedGroups(),
   );
@@ -40,6 +41,19 @@ export function BoardPage() {
     open: boolean;
     groupCode: number | null;
   }>({ open: false, groupCode: null });
+
+  // `?hauptgruppe=neu` (Knopf im Hub-Kopf) öffnet den Dialog und verschwindet danach aus der Adresse.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const newGroupRequested = searchParams.get(NEW_GROUP_PARAM) === "neu";
+  useEffect(() => {
+    if (!newGroupRequested) {
+      return;
+    }
+    setSeriesDialogState({ open: true, groupCode: null });
+    const next = new URLSearchParams(searchParams);
+    next.delete(NEW_GROUP_PARAM);
+    setSearchParams(next, { replace: true });
+  }, [newGroupRequested, searchParams, setSearchParams]);
 
   const seriesList = seriesQuery.data ?? [];
   const normsList = normsQuery.data ?? [];
@@ -107,67 +121,25 @@ export function BoardPage() {
 
   return (
     <div className="space-y-10">
-      <section
-        data-theme="dark"
-        className="relative isolate -mt-10 flex min-h-[420px] flex-col justify-end overflow-hidden border-[length:var(--border-mid)] border-t-0 border-neon bg-black px-5 pt-12 pb-8 text-white fx-glow sm:min-h-[460px] sm:px-8 sm:pt-14 sm:pb-9"
-      >
-        <img
-          src="/hq.jpg"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-[62%_58%]"
-        />
-        {!videoFailed && (
-          <video
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="auto"
-            poster="/hero-poster.jpg"
-            tabIndex={-1}
-            onError={() => setVideoFailed(true)}
-            className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover motion-reduce:hidden"
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-wider text-2xl font-black uppercase leading-none tracking-[-0.02em] text-fg sm:text-4xl">
+          Normtafel
+        </h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" size="sm" asChild>
+            <Link to="/neu">+ Neue Norm</Link>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              setSeriesDialogState({ open: true, groupCode: null })
+            }
           >
-            <source src="/hero.mp4" type="video/mp4" />
-          </video>
-        )}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 fx-hero-shade md:fx-hero-shade-wide"
-        />
-
-        <div className="relative max-w-2xl space-y-3">
-          <p className="inline-flex items-center border-l-[length:var(--stripe)] border-l-orange bg-black px-2.5 py-1 font-mono text-xs font-bold uppercase tracking-[0.1em] text-neon">
-            IBSO-Hauptquartier · Normtafel
-          </p>
-          <h1 className="font-wider text-3xl font-black uppercase leading-[0.95] tracking-[-0.02em] text-white fx-text-glow sm:text-6xl">
-            Ein Standard für alles, was wir bauen.
-          </h1>
-          <p className="max-w-xl text-base text-white sm:text-lg">
-            Alle Normreihen auf einen Blick. Reihe anklicken für ihre Baupläne
-            oder direkt eine neue Norm mit fortlaufender ID anlegen.
-          </p>
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Button variant="primary" asChild>
-              <Link to="/neu">
-                <Plus className="h-4 w-4" strokeWidth={2.75} />
-                Neue Norm
-              </Link>
-            </Button>
-            <Button
-              variant="ghost"
-              className="border-white/60 bg-black text-white hover:border-neon hover:fx-glow"
-              onClick={() =>
-                setSeriesDialogState({ open: true, groupCode: null })
-              }
-            >
-              <Plus className="h-4 w-4" strokeWidth={2.5} />
-              Neue Hauptgruppe
-            </Button>
-          </div>
+            + Neue Hauptgruppe
+          </Button>
         </div>
-      </section>
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="grid w-full grid-cols-3 border-[length:var(--border)] border-line bg-surface sm:w-auto sm:min-w-[460px]">

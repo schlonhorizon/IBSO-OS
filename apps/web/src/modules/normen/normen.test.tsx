@@ -5,6 +5,8 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { ToastProvider } from "../../ui";
 import { normenKeys } from "./api";
+import { NormenHero } from "./components/hero";
+import { NormenHubWidget, NormenTileMetric } from "./hub";
 import { BoardPage } from "./routes/board-page";
 import { DetailPage } from "./routes/detail-page";
 import { GeneratorPage } from "./routes/generator-page";
@@ -17,7 +19,12 @@ import {
   writeCollapsedSeries,
   writeRememberedAuthorId,
 } from "./storage";
-import { resolveDefaultAuthorId, suggestSeriesCode } from "./utils";
+import {
+  latestNorms,
+  normOfTheDay,
+  resolveDefaultAuthorId,
+  suggestSeriesCode,
+} from "./utils";
 
 const SAMPLE_AUTHORS: AuthorsResponse = {
   currentProfileId: 2,
@@ -142,22 +149,45 @@ function renderRoute(initialEntry: string) {
 }
 
 describe("Modul Normen – Ansichten", () => {
-  it("rendert die Normtafel mit Hero-Video, Rückfall-HQ-Foto, Kennzahlen und einklappbaren Hauptgruppen ohne Status", () => {
-    const html = renderRoute("/normen");
+  it("rendert den Hub-Kopf mit Video, Poster, Rückfall-HQ-Foto, neuen Texten und beiden Knöpfen", () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <NormenHero />
+      </MemoryRouter>,
+    );
 
     expect(html).toContain("/hero.mp4");
     expect(html).toContain('poster="/hero-poster.jpg"');
     expect(html).toContain('src="/hq.jpg"');
     expect(html).toContain("motion-reduce:hidden");
+    expect(html).toContain("fx-hero-shade");
+    expect(html).toContain("IBSO-Hauptquartier");
+    expect(html).toContain("Das Normsystem für echte Macher!");
+    expect(html).toContain(
+      "Jetzt neu: IBSO-OS! Alle Normen plus Fabrikplaner, Werksregister, Social Media, Shop, Statistiken und mehr in einem System!",
+    );
+    expect(html).toContain('href="/neu"');
+    expect(html).toContain("+ Neue Norm");
+    expect(html).toContain('href="/normen?hauptgruppe=neu"');
+    expect(html).toContain("+ Neue Hauptgruppe");
+  });
+
+  it("rendert die Normtafel clean: Kopfzeile mit beiden Knöpfen, kein Video, Kennzahlen und einklappbare Hauptgruppen ohne Status", () => {
+    const html = renderRoute("/normen");
+
+    expect(html).toContain("Normtafel");
+    expect(html).toContain("+ Neue Norm");
+    expect(html).toContain("+ Neue Hauptgruppe");
+    expect(html).not.toContain("/hero.mp4");
+    expect(html).not.toContain("/hq.jpg");
+    expect(html).not.toContain("<video");
+    expect(html).not.toContain("Ein Standard für alles");
     expect(html).toContain("Hauptgruppen");
     expect(html).toContain("Normreihen");
     expect(html).toContain("Normen gesamt");
     expect(html).toContain("IBSO 1XXX");
     expect(html).toContain("Grundlagen");
     expect(html).toContain("Bauplangrundlagen");
-    expect(html).toContain("bg-black");
-    expect(html).toContain("text-neon");
-    expect(html).not.toContain("text-orange");
     expect(html).toContain('aria-expanded="true"');
     expect(html).not.toContain("Entwurf");
     expect(html).not.toContain("Zurückgezogen");
@@ -316,5 +346,64 @@ describe("Modul Normen – Hilfsfunktionen & Zustandsspeicherung", () => {
     expect(
       resolveDefaultAuthorId(null, 999, SAMPLE_AUTHORS.authors),
     ).toBeNull();
+  });
+});
+
+describe("Normen – Hub-Widget", () => {
+  it("zeigt Norm des Tages, neueste Normen mit Kennung, Titel, Datum und Links sowie die Kennzahl", () => {
+    const client = createSeededClient();
+    const render = (node: React.ReactNode) =>
+      renderToStaticMarkup(
+        <MemoryRouter>
+          <QueryClientProvider client={client}>{node}</QueryClientProvider>
+        </MemoryRouter>,
+      );
+    const html = render(<NormenHubWidget />);
+    expect(html).toContain("Norm des Tages");
+    expect(html).toContain("Neueste Normen");
+    expect(html).toContain("IBSO 1001");
+    expect(html).toContain('href="/norm/1"');
+    expect(html).toContain('href="/normen"');
+    expect(render(<NormenTileMetric />)).toContain(
+      `${SAMPLE_NORMS.length} Normen`,
+    );
+  });
+});
+
+describe("Normen – Hub-Auswahl", () => {
+  function norm(id: number, createdAt: string): Norm {
+    return { ...(SAMPLE_NORMS[0] as Norm), id, createdAt };
+  }
+
+  it("liefert die fünf zuletzt angelegten Normen, neueste zuerst", () => {
+    const norms = [
+      norm(1, "2026-12-01T10:00:00.000Z"),
+      norm(2, "2026-12-05T10:00:00.000Z"),
+      norm(3, "2026-12-03T10:00:00.000Z"),
+      norm(4, "2026-12-07T10:00:00.000Z"),
+      norm(5, "2026-12-02T10:00:00.000Z"),
+      norm(6, "2026-12-06T10:00:00.000Z"),
+      norm(7, "2026-12-06T10:00:00.000Z"),
+    ];
+    expect(latestNorms(norms).map((item) => item.id)).toEqual([4, 7, 6, 2, 3]);
+    expect(norms.map((item) => item.id)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it("wählt die Norm des Tages pro Kalendertag fest und wechselt am nächsten Tag", () => {
+    const norms = [3, 1, 2, 5, 4].map((id) =>
+      norm(id, "2026-12-01T10:00:00.000Z"),
+    );
+    const morning = new Date(2026, 11, 10, 0, 5);
+    const evening = new Date(2026, 11, 10, 23, 55);
+    const next = new Date(2026, 11, 11, 0, 5);
+
+    const first = normOfTheDay(norms, morning);
+    expect(first).toBeDefined();
+    expect(normOfTheDay(norms, evening)?.id).toBe(first?.id);
+    expect(normOfTheDay([...norms].reverse(), evening)?.id).toBe(first?.id);
+    expect(normOfTheDay(norms, next)?.id).not.toBe(first?.id);
+    // Feste Auswahl für den Stichtag: Tageszahl 20797 mod 5 = Index 2 der nach ID sortierten Liste.
+    expect(first?.id).toBe(3);
+    expect(normOfTheDay([], morning)).toBeUndefined();
   });
 });

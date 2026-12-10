@@ -1,5 +1,7 @@
 import { ClipboardList, FilePlus } from "lucide-react";
 import type { WebModule } from "../../modules";
+import { NormenHero } from "./components/hero";
+import { NormenHubWidget, NormenTileMetric } from "./hub";
 import { BoardPage } from "./routes/board-page";
 import { DetailPage } from "./routes/detail-page";
 import { GeneratorPage } from "./routes/generator-page";
@@ -25,5 +27,11 @@ export const manifest: WebModule = {
       ],
     },
   ],
+  hub: {
+    hero: NormenHero,
+    widget: NormenHubWidget,
+    widgetOrder: 10,
+    tileMetric: NormenTileMetric,
+  },
   create: [{ label: "Neue Norm", to: "/neu?neu=1", order: 10, icon: FilePlus }],
 };

@@ -106,3 +106,42 @@ export function resolveDefaultAuthorId(
   }
   return null;
 }
+
+/** Anzahl der Normen im Hub-Widget „Neueste Normen“. */
+export const LATEST_NORMS_COUNT = 5;
+
+function createdTime(norm: Norm): number {
+  const iso = norm.createdAt;
+  const normalized = iso.includes("T") ? iso : `${iso.replace(" ", "T")}Z`;
+  const time = new Date(normalized).getTime();
+  return Number.isNaN(time) ? 0 : time;
+}
+
+/** Die zuletzt angelegten Normen, neueste zuerst (bei Gleichstand höhere ID zuerst). */
+export function latestNorms(
+  norms: readonly Norm[],
+  count = LATEST_NORMS_COUNT,
+): Norm[] {
+  return [...norms]
+    .sort((a, b) => createdTime(b) - createdTime(a) || b.id - a.id)
+    .slice(0, count);
+}
+
+/**
+ * Norm des Tages: pro Kalendertag (lokales Datum) fest und für alle gleich.
+ * Aus der Tageszahl und der nach ID sortierten Liste abgeleitet, wechselt also
+ * am nächsten Tag zur nächsten Norm (bei mindestens zwei Normen).
+ */
+export function normOfTheDay(
+  norms: readonly Norm[],
+  date: Date,
+): Norm | undefined {
+  if (norms.length === 0) {
+    return undefined;
+  }
+  const dayNumber = Math.floor(
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000,
+  );
+  const sorted = [...norms].sort((a, b) => a.id - b.id);
+  return sorted[dayNumber % sorted.length];
+}
