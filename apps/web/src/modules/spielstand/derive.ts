@@ -135,3 +135,9 @@ export function buildingShares(stats: Stats): ChartDatum[] {
 export function unionCount(lists: ReadonlyArray<ReadonlyArray<string>>) {
   return new Set(lists.flat()).size;
 }
+
+/** Bauwerke ohne Zuordnung (Weltzähler) eines Stands. */
+export const unassignedTotal = (stats: Stats) => sum(stats.unassignedBuildings);
+
+/** Getötete Kreaturen der ganzen Welt (nicht je Spieler). */
+export const killsTotal = (stats: Stats) => sum(stats.kills);
