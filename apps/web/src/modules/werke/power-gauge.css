@@ -1,0 +1,233 @@
+/* Werke: Stromanzeige mit Segmentleiste ("Kraftwerkstafel").
+   Nur Tokens, keine festen Farben. Animiert wird ausschließlich transform und
+   opacity; Höhen und Breiten sind fest, Zahlen stehen in Tabellenziffern.
+   Hell/Dunkel getrennt gesetzte Farben erreichen mindestens 3:1 (Grafik) bzw.
+   4.5:1 (Text) auf der Fläche der Tafel. Die Zahlen und der Hinweistext tragen
+   die Information zusätzlich zur Farbe. */
+:where(:root),
+:where([data-theme="dark"]) {
+  --werke-power-consumed: var(--accent-text);
+  --werke-power-reserve-fill: color-mix(
+    in srgb,
+    var(--link) 16%,
+    var(--surface)
+  );
+  --werke-power-reserve-edge: var(--link);
+  --werke-power-deficit: var(--danger);
+  --werke-power-stripe: color-mix(in srgb, var(--black) 24%, transparent);
+}
+
+:where([data-theme="light"]) {
+  --werke-power-reserve-fill: color-mix(
+    in srgb,
+    var(--link) 12%,
+    var(--surface)
+  );
+  --werke-power-stripe: color-mix(in srgb, var(--white) 32%, transparent);
+}
+
+.werke-power {
+  --werke-power-cell-height: var(--space-4);
+  /* waagerechte Streifenperiode; die Schräge ergibt sich aus 45 Grad */
+  --werke-power-flow-h: var(--space-1);
+  --werke-power-flow-l: calc(var(--werke-power-flow-h) * 0.70710678);
+  --werke-power-overhang: 1.3;
+  display: grid;
+  gap: var(--space-2);
+  /* fieldset zurücksetzen */
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* ---------- Zahlen: Endwert bestimmt die Breite, Hochzählen liegt darüber ---------- */
+.werke-power-count {
+  display: inline-grid;
+  font-variant-numeric: tabular-nums;
+}
+.werke-power-count > * {
+  grid-area: 1 / 1;
+}
+.werke-power-count[data-counting="true"] > .werke-power-count-final {
+  opacity: 0;
+}
+
+/* ---------- Tafel ---------- */
+.werke-power-gauge-panel {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: var(--border) solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-hard);
+  /* Platz für den harten Schatten, damit er den Nachbarn nicht überdeckt */
+  margin: 0 4px 4px 0;
+}
+.werke-power-gauge-panel[data-deficit="true"] {
+  border-color: var(--werke-power-deficit);
+  box-shadow: var(--shadow-hard-danger);
+}
+
+/* Platz oben und unten für den roten Überhang */
+.werke-power-gauge {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  gap: var(--border-mid);
+  height: var(--werke-power-cell-height);
+  box-sizing: content-box;
+  padding-block: var(--space-1);
+  animation: werke-power-in var(--dur-slow) var(--ease) both;
+}
+
+.werke-power-cell {
+  position: relative;
+  display: block;
+  min-width: 0;
+  border: var(--border-mid) solid transparent;
+}
+
+.werke-power-cell[data-kind="empty"] {
+  border-color: var(--text-faint);
+  border-style: dashed;
+  border-width: var(--border-thin);
+}
+
+/* Verbrauch: gefüllt, darüber laufende Streifen als „Stromfluss“ */
+.werke-power-cell[data-kind="consumed"] {
+  overflow: hidden;
+  background: var(--werke-power-consumed);
+  border-color: var(--werke-power-consumed);
+}
+.werke-power-cell[data-kind="consumed"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 calc(-1 * var(--werke-power-flow-h));
+  background: repeating-linear-gradient(
+    45deg,
+    var(--werke-power-stripe) 0,
+    var(--werke-power-stripe) calc(var(--werke-power-flow-l) / 2),
+    transparent calc(var(--werke-power-flow-l) / 2),
+    transparent var(--werke-power-flow-l)
+  );
+  animation: werke-power-flow 1.8s linear infinite;
+}
+/* Letztes Segment des Verbrauchs: der einzige dauerhafte Leuchtpunkt */
+.werke-power-cell[data-kind="consumed"][data-edge="true"] {
+  box-shadow: var(--glow-soft);
+}
+
+/* Reserve: dunkel mit blauer Kante */
+.werke-power-cell[data-kind="reserve"] {
+  background: var(--werke-power-reserve-fill);
+  border-color: var(--werke-power-reserve-edge);
+}
+
+/* Fehlmenge: rot, ragt über die Leiste hinaus und pulsiert langsam */
+.werke-power-cell[data-kind="deficit"] {
+  background: var(--werke-power-deficit);
+  border-color: var(--werke-power-deficit);
+  transform: scaleY(var(--werke-power-overhang));
+}
+.werke-power-cell[data-kind="deficit"]::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--border-mid));
+  box-shadow: var(--glow-danger);
+  opacity: 0.6;
+  animation: werke-power-pulse 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* ---------- Legende und Hinweis ---------- */
+.werke-power-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+  min-height: var(--space-3);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.werke-power-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.werke-power-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.werke-power-scale {
+  font-variant-numeric: tabular-nums;
+}
+.werke-power-swatch {
+  display: inline-block;
+  width: var(--space-2);
+  height: var(--space-2);
+  border: var(--border-mid) solid transparent;
+}
+.werke-power-swatch[data-kind="consumed"] {
+  background: var(--werke-power-consumed);
+  border-color: var(--werke-power-consumed);
+}
+.werke-power-swatch[data-kind="reserve"] {
+  background: var(--werke-power-reserve-fill);
+  border-color: var(--werke-power-reserve-edge);
+}
+.werke-power-swatch[data-kind="deficit"] {
+  background: var(--werke-power-deficit);
+  border-color: var(--werke-power-deficit);
+}
+.werke-power-note {
+  margin: 0;
+  min-height: var(--space-3);
+  font-size: 14px;
+  line-height: var(--space-3);
+  color: var(--text-dim);
+}
+
+/* ---------- Bewegung: nur transform und opacity ---------- */
+@keyframes werke-power-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes werke-power-flow {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--werke-power-flow-h));
+  }
+}
+@keyframes werke-power-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .werke-power-gauge,
+  .werke-power-cell[data-kind="consumed"]::after,
+  .werke-power-cell[data-kind="deficit"]::after {
+    animation: none;
+  }
+}

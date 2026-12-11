@@ -22,11 +22,10 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  StatGrid,
-  StatItem,
   Toggle,
 } from "../../ui";
 import { useCapacityQuery } from "./api";
+import { PowerBalance } from "./power-gauge";
 
 type CapacityProduct = CapacityResult["products"][number];
 
@@ -235,32 +234,6 @@ export function CapacityDetail({ product }: { product: CapacityProduct }) {
   );
 }
 
-function PowerSummary({ power }: { power: CapacityResult["power"] }) {
-  return (
-    <StatGrid columns={3} role="group" aria-label="Strombilanz">
-      <StatItem
-        variant="mono"
-        label="Erzeugt"
-        value={`${amount(power.generatedMw)} MW`}
-      />
-      <StatItem
-        variant="mono"
-        label="Verbraucht"
-        value={`${amount(power.consumedMw)} MW`}
-      />
-      <StatItem
-        variant="mono"
-        label={power.freeMw < 0 ? "Frei (Unterdeckung)" : "Frei"}
-        value={
-          <span className={cn(power.freeMw < 0 && "text-danger")}>
-            {`${amount(power.freeMw)} MW`}
-          </span>
-        }
-      />
-    </StatGrid>
-  );
-}
-
 function CapacityTable({ products }: { products: readonly CapacityProduct[] }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (key: string) =>
@@ -397,7 +370,7 @@ export function CapacityView({
 
   return (
     <div className="space-y-6">
-      {capacity.data && <PowerSummary power={capacity.data.power} />}
+      {capacity.data && <PowerBalance power={capacity.data.power} />}
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] md:items-end">
         <Input
