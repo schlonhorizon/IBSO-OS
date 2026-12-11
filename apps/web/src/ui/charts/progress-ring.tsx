@@ -52,7 +52,7 @@ export function ProgressRing({
         aria-valuemin={0}
         aria-valuemax={safeMax}
         aria-valuetext={`${text}, ${percent} Prozent`}
-        className="block size-32 outline-none focus-visible:ring-2 focus-visible:ring-blue"
+        className="block size-28 outline-none focus-visible:ring-2 focus-visible:ring-blue"
       >
         <title>{`${label}: ${text}`}</title>
         <circle

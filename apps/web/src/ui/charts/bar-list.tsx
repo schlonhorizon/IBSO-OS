@@ -57,7 +57,13 @@ export function BarList({
         {items.map((item) => {
           const width = Math.min(100, (item.value / scale) * 100);
           return (
-            <li key={item.id} className="chart-pop min-w-0">
+            <li
+              key={item.id}
+              className={cn(
+                "chart-pop relative min-w-0",
+                active?.id === item.id && "z-20",
+              )}
+            >
               <div
                 {...highlight.bind(
                   item.id,
@@ -93,16 +99,19 @@ export function BarList({
                   )}
                 </svg>
               </div>
+              {active?.id === item.id && (
+                <ChartTooltip
+                  className="absolute top-full right-1"
+                  title={active.label}
+                  value={formatNumber(active.value)}
+                  detail={formatShare(active.value, total)}
+                  swatch={<SeriesSwatch uid={uid} tone={active.tone} />}
+                />
+              )}
             </li>
           );
         })}
       </ul>
-      <ChartTooltip
-        title={active?.label}
-        value={active ? formatNumber(active.value) : undefined}
-        detail={active ? formatShare(active.value, total) : undefined}
-        swatch={active && <SeriesSwatch uid={uid} tone={active.tone} />}
-      />
     </ChartFrame>
   );
 }

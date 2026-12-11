@@ -1,14 +1,22 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BarList } from "./bar-list";
 import { DonutChart, sectorPath } from "./donut-chart";
 import { KpiTile } from "./kpi-tile";
 import { ProgressRing } from "./progress-ring";
 import { StackedBar } from "./stacked-bar";
 import { StepBar } from "./step-bar";
-import { click, focusIn, focusOut, hover, mount, unhover } from "./test-utils";
+import {
+  click,
+  focusIn,
+  focusOut,
+  hover,
+  mount,
+  stubResizeObserver,
+  unhover,
+} from "./test-utils";
 
 const mounted: Array<{ unmount: () => void }> = [];
 function render(element: Parameters<typeof mount>[0]) {
@@ -25,6 +33,11 @@ const players = [
   { id: "b", label: "Ben", value: 30 },
   { id: "none", label: "Ohne Zuordnung", value: 10, tone: "neutral" as const },
 ];
+
+/** Die schwebende Karte gibt es nur beim Zeigen, nie als feste Zeile im Ruhezustand. */
+function tooltipCount(host: HTMLElement) {
+  return host.querySelectorAll("[data-chart-tooltip]").length;
+}
 
 function tooltipText(host: HTMLElement) {
   return host.querySelector("[data-chart-tooltip]")?.textContent ?? "";
@@ -78,6 +91,32 @@ describe("Chart-Farben", () => {
     }
   });
 
+  it("erreicht für Achsenschrift (--text-dim) auf allen Flächen mindestens 4,5:1", () => {
+    const dim = (marker: string) =>
+      /--text-dim:\s*(#[0-9a-f]{6})/.exec(block(marker))?.[1] as string;
+    for (const [marker, surfaces] of [
+      [':where([data-theme="dark"])', darkSurfaces],
+      [':where([data-theme="light"])', lightSurfaces],
+    ] as const)
+      for (const surface of surfaces)
+        expect(contrast(dim(marker), surface)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("nutzt in den Diagrammen nur Tokens: keine festen Farbwerte, keine Inline-Styles", () => {
+    for (const file of [
+      "time-chart.tsx",
+      "tooltip.tsx",
+      "donut-chart.tsx",
+      "bar-list.tsx",
+      "stacked-bar.tsx",
+      "progress-ring.tsx",
+    ]) {
+      const source = readFileSync(resolve(import.meta.dirname, file), "utf8");
+      expect(source, file).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+      expect(source, file).not.toMatch(/\bstyle=/);
+    }
+  });
+
   it("schaltet die Aufbau-Animation bei reduzierter Bewegung ab", () => {
     expect(chartsCss).toMatch(
       /prefers-reduced-motion: reduce\)\s*{[^}]*chart-grow-x[^}]*chart-pop[^}]*animation: none/,
@@ -109,12 +148,13 @@ describe("DonutChart", () => {
       <DonutChart title="Gebäude" data={players} centerLabel="Gebäude" />,
     );
     const [first, second] = host.querySelectorAll('svg g[role="button"]');
-    expect(tooltipText(host)).toContain("Mit Zeiger");
+    expect(tooltipCount(host)).toBe(0);
     hover(first as Element);
     expect(tooltipText(host)).toContain("Anna");
     expect(tooltipText(host)).toContain("60 %");
     unhover(first as Element);
-    expect(tooltipText(host)).toContain("Mit Zeiger");
+    expect(tooltipCount(host)).toBe(0);
+    expect(host.textContent).not.toContain("Mit Zeiger");
     focusIn(second as Element);
     expect(tooltipText(host)).toContain("Ben");
     focusOut(second as Element);
@@ -199,8 +239,30 @@ describe("StackedBar", () => {
     expect(dimmed).toHaveLength(2);
   });
 
+  it("zeichnet Balken mit fester Höhe in gemessener Pixelbreite", () => {
+    const resize = stubResizeObserver();
+    const host = render(<StackedBar title="Bautypen" rows={rows} />);
+    const bars = () =>
+      [...host.querySelectorAll("ul > li > svg")].map((svg) => [
+        svg.getAttribute("width"),
+        svg.getAttribute("height"),
+      ]);
+    resize(400);
+    expect(bars()).toEqual([
+      ["400", "26"],
+      ["400", "26"],
+    ]);
+    resize(1200);
+    expect(bars()).toEqual([
+      ["1200", "26"],
+      ["1200", "26"],
+    ]);
+    vi.unstubAllGlobals();
+  });
+
   it("zeigt Zeile, Serie und Anteil im Tooltip", () => {
     const host = render(<StackedBar title="Bautypen" rows={rows} />);
+    expect(tooltipCount(host)).toBe(0);
     hover(host.querySelector('svg g[role="button"]') as Element);
     expect(tooltipText(host)).toContain("Anna · Wand");
     expect(tooltipText(host)).toContain("80 %");
