@@ -39,7 +39,7 @@ export function ChartTooltip({
         <span className="min-w-0 wrap-anywhere">{title}</span>
       </span>
       {value && (
-        <span className="font-mono font-bold text-fg tabular-nums">
+        <span className="font-mono font-bold whitespace-pre-line text-fg tabular-nums">
           {value}
         </span>
       )}
