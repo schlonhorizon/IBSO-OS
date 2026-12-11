@@ -30,6 +30,19 @@ export function buildCreateEntries(
 export const createMenuTriggerClass =
   "inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-[length:var(--border)] border-orange bg-orange px-3.5 text-[13px] font-extrabold font-wide uppercase tracking-[0.06em] leading-none text-on-orange no-underline fx-transition-fast hover:border-neon hover:fx-glow data-[state=open]:border-neon data-[state=open]:fx-glow";
 
+/**
+ * Radix gibt den Fokus nach dem Schließen in einem eigenen Timer an „+ Neu“
+ * zurück. Hat die Zielseite den Fokus zu diesem Zeitpunkt schon gesetzt (etwa
+ * das Eingabefeld im Feed nach `?neu=1`), würde der Timer ihn überschreiben.
+ * Deshalb nur zurückgeben, wenn der Fokus sonst nirgends liegt.
+ */
+export function keepFocusIfPlaced(event: Event) {
+  const active = document.activeElement;
+  if (active && active !== document.body) {
+    event.preventDefault();
+  }
+}
+
 export function CreateMenu({ entries }: { entries: readonly CreateEntry[] }) {
   if (entries.length === 0) {
     return null;
@@ -43,6 +56,7 @@ export function CreateMenu({ entries }: { entries: readonly CreateEntry[] }) {
         data-theme="dark"
         align="end"
         aria-label="Neu anlegen"
+        onCloseAutoFocus={keepFocusIfPlaced}
         className="min-w-56"
       >
         {entries.map((entry) => {
