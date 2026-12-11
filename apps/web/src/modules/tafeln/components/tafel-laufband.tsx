@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   buildLaufbandItems,
@@ -6,6 +6,7 @@ import {
   type LaufbandItem,
 } from "../catalog";
 import { useTafeln } from "../state";
+import { useFitWords } from "./use-fit-words";
 
 function LaufbandChip({
   item,
@@ -58,6 +59,34 @@ function LaufbandChip({
   return <span className={className}>{content}</span>;
 }
 
+/** Tempo in Pixel pro Sekunde aus dem Token `--tafel-laufband-speed`, unabhängig von der Zahl der Einträge. */
+function useConstantSpeed(active: boolean, itemCount: number) {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Anzahl der Einträge ändert die Länge
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (!active || !track) return;
+    const apply = () => {
+      const group = track.firstElementChild;
+      if (!(group instanceof HTMLElement)) return;
+      const speed = Number.parseFloat(
+        getComputedStyle(track).getPropertyValue("--tafel-laufband-speed"),
+      );
+      if (!(speed > 0) || group.offsetWidth <= 0) return;
+      track.style.setProperty(
+        "--tafel-laufband-dur",
+        `${(group.offsetWidth / speed).toFixed(2)}s`,
+      );
+    };
+    apply();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(apply);
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, [active, itemCount]);
+  return trackRef;
+}
+
 export function TafelLaufband() {
   const {
     enabled,
@@ -100,6 +129,12 @@ export function TafelLaufband() {
     );
   }, [data, availableRoutes, contributions, expiryTick]);
 
+  const fitRef = useFitWords<HTMLElement>();
+  const trackRef = useConstantSpeed(
+    enabled && !reducedMotion && items.length > 0,
+    items.length,
+  );
+
   if (!enabled || items.length === 0) {
     return null;
   }
@@ -111,6 +146,7 @@ export function TafelLaufband() {
     }
     return (
       <aside
+        ref={fitRef}
         className="tafel-laufband tafel-laufband--static tafel-world"
         aria-label="Tafel-Hinweis"
       >
@@ -128,7 +164,7 @@ export function TafelLaufband() {
   return (
     <aside className="tafel-laufband tafel-world" aria-label="Tafel-Laufband">
       <div className="tafel-laufband__viewport">
-        <div className="tafel-laufband__track">
+        <div className="tafel-laufband__track" ref={trackRef}>
           <div className="tafel-laufband__group">
             {items.map((item) => (
               <LaufbandChip

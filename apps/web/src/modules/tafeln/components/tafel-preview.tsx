@@ -11,6 +11,7 @@ import {
   infoContentFromContribution,
   renderInfoTafelContent,
 } from "./tafel-info";
+import { useFitWords } from "./use-fit-words";
 
 export function renderCustomTafelContent({
   format,
@@ -105,6 +106,7 @@ function TafelInfoPreview({ info }: { info: ContributedInfoTafel }) {
   const { className, body } = renderInfoTafelContent(
     infoContentFromContribution(info),
   );
+  const fitRef = useFitWords<HTMLDivElement>();
   return (
     <div
       className="tafel-world tafel-preview-shell"
@@ -120,6 +122,7 @@ function TafelInfoPreview({ info }: { info: ContributedInfoTafel }) {
         )}
       >
         <div
+          ref={fitRef}
           className={cn(className, "tafel--static")}
           data-tafel-kind="info"
           data-tafel-format={info.format}
@@ -133,11 +136,18 @@ function TafelInfoPreview({ info }: { info: ContributedInfoTafel }) {
   );
 }
 
-export function TafelCustomPreview(props: TafelPreviewProps) {
-  if (props.kind === "info") {
-    return <TafelInfoPreview info={props.info} />;
-  }
-  const { format, text, buyerName, design } = props;
+function TafelOwnPreview({
+  format,
+  text,
+  buyerName,
+  design,
+}: {
+  format: TafelFormat;
+  text: string;
+  buyerName: string;
+  design: TafelDesign;
+}) {
+  const fitRef = useFitWords<HTMLDivElement>();
   const displayText = text.trim() || "Dein Text erscheint hier …";
   const displayBuyer = buyerName.trim() || "IBSO-Profil";
   const { className, body } = renderCustomTafelContent({
@@ -160,6 +170,7 @@ export function TafelCustomPreview(props: TafelPreviewProps) {
         className={cn("tafel-preview-stage", `tafel-preview-stage--${format}`)}
       >
         <div
+          ref={fitRef}
           className={cn(className, "tafel--static")}
           data-tafel-kind="custom"
           data-tafel-format={format}
@@ -173,4 +184,11 @@ export function TafelCustomPreview(props: TafelPreviewProps) {
       </div>
     </div>
   );
+}
+
+export function TafelCustomPreview(props: TafelPreviewProps) {
+  if (props.kind === "info") {
+    return <TafelInfoPreview info={props.info} />;
+  }
+  return <TafelOwnPreview {...props} />;
 }

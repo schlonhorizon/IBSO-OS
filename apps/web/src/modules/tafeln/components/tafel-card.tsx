@@ -1,5 +1,5 @@
 import { Trophy } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { Link } from "react-router";
 import { cn } from "../../../ui";
 import { resolveTafelEntryOrFallback, type TafelEntry } from "../catalog";
@@ -28,6 +28,7 @@ import {
   renderInfoTafelContent,
 } from "./tafel-info";
 import { renderCustomTafelContent } from "./tafel-preview";
+import { useFitWords } from "./use-fit-words";
 
 const SNOWFLAKES = [
   "f1",
@@ -55,10 +56,7 @@ export interface TafelCardProps {
   onInteract?: () => void;
 }
 
-function renderInnerContent(
-  entry: TafelEntry,
-  reducedMotion: boolean,
-): {
+function renderInnerContent(entry: TafelEntry): {
   className: string;
   body: ReactNode;
   attrs?: Record<string, string>;
@@ -67,9 +65,6 @@ function renderInnerContent(
     if (entry.kind === "info") {
       const rendered = renderInfoTafelContent(
         infoContentFromContribution({ ...entry, kind: "info" }),
-        {
-          staticTicker: reducedMotion,
-        },
       );
       return {
         ...rendered,
@@ -537,10 +532,8 @@ export function TafelCard({
 }: TafelCardProps) {
   const { copyBlueprint, reducedMotion } = useTafeln();
   const displayEntry = resolveTafelEntryOrFallback(entry);
-  const { className, body, attrs } = renderInnerContent(
-    displayEntry,
-    reducedMotion,
-  );
+  const { className, body, attrs } = renderInnerContent(displayEntry);
+  const fitRef = useFitWords<HTMLElement>();
 
   const overlays = (
     <>
@@ -569,6 +562,7 @@ export function TafelCard({
     return (
       <button
         type="button"
+        ref={fitRef as RefObject<HTMLButtonElement>}
         className={className}
         data-tafel-id={displayEntry.id}
         title="Bauplanname kopieren"
@@ -594,6 +588,7 @@ export function TafelCard({
     return (
       <Link
         to={href}
+        ref={fitRef as RefObject<HTMLAnchorElement>}
         className={className}
         data-tafel-id={displayEntry.id}
         {...attrs}
@@ -606,7 +601,12 @@ export function TafelCard({
   }
 
   return (
-    <div className={className} data-tafel-id={displayEntry.id} {...attrs}>
+    <div
+      className={className}
+      ref={fitRef as RefObject<HTMLDivElement>}
+      data-tafel-id={displayEntry.id}
+      {...attrs}
+    >
       {body}
       {overlays}
     </div>

@@ -121,7 +121,7 @@ export function buildWerkeTafeln({
           value: amount(offer.free),
           ...sentence(
             "Freie Kapazität",
-            `Werk ${offer.werkName} hat noch ${amount(offer.free)} ${offer.productName} pro Minute frei.`,
+            `${offer.werkName} hat noch ${amount(offer.free)} ${offer.productName} pro Minute frei.`,
             "Jetzt buchen. Besichtigung nach Absprache.",
           ),
           href: `/werke/${offer.werkId}`,
@@ -140,7 +140,7 @@ export function buildWerkeTafeln({
         format: "m",
         tone: "sunny",
         kicker: "Neu in Betrieb",
-        title: `Werk ${entry.werkName} ist in Betrieb.`,
+        title: `${entry.werkName} ist in Betrieb.`,
         text: `Glückwunsch, ${entry.employeeName}.`,
         href: `/werke/${entry.werkId}`,
         expiresAt: new Date(expiresMs).toISOString(),

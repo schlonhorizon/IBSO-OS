@@ -406,11 +406,12 @@ describe("Tafeln: Beitragsart „info“", () => {
         expect(sCard?.getAttribute("data-tafel-format")).toBe("s");
         expect(sCard?.className).toContain("tafel--warn");
         expect(sCard?.className).toContain("tafel--info-s");
-        const ticker = sCard?.querySelector(".tafel-info__ticker");
-        expect(ticker?.textContent).toBe(
+        const line = sCard?.querySelector(".tafel-info__line");
+        expect(line?.textContent).toBe("Netz stabil · Alles im grünen Bereich");
+        expect(line?.getAttribute("title")).toBe(
           "Netz stabil · Alles im grünen Bereich",
         );
-        expect(ticker?.className).not.toContain("tafel-info__ticker--static");
+        expect(sCard?.querySelector('[class*="ticker"]')).toBeNull();
 
         const mSlot = container.querySelector('[data-tafel-slot="left-m"]');
         const mCard = mSlot?.querySelector('[data-tafel-kind="info"]');
@@ -484,9 +485,8 @@ describe("Tafeln: Beitragsart „info“", () => {
       });
       try {
         const ticker = container.querySelector(
-          '[data-tafel-slot="left-s"] .tafel-info__ticker',
+          '[data-tafel-slot="left-s"] .tafel-info__line',
         );
-        expect(ticker?.className).toContain("tafel-info__ticker--static");
         expect(ticker?.getAttribute("title")).toBe(
           "Ein sehr langer Titel · und noch mehr Text",
         );
@@ -674,22 +674,13 @@ describe("Tafeln: Beitragsart „info“", () => {
     const end = css.indexOf("Live-Vorschau im Gestaltungsdialog");
     const block = css.slice(start, end);
 
-    it("nutzt für die Laufschrift nur transform und hat einen statischen Rückfall", () => {
+    it("zeigt Format S feststehend mit Zeilenbegrenzung statt als Laufschrift", () => {
       expect(start).toBeGreaterThan(-1);
-      const keyframes = block.match(
-        /@keyframes tafel-info-ticker\s*{[\s\S]*?\n}\n/,
-      )?.[0];
-      expect(keyframes).toContain("transform");
-      expect(keyframes).not.toMatch(/\b(left|margin|width|top|height)\s*:/);
-      const reduced = css.slice(
-        css.indexOf("@media (prefers-reduced-motion: reduce)"),
+      expect(css).not.toMatch(/ticker/);
+      expect(block).toMatch(
+        /\.tafel-info__line\s*{[^}]*-webkit-line-clamp:\s*\d/,
       );
-      expect(reduced).toMatch(
-        /\.tafel-info__ticker-text\s*{[^}]*animation:\s*none/,
-      );
-      expect(reduced).toMatch(
-        /\.tafel-info__ticker\s*{[^}]*text-overflow:\s*ellipsis/,
-      );
+      expect(block).toMatch(/\.tafel-info__line\s*{[^}]*overflow:\s*hidden/);
     });
 
     it("kommt ohne feste Farbwerte und ohne werbetypische Namen aus", () => {
