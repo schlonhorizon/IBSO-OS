@@ -82,6 +82,21 @@
   --tafel-bg-notice: #e8ecf1;
   --tafel-bg-notice-band: #12263f;
   --tafel-bg-forbid: #ffffff;
+  --tafel-bg-normiert: #b9ecc6;
+  --tafel-ink-normiert: #0b4a22;
+  --tafel-bg-weihnacht: #0f3d24;
+  --tafel-bg-weihnacht-band: #b3122a;
+  --tafel-ink-weihnacht-soft: #ffe3b3;
+  --tafel-bg-kekse: #f4ead2;
+  --tafel-bg-kekse-line: #e6d9b8;
+  --tafel-ink-kekse: #3a2410;
+  --tafel-bg-gruender: #ff8a1f;
+  --tafel-bg-gruender-gold: #ffcf4d;
+  --tafel-bg-galaxie: #0a1236;
+  --tafel-bg-galaxie-top: #16246b;
+  --tafel-bg-galaxie-star: rgb(255 255 255 / 0.16);
+  --tafel-ink-galaxie-green: #7dee98;
+  --tafel-bg-muenz: #ff8a00;
 
   /* Piktogramm-Farbtokens */
   --tafel-ico-jug-cap: #4d8bd8;
@@ -100,6 +115,10 @@
   --tafel-ico-steel-left: #6f7377;
   --tafel-ico-steel-right: #9a9da1;
   --tafel-ico-steel-accent: #e07a52;
+  --tafel-ico-cookie-body: #c98b4a;
+  --tafel-ico-cookie-chip: #4a2a12;
+  --tafel-ico-coin-face: #ffd24a;
+  --tafel-ico-coin-edge: #5a2e00;
 
   /* Akzente & Overlays */
   --tafel-neon: #ffc27a;
@@ -144,6 +163,13 @@
   --tafel-glow-sunny: 0 0 22px rgb(25 211 243 / 0.55);
   --tafel-glow-notice: 0 0 18px rgb(232 236 241 / 0.4);
   --tafel-glow-forbid: 0 0 22px rgb(196 18 28 / 0.5);
+  --tafel-glow-normiert: 0 0 20px rgb(60 180 100 / 0.5);
+  --tafel-glow-weihnacht: 0 0 22px rgb(179 18 42 / 0.5);
+  --tafel-glow-kekse: 0 0 18px rgb(244 234 210 / 0.4);
+  --tafel-glow-gruender: 0 0 24px rgb(255 207 77 / 0.6);
+  --tafel-glow-galaxie: 0 0 22px rgb(60 80 220 / 0.55);
+  --tafel-glow-muenz: 0 0 22px rgb(255 138 0 / 0.55);
+  --tafel-hard-shadow: 3px 3px 0 var(--tafel-ink-dark);
   --tafel-glow-dusk:
     0 0 4px rgb(255 194 122 / 0.9), 0 0 18px rgb(255 102 0 / 0.5);
 
@@ -208,6 +234,12 @@
   --tafel-icon-arrow-w: 96px;
   --tafel-icon-arrow-h: 48px;
   --tafel-icon-forbid: 120px;
+  --tafel-icon-gag: 36px;
+  --tafel-icon-hollysm-w: 40px;
+  --tafel-icon-hollysm-h: 32px;
+  --tafel-star-tile: 64px;
+  --tafel-star-size: 2px;
+  --tafel-stamp-tilt: -8deg;
   --tafel-photo-size: 150px;
   --tafel-flake-size: 6px;
   --tafel-flake-fall: 520px;
@@ -252,6 +284,11 @@
   --tafel-dur-sun: 14s;
   --tafel-dur-nudge: 1.8s;
   --tafel-dur-forbid: 3s;
+  --tafel-dur-twinkle: 3.2s;
+  --tafel-dur-stampin: 2.4s;
+  --tafel-dur-wobble: 2.8s;
+  --tafel-dur-coin: 2.2s;
+  --tafel-dur-shine: 3s;
   --tafel-delay-glare-0: 0s;
   --tafel-delay-glare-1: -1.15s;
   --tafel-delay-glare-2: -2.35s;
@@ -2109,6 +2146,36 @@ button.tafel-laufband__chip:hover {
   color: var(--tafel-ink-dark);
   border-color: var(--tafel-ink-forbid);
 }
+.tafel-laufband__chip--normiert {
+  background: var(--tafel-bg-normiert);
+  color: var(--tafel-ink-normiert);
+  border-color: var(--tafel-ink-normiert);
+}
+.tafel-laufband__chip--weihnacht {
+  background: var(--tafel-bg-weihnacht);
+  color: var(--tafel-ink-light);
+  border-color: var(--tafel-bg-weihnacht-band);
+}
+.tafel-laufband__chip--kekse {
+  background: var(--tafel-bg-kekse);
+  color: var(--tafel-ink-kekse);
+  border-color: var(--tafel-ink-kekse);
+}
+.tafel-laufband__chip--gruender {
+  background: var(--tafel-bg-gruender);
+  color: var(--tafel-ink-dark);
+  border-color: var(--tafel-bg-gruender-gold);
+}
+.tafel-laufband__chip--galaxie {
+  background: var(--tafel-bg-galaxie);
+  color: var(--tafel-ink-light);
+  border-color: var(--tafel-ink-galaxie-green);
+}
+.tafel-laufband__chip--muenzhandel {
+  background: var(--tafel-bg-muenz);
+  color: var(--tafel-ink-dark);
+  border-color: var(--tafel-ink-dark);
+}
 
 .tafel-laufband--static {
   padding: var(--tafel-space-sm) var(--tafel-space-lg);
@@ -2189,6 +2256,268 @@ button.tafel-laufband__chip:hover {
   }
 }
 
+/* ---------- Gag-Tafeln Teil 3 (#190) ---------- */
+.tafel__txt--small {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.tafel__txt--mid {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.tafel__headline {
+  margin: 0;
+  position: relative;
+  font-size: 1.5rem;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.tafel__head--gap {
+  gap: var(--tafel-space-sm);
+}
+
+.tafel__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tafel-space-2xs);
+}
+
+.tafel--normiert,
+.tafel--weihnacht,
+.tafel--kekse,
+.tafel--gruender,
+.tafel--muenzhandel {
+  gap: var(--tafel-space-sm);
+}
+
+.tafel--normiert::before,
+.tafel--weihnacht::before,
+.tafel--gruender::before,
+.tafel--muenzhandel::before {
+  background: none;
+  animation: none;
+}
+
+.tafel--normiert {
+  background: var(--tafel-bg-normiert);
+  color: var(--tafel-ink-normiert);
+  box-shadow:
+    inset 0 0 0 var(--tafel-space-3xs) var(--tafel-ink-normiert),
+    var(--tafel-glow-normiert);
+}
+
+.tafel--normiert .tafel__headline {
+  font-size: 1.75rem;
+  text-transform: uppercase;
+}
+
+.tafel__icon--normiert {
+  width: var(--tafel-icon-gag);
+  height: var(--tafel-icon-gag);
+  transform: rotate(var(--tafel-stamp-tilt));
+  animation: tafel-stampin var(--tafel-dur-stampin) ease-in-out infinite
+    alternate;
+}
+
+.tafel--weihnacht {
+  background: var(--tafel-bg-weihnacht);
+  color: var(--tafel-ink-light);
+  border: var(--tafel-border-mid) solid var(--tafel-bg-weihnacht-band);
+  box-shadow: var(--tafel-glow-weihnacht);
+}
+
+.tafel--weihnacht .tafel__head {
+  align-items: stretch;
+}
+
+.tafel__kicker--band {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--tafel-space-2xs) var(--tafel-space-sm);
+  background: var(--tafel-bg-weihnacht-band);
+  color: var(--tafel-ink-light);
+}
+
+.tafel__icon--hollysm {
+  width: var(--tafel-icon-hollysm-w);
+  height: var(--tafel-icon-hollysm-h);
+}
+
+.tafel--weihnacht .tafel__headline {
+  text-shadow: var(--tafel-space-2xs) var(--tafel-space-2xs) 0
+    var(--tafel-bg-weihnacht-band);
+}
+
+.tafel--weihnacht .tafel__lines {
+  color: var(--tafel-ink-weihnacht-soft);
+}
+
+.tafel--weihnacht .tafel__snow {
+  opacity: 0.55;
+}
+
+.tafel--kekse {
+  background: var(--tafel-bg-kekse);
+  color: var(--tafel-ink-kekse);
+  box-shadow: var(--tafel-glow-kekse);
+}
+
+.tafel--kekse::before {
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 23px,
+    var(--tafel-bg-kekse-line) 23px 24px
+  );
+  animation: none;
+}
+
+.tafel--kekse .tafel__kicker {
+  letter-spacing: 0.14em;
+}
+
+.tafel__headline--kekse,
+.tafel__txt--kekse {
+  font-style: italic;
+}
+
+.tafel__icon--kekse {
+  width: var(--tafel-icon-gag);
+  height: var(--tafel-icon-gag);
+  transform: rotate(-6deg);
+  animation: tafel-wobble var(--tafel-dur-wobble) ease-in-out infinite alternate;
+}
+
+.tafel--gruender {
+  background: var(--tafel-bg-gruender);
+  color: var(--tafel-ink-dark);
+  box-shadow:
+    inset 0 0 0 var(--tafel-space-xs) var(--tafel-bg-gruender-gold),
+    var(--tafel-glow-gruender);
+  padding: var(--tafel-space-xl);
+}
+
+.tafel--gruender .tafel__head {
+  padding: var(--tafel-space-2xs) var(--tafel-space-sm);
+  background: var(--tafel-bg-gruender-gold);
+}
+
+.tafel--gruender .tafel__headline {
+  font-size: 1.75rem;
+  text-shadow: var(--tafel-space-2xs) var(--tafel-space-2xs) 0
+    var(--tafel-bg-gruender-gold);
+}
+
+.tafel__icon--gruender {
+  width: var(--tafel-icon-gag);
+  height: var(--tafel-icon-gag);
+  color: var(--tafel-ink-dark);
+  animation: tafel-shine var(--tafel-dur-shine) ease-in-out infinite alternate;
+}
+
+.tafel--galaxie {
+  background: linear-gradient(
+    180deg,
+    var(--tafel-bg-galaxie-top) 0%,
+    var(--tafel-bg-galaxie) 100%
+  );
+  color: var(--tafel-ink-light);
+  box-shadow: var(--tafel-glow-galaxie);
+  gap: var(--tafel-space-md);
+}
+
+.tafel--galaxie::before {
+  inset: 0;
+  background:
+    radial-gradient(
+      circle at 18% 22%,
+      var(--tafel-bg-galaxie-star) var(--tafel-star-size),
+      transparent calc(var(--tafel-star-size) + 1px)
+    ),
+    radial-gradient(
+      circle at 72% 58%,
+      var(--tafel-bg-galaxie-star) var(--tafel-star-size),
+      transparent calc(var(--tafel-star-size) + 1px)
+    ),
+    radial-gradient(
+      circle at 44% 86%,
+      var(--tafel-bg-galaxie-star) var(--tafel-star-size),
+      transparent calc(var(--tafel-star-size) + 1px)
+    );
+  background-size: var(--tafel-star-tile) var(--tafel-star-tile);
+  animation: tafel-twinkle var(--tafel-dur-twinkle) ease-in-out infinite
+    alternate;
+}
+
+.tafel--galaxie .tafel__headline {
+  font-size: 1.375rem;
+}
+
+.tafel__txt--galaxie {
+  color: var(--tafel-ink-galaxie-green);
+}
+
+.tafel--muenzhandel {
+  background: var(--tafel-bg-muenz);
+  color: var(--tafel-ink-dark);
+  box-shadow:
+    inset 0 0 0 var(--tafel-space-3xs) var(--tafel-ink-dark),
+    var(--tafel-glow-muenz);
+}
+
+.tafel--muenzhandel .tafel__headline {
+  font-size: 1.375rem;
+}
+
+.tafel__icon--muenze {
+  width: var(--tafel-icon-gag);
+  height: var(--tafel-icon-gag);
+  animation: tafel-coin var(--tafel-dur-coin) ease-in-out infinite alternate;
+}
+
+.tafel__gagstamp {
+  align-self: flex-end;
+  padding: var(--tafel-space-2xs) var(--tafel-space-sm);
+  border: var(--tafel-border-mid) solid var(--tafel-ink-dark);
+  box-shadow: var(--tafel-hard-shadow);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(var(--tafel-stamp-tilt));
+}
+
+@keyframes tafel-stampin {
+  to {
+    transform: rotate(var(--tafel-stamp-tilt)) scale(1.1);
+  }
+}
+@keyframes tafel-wobble {
+  to {
+    transform: rotate(6deg);
+  }
+}
+@keyframes tafel-shine {
+  to {
+    transform: scale(1.15);
+  }
+}
+@keyframes tafel-coin {
+  to {
+    transform: scaleX(0.7);
+  }
+}
+@keyframes tafel-twinkle {
+  to {
+    opacity: 0.45;
+  }
+}
+
 /* ---------- Bewegung reduzieren: keine Wechsel, kein Flackern, kein Laufband-Scrollen ---------- */
 @media (prefers-reduced-motion: reduce) {
   .tafel::before,
@@ -2199,6 +2528,10 @@ button.tafel-laufband__chip:hover {
   .tafel__icon--zap,
   .tafel__icon--arrow,
   .tafel__icon--forbid,
+  .tafel__icon--normiert,
+  .tafel__icon--kekse,
+  .tafel__icon--gruender,
+  .tafel__icon--muenze,
   .tafel__sun-rays,
   .tafel-laufband__track {
     animation: none;

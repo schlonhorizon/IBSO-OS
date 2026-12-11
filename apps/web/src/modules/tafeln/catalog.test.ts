@@ -7,12 +7,14 @@ import {
   buildTafelnByFormat,
   employeeOfMonth,
   emptyGroup,
+  gagTafelText,
   hasTafelEntryData,
   latestNorm,
   pickEinblendungEntry,
   resolveTafelEntryOrFallback,
   selectTafelForSlot,
   seriesWithFreeNumbers,
+  type TafelEntryId,
 } from "./catalog";
 
 const SAMPLE_DATE = new Date("2026-12-07T12:00:00.000Z");
@@ -112,14 +114,14 @@ describe("Tafeln-Katalog & Daten-Tafeln", () => {
     const catalog = buildTafelnByFormat(EMPTY_TAFEL_DATA, { now: SAMPLE_DATE });
     const ids = [...catalog.s, ...catalog.m, ...catalog.l].map((t) => t.id);
 
-    expect(ids).toHaveLength(19);
+    expect(ids).toHaveLength(25);
     expect(ids).not.toContain("fresh");
     expect(ids).not.toContain("emptygroup");
     expect(ids).not.toContain("mdm");
     expect(ids).not.toContain("frei");
   });
 
-  it("liefert alle 23 Tafeln bei vollständigen Daten", () => {
+  it("liefert alle 29 Tafeln bei vollständigen Daten", () => {
     const catalog = buildTafelnByFormat(SAMPLE_DATA, {
       now: SAMPLE_DATE,
       pickSeriesIndex: () => 0,
@@ -128,8 +130,8 @@ describe("Tafeln-Katalog & Daten-Tafeln", () => {
     const ids = [...catalog.s, ...catalog.m, ...catalog.l].map((t) => t.id);
 
     expect(catalog.s).toHaveLength(5);
-    expect(catalog.m).toHaveLength(9);
-    expect(catalog.l).toHaveLength(9);
+    expect(catalog.m).toHaveLength(13);
+    expect(catalog.l).toHaveLength(11);
     expect(new Set(ids)).toEqual(new Set(ALL_TAFEL_IDS));
   });
 
@@ -554,5 +556,80 @@ describe("Tafeln-Katalog & Daten-Tafeln", () => {
     expect(
       expiredCatalog.s.some((entry) => entry.id === "contrib:coins:tafel:1"),
     ).toBe(false);
+  });
+});
+
+describe("Gag-Tafeln Teil 3 (#190): Katalog und Rotation", () => {
+  const NEW_M = ["normiert", "kekse", "galaxie", "muenzhandel"];
+  const NEW_L = ["weihnacht", "gruender"];
+
+  it("führt die sechs neuen IDs im richtigen Format und ohne Daten", () => {
+    const catalog = buildTafelnByFormat(EMPTY_TAFEL_DATA, { now: SAMPLE_DATE });
+    for (const id of NEW_M) {
+      const entry = catalog.m.find((e) => e.id === id);
+      expect(entry, id).toBeDefined();
+      expect(entry?.isData).toBe(false);
+      expect(ALL_TAFEL_IDS).toContain(id);
+    }
+    for (const id of NEW_L) {
+      const entry = catalog.l.find((e) => e.id === id);
+      expect(entry, id).toBeDefined();
+      expect(entry?.isData).toBe(false);
+      expect(ALL_TAFEL_IDS).toContain(id);
+    }
+    expect(catalog.s.map((e) => e.id)).toEqual(["lkw", "drink", "flxwdns"]);
+    expect(catalog.m).toHaveLength(11);
+    expect(catalog.l).toHaveLength(11);
+    expect(ALL_TAFEL_IDS).toHaveLength(29);
+  });
+
+  it("gibt den Wortlaut jeder neuen Tafel Zeichen für Zeichen als Laufband-Text wieder", () => {
+    const catalog = buildTafelnByFormat(EMPTY_TAFEL_DATA, { now: SAMPLE_DATE });
+    const items = buildLaufbandItems(catalog);
+    const expected = {
+      normiert:
+        "NORMPRÜFUNG Bei genormten Gebäuden sagen wir: „Das voll okay!“",
+      weihnacht:
+        "WEIHNACHTSANGELEGENHEITEN Für alle weihnachtlichen Angelegenheiten wende dich bitten Grill Grell Groll aka Shmaden Shmugi aka John Mosin aka Madlynn aka oder so aka Ooobeeermaaat Gyeeelll",
+      kekse: "KEKSVERLUST Lost some cookies, no worries I've lost10",
+      gruender:
+        "EHRENTAFEL Ehre gebührt dem Gründungsmitglied Schlononius Lostius Grillus dem 14. fr fr no cap dem Wahnsinnigen fr und Kannibalen fr no cap fr dem 3.",
+      galaxie:
+        "LAGEBERICHT GALAXIE Die ganze Galaxie steht hinter der IBSO außer „die gRüNen“",
+      muenzhandel:
+        "IBSO COINS Komm in die Gruppe und trade deine IBSO Coins Coming soon",
+    } as const;
+    for (const [id, text] of Object.entries(expected)) {
+      const item = items.find((i) => i.id === id);
+      expect(item, id).toBeDefined();
+      expect(`${item?.kicker} ${item?.text}`, id).toBe(text);
+      expect(gagTafelText(id as keyof typeof expected), id).toBe(text);
+    }
+  });
+
+  it("wechselt je Format ohne Wiederholung am gleichen Platz und zeigt alle neuen Tafeln", () => {
+    const catalog = buildTafelnByFormat(SAMPLE_DATA, {
+      now: SAMPLE_DATE,
+      pickSeriesIndex: () => 0,
+      availableRoutes: FULL_ROUTES,
+    });
+    for (const format of ["s", "m", "l"] as const) {
+      const list = catalog[format];
+      let left: TafelEntryId | null = null;
+      let right: TafelEntryId | null = null;
+      const seen = new Set<string>();
+      for (let step = 0; step < list.length * 3; step++) {
+        const nextLeft = selectTafelForSlot(list, step, right, left);
+        expect(nextLeft?.id, `${format} links ${step}`).not.toBe(left);
+        left = nextLeft?.id ?? null;
+        const nextRight = selectTafelForSlot(list, step + 3, left, right);
+        expect(nextRight?.id, `${format} rechts ${step}`).not.toBe(right);
+        expect(nextRight?.id, `${format} Partner ${step}`).not.toBe(left);
+        right = nextRight?.id ?? null;
+        if (left) seen.add(left);
+        if (right) seen.add(right);
+      }
+      expect(seen.size, format).toBe(list.length);
+    }
   });
 });
