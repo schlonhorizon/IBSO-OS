@@ -1,6 +1,6 @@
 import type { ArchivedSave } from "./api";
 import { sinkSummary, sum, TOTALS } from "./derive";
-import { identityName } from "./player-identity";
+import { type Assignment, identityName } from "./player-identity";
 
 /** Schlüssel für Spieler ohne Zuordnung zu einem Konto. */
 export const UNASSIGNED_KEY = "unassigned";
@@ -115,3 +115,97 @@ export function intervals(points: ReadonlyArray<TimelinePoint>): Interval[] {
 }
 
 export { formatSigned as signed } from "../../ui/charts";
+
+/** Beginn des Kalendermonats von `now` (Ortszeit) in Millisekunden. */
+export function monthStartMs(now: Date) {
+  return new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+}
+
+/** Beginn des Folgemonats von `now` (Ortszeit) in Millisekunden. */
+export function nextMonthStartMs(now: Date) {
+  return new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime();
+}
+
+export interface MonthPair<T extends { id: number; savedAt: string }> {
+  latest: T;
+  baseline: T;
+}
+
+/**
+ * Die zwei Stände für den Monatsvergleich: der neueste Stand und der Ausgangsstand
+ * (letzter Stand vor Monatsbeginn, sonst der älteste Stand des Monats). `null`, wenn
+ * der neueste Stand nicht im laufenden Monat liegt oder nur ein Stand vergleichbar ist.
+ */
+export function pickMonthPair<T extends { id: number; savedAt: string }>(
+  entries: ReadonlyArray<T>,
+  now: Date,
+): MonthPair<T> | null {
+  const start = monthStartMs(now);
+  const end = nextMonthStartMs(now);
+  const newestFirst = [...entries].sort(
+    (a, b) => Date.parse(b.savedAt) - Date.parse(a.savedAt) || b.id - a.id,
+  );
+  const latest = newestFirst.find((entry) => Date.parse(entry.savedAt) < end);
+  if (!latest || Date.parse(latest.savedAt) < start) return null;
+  const before = newestFirst.find((entry) => Date.parse(entry.savedAt) < start);
+  const baseline =
+    before ??
+    newestFirst.filter((entry) => Date.parse(entry.savedAt) >= start).at(-1);
+  if (!baseline || baseline.id === latest.id) return null;
+  return { latest, baseline };
+}
+
+export interface DemolitionMaster {
+  slug: string;
+  name: string;
+  photo: string;
+  count: number;
+}
+
+/**
+ * Abrissmeister des Monats: größter Zuwachs der Abrisse je Spieler mit Profil
+ * zwischen Ausgangs- und neuestem Stand. Regel bei Gleichstand an der Spitze:
+ * keine Auszeichnung (`null`). Ebenso ohne Statistik, ohne Spieler in beiden
+ * Ständen oder bei einem Zuwachs von 0 oder weniger.
+ */
+export function demolitionMaster(
+  baseline: Pick<ArchivedSave, "stats" | "assignments">,
+  latest: Pick<ArchivedSave, "stats" | "assignments">,
+): DemolitionMaster | null {
+  if (!baseline.stats || !latest.stats) return null;
+  const totals = (save: Pick<ArchivedSave, "stats" | "assignments">) => {
+    const byId = new Map<
+      number,
+      { total: number; profile: NonNullable<Assignment["profile"]> | null }
+    >();
+    save.stats?.players.forEach((player, index) => {
+      const assignment = save.assignments?.[index];
+      if (assignment?.playerId == null) return;
+      const entry = byId.get(assignment.playerId) ?? {
+        total: 0,
+        profile: assignment.profile,
+      };
+      entry.total += sum(player.dismantled);
+      byId.set(assignment.playerId, entry);
+    });
+    return byId;
+  };
+  const before = totals(baseline);
+  const gains: DemolitionMaster[] = [];
+  for (const [playerId, now] of totals(latest)) {
+    const start = before.get(playerId);
+    if (!start || !now.profile) continue;
+    gains.push({
+      slug: now.profile.slug,
+      name: now.profile.name,
+      photo: now.profile.photo,
+      count: now.total - start.total,
+    });
+  }
+  const ranked = gains
+    .filter((entry) => entry.count > 0)
+    .sort((a, b) => b.count - a.count);
+  const [top, second] = ranked;
+  if (!top || second?.count === top.count) return null;
+  return top;
+}
