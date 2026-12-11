@@ -1,4 +1,5 @@
 import type {
+  ContributedInfoTafel,
   ContributedRankingRow,
   ContributedTafel,
   TafelCustomColor,
@@ -8,9 +9,10 @@ import type {
   TafelNorm,
   TafelProfile,
   TafelSeries,
+  TafelTone,
 } from "@ibso/shared";
 
-export type { TafelFormat };
+export type { TafelFormat, TafelTone };
 
 export type TafelSlotKey =
   | "left-s"
@@ -46,31 +48,6 @@ export type TafelId =
   | "aufzug";
 
 export type TafelEntryId = TafelId | `contrib:${string}`;
-
-export type TafelTone =
-  | "green"
-  | "yellow"
-  | "neon"
-  | "paper"
-  | "orange"
-  | "pink"
-  | "blue"
-  | "gradient"
-  | "sky"
-  | "accent"
-  | "stripes"
-  | "dots"
-  | "blueprint"
-  | "alert"
-  | "stamp"
-  | "dusk"
-  | "belt"
-  | "form"
-  | "warn"
-  | "snow"
-  | "sunny"
-  | "notice"
-  | "forbid";
 
 export const ALL_TAFEL_IDS: readonly TafelId[] = [
   "lkw",
@@ -250,6 +227,21 @@ export type TafelEntry =
       title: string;
       rows: readonly ContributedRankingRow[];
       href?: string;
+    }
+  | {
+      id: `contrib:${string}`;
+      kind: "info";
+      format: TafelFormat;
+      tone: TafelTone;
+      isData: true;
+      sourceId: string;
+      kicker?: string;
+      title: string;
+      text?: string;
+      value?: string;
+      avatar?: string;
+      href?: string;
+      expiresAt?: string;
     };
 
 export interface LaufbandItem {
@@ -267,6 +259,41 @@ export function customColorToTone(color: TafelCustomColor): TafelTone {
   return color === "blue" ? "accent" : color;
 }
 
+/** Info-Tafeln brauchen einen Titel und verschwinden nach `expiresAt`. */
+export function isInfoActive(
+  info: Pick<ContributedInfoTafel, "title" | "expiresAt">,
+  nowMs: number,
+): boolean {
+  if (info.title.trim().length === 0) {
+    return false;
+  }
+  if (info.expiresAt === undefined) {
+    return true;
+  }
+  const expiresMs = Date.parse(info.expiresAt);
+  return Number.isFinite(expiresMs) && expiresMs > nowMs;
+}
+
+/** Ablaufzeit in ms für Beiträge, die ablaufen können (custom, info mit expiresAt). */
+export function tafelEntryExpiresMs(entry: TafelEntry): number | null {
+  if (!("kind" in entry)) {
+    return null;
+  }
+  if (entry.kind === "custom" || entry.kind === "info") {
+    if (entry.expiresAt === undefined) {
+      return null;
+    }
+    const ms = Date.parse(entry.expiresAt);
+    return Number.isFinite(ms) ? ms : Number.NEGATIVE_INFINITY;
+  }
+  return null;
+}
+
+/** Gekaufte Tafeln und Ranglisten haben in der Rotation Vorrang vor Info-Tafeln. */
+export function isPriorityContribution(entry: TafelEntry): boolean {
+  return "kind" in entry && entry.kind !== "info";
+}
+
 export function isContributionActive(
   contribution: ContributedTafel,
   nowMs: number,
@@ -279,6 +306,9 @@ export function isContributionActive(
       Number.isFinite(expiresMs) &&
       expiresMs > nowMs
     );
+  }
+  if (contribution.kind === "info") {
+    return isInfoActive(contribution, nowMs);
   }
   return (
     contribution.rows.length > 0 &&
@@ -620,6 +650,11 @@ export function buildTafelnByFormat(
       m: [],
       l: [],
     };
+    const infoByFormat: Record<TafelFormat, TafelEntry[]> = {
+      s: [],
+      m: [],
+      l: [],
+    };
     const seenIds = new Set<string>();
 
     for (const item of options.contributions) {
@@ -650,6 +685,22 @@ export function buildTafelnByFormat(
           expiresAt: item.expiresAt,
           href,
         });
+      } else if (item.kind === "info") {
+        infoByFormat[item.format].push({
+          id: entryId,
+          kind: "info",
+          format: item.format,
+          tone: item.tone,
+          isData: true,
+          sourceId: item.sourceId,
+          kicker: item.kicker?.trim() || undefined,
+          title: item.title.trim(),
+          text: item.text?.trim() || undefined,
+          value: item.value?.trim() || undefined,
+          avatar: item.avatar?.trim() || undefined,
+          href,
+          expiresAt: item.expiresAt,
+        });
       } else {
         rankingByFormat[item.format].push({
           id: entryId,
@@ -669,6 +720,7 @@ export function buildTafelnByFormat(
       byFormat[format] = [
         ...customByFormat[format],
         ...rankingByFormat[format],
+        ...infoByFormat[format],
         ...byFormat[format],
       ];
     }
@@ -691,6 +743,9 @@ export function hasTafelEntryData(
     return true;
   }
   if ("kind" in entry) {
+    if (entry.kind === "info") {
+      return isInfoActive(entry, nowMs);
+    }
     if (entry.kind === "custom") {
       const expiresMs = Date.parse(entry.expiresAt);
       return (
@@ -776,6 +831,18 @@ export function selectTafelForSlot(
 
 export function toLaufbandItem(entry: TafelEntry): LaufbandItem {
   if ("kind" in entry) {
+    if (entry.kind === "info") {
+      return {
+        id: entry.id,
+        tone: entry.tone,
+        kicker: entry.kicker,
+        text: [entry.value, entry.title, entry.text]
+          .filter((part): part is string => Boolean(part))
+          .join(" · "),
+        avatar: entry.avatar,
+        href: entry.href,
+      };
+    }
     if (entry.kind === "custom") {
       return {
         id: entry.id,

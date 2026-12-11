@@ -1,8 +1,16 @@
-import type { TafelDesign, TafelFormat } from "@ibso/shared";
+import type {
+  ContributedInfoTafel,
+  TafelDesign,
+  TafelFormat,
+} from "@ibso/shared";
 import type { ReactNode } from "react";
 import type { TafelPreviewProps } from "../../../core/tafel-slot";
 import { cn } from "../../../ui";
 import { CustomTafelSymbol } from "../icons";
+import {
+  infoContentFromContribution,
+  renderInfoTafelContent,
+} from "./tafel-info";
 
 export function renderCustomTafelContent({
   format,
@@ -93,12 +101,43 @@ export function renderCustomTafelContent({
   };
 }
 
-export function TafelCustomPreview({
-  format,
-  text,
-  buyerName,
-  design,
-}: TafelPreviewProps) {
+function TafelInfoPreview({ info }: { info: ContributedInfoTafel }) {
+  const { className, body } = renderInfoTafelContent(
+    infoContentFromContribution(info),
+  );
+  return (
+    <div
+      className="tafel-world tafel-preview-shell"
+      data-tafel-preview=""
+      data-tafel-kind="info"
+      data-tafel-format={info.format}
+      data-tafel-tone={info.tone}
+    >
+      <div
+        className={cn(
+          "tafel-preview-stage",
+          `tafel-preview-stage--${info.format}`,
+        )}
+      >
+        <div
+          className={cn(className, "tafel--static")}
+          data-tafel-kind="info"
+          data-tafel-format={info.format}
+          data-tafel-tone={info.tone}
+        >
+          {body}
+          <span className="tafel__glare tafel__glare--0" aria-hidden="true" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function TafelCustomPreview(props: TafelPreviewProps) {
+  if (props.kind === "info") {
+    return <TafelInfoPreview info={props.info} />;
+  }
+  const { format, text, buyerName, design } = props;
   const displayText = text.trim() || "Dein Text erscheint hier …";
   const displayBuyer = buyerName.trim() || "IBSO-Profil";
   const { className, body } = renderCustomTafelContent({

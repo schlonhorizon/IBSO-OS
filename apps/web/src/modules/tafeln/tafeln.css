@@ -199,6 +199,7 @@
   --tafel-custom-icon-m: 32px;
   --tafel-custom-icon-l: 48px;
   --tafel-rank-trophy: 20px;
+  --tafel-info-avatar-s: 36px;
   --tafel-belt-h: 22px;
   --tafel-icon-zap: 64px;
   --tafel-icon-sun: 76px;
@@ -216,6 +217,7 @@
   --tafel-dur-flicker: 0.45s;
   --tafel-dur-sheen: 7s;
   --tafel-dur-laufband: 56s;
+  --tafel-dur-ticker: 14s;
   --tafel-dur-bar-12: 12s;
   --tafel-dur-bar-14: 14s;
   --tafel-dur-bar-16: 16s;
@@ -1675,6 +1677,133 @@ button.tafel:hover {
   white-space: nowrap;
 }
 
+/* ---------- Daten-Tafel „info“ (von anderen Modulen angemeldet) ---------- */
+.tafel--info {
+  gap: var(--tafel-space-sm);
+}
+
+.tafel--info-s {
+  justify-content: center;
+  gap: var(--tafel-space-xs);
+  padding: var(--tafel-space-md) var(--tafel-space-card);
+}
+
+.tafel--info-l {
+  gap: var(--tafel-space-md);
+}
+
+.tafel-info__row {
+  display: flex;
+  align-items: center;
+  gap: var(--tafel-space-md);
+  min-width: 0;
+}
+
+.tafel-info__avatar {
+  object-fit: cover;
+}
+
+.tafel--info-s .tafel-info__avatar {
+  width: var(--tafel-info-avatar-s);
+  height: var(--tafel-info-avatar-s);
+}
+
+.tafel-info__value {
+  font-family: var(--font);
+  font-weight: 900;
+  font-stretch: 125%;
+  line-height: 0.95;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.tafel-info__value--s {
+  flex: none;
+  font-size: 1.375rem;
+}
+
+.tafel-info__value--m {
+  font-size: 3rem;
+}
+
+.tafel-info__value--l {
+  font-size: 4.5rem;
+}
+
+.tafel-info__title {
+  font-weight: 800;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.tafel-info__title--m {
+  font-size: 1.1875rem;
+}
+
+.tafel-info__title--l {
+  font-size: 1.625rem;
+}
+
+.tafel-info__text {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+.tafel-info__text--m {
+  font-size: 0.9375rem;
+  -webkit-line-clamp: 3;
+}
+
+.tafel-info__text--l {
+  font-size: 1.125rem;
+  -webkit-line-clamp: 6;
+}
+
+/* Laufschrift (Format s): nur transform, Text beginnt außerhalb und läuft heraus */
+.tafel-info__ticker {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.tafel-info__ticker-text {
+  display: inline-block;
+  padding-left: 100%;
+  animation: tafel-info-ticker var(--tafel-dur-ticker) linear infinite;
+}
+
+@keyframes tafel-info-ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+/* Statisch (Bewegung reduzieren): kein Lauf, Text mit Auslassungspunkten abgeschnitten */
+.tafel-info__ticker--static {
+  text-overflow: ellipsis;
+}
+
+.tafel-info__ticker--static .tafel-info__ticker-text {
+  display: inline;
+  padding-left: 0;
+  animation: none;
+}
+
+.tafel-info__ticker:hover .tafel-info__ticker-text,
+.tafel-info__ticker:focus-within .tafel-info__ticker-text {
+  animation-play-state: paused;
+}
+
 /* ---------- Live-Vorschau im Gestaltungsdialog & Farb-/Muster-Kacheln ---------- */
 .tafel-preview-shell {
   display: flex;
@@ -2059,6 +2188,16 @@ button.tafel-laufband__chip:hover {
 
   .tafel__snow {
     display: none;
+  }
+
+  .tafel-info__ticker {
+    text-overflow: ellipsis;
+  }
+
+  .tafel-info__ticker-text {
+    display: inline;
+    padding-left: 0;
+    animation: none;
   }
 
   .tafel__bar,
