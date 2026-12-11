@@ -29,6 +29,7 @@ export const werkeKeys = {
   list: (query: WerkListQuery) => ["werke", "liste", query] as const,
   detail: (id: number) => ["werke", "werk", id] as const,
   recipe: (id: number) => ["werke", "rezept", id] as const,
+  commissionings: ["werke", "inbetriebnahmen"] as const,
   capacity: (includePlanned: boolean) =>
     ["werke", "kapazitaet", includePlanned] as const,
 };
@@ -74,8 +75,12 @@ export function useWerkeQuery(query: WerkListQuery) {
   });
 }
 
-export function useCapacityQuery(includePlanned: boolean) {
+export function useCapacityQuery(
+  includePlanned: boolean,
+  options: { refetchInterval?: number; retry?: boolean } = {},
+) {
   return useQuery({
+    ...options,
     queryKey: werkeKeys.capacity(includePlanned),
     queryFn: async ({ signal }) => {
       const response = await werke.kapazitaet.$get(
@@ -86,6 +91,31 @@ export function useCapacityQuery(includePlanned: boolean) {
       return capacityResultSchema.parse(await response.json());
     },
     placeholderData: keepPreviousData,
+  });
+}
+
+export interface RecentCommissioning {
+  werkId: number;
+  werkName: string;
+  employeeName: string;
+  at: string;
+}
+
+/** Inbetriebnahmen der letzten 48 Stunden (Quelle: Ereignisprotokoll). */
+export function useCommissioningsQuery(
+  options: { refetchInterval?: number; retry?: boolean } = {},
+) {
+  return useQuery({
+    ...options,
+    queryKey: werkeKeys.commissionings,
+    queryFn: async ({ signal }) => {
+      const response = await werke.inbetriebnahmen.$get(
+        {},
+        { init: { signal } },
+      );
+      if (!response.ok) throw await readError(response);
+      return (await response.json()) satisfies RecentCommissioning[];
+    },
   });
 }
 
