@@ -2,6 +2,7 @@ import { Archive } from "lucide-react";
 import { createElement, lazy, Suspense } from "react";
 import type { WebModule } from "../../modules";
 import { LoadingState } from "../../ui";
+import { SpielstandTafelProvider } from "./tafel-beitraege";
 
 const SpielstandHubWidget = lazy(async () => ({
   default: (await import("./hub-widget")).SpielstandHubWidget,
@@ -25,6 +26,7 @@ export const manifest: WebModule = {
     widgetSize: "wide",
     tileMetric: SpielstandTileMetric,
   },
+  shell: { Provider: SpielstandTafelProvider },
   routes: ["/spielstand", "/spielstand/:id"].map((path) => ({
     path,
     element: createElement(
