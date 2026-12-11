@@ -60,7 +60,7 @@ function WhatIf({
   }>();
   const current = analysis?.result === result ? analysis : undefined;
   return (
-    <Panel className="grid gap-[var(--space-1)] p-[var(--space-2)]">
+    <Panel className="grid gap-[var(--space-1)]">
       <PanelTitle>Was wäre wenn?</PanelTitle>
       <p className="text-sm text-fg-dim">
         Prüft, ob eine einzelne Freischaltung den berechneten Plan verbessert.
@@ -177,11 +177,8 @@ export function ResultPanel({
   }
 
   return (
-    <div className="grid min-w-0 gap-[var(--space-2)]">
-      <Panel
-        accent="blue"
-        className="grid gap-[var(--space-2)] p-[var(--space-2)]"
-      >
+    <div className="grid min-w-0 gap-[var(--space-3)]">
+      <Panel accent="blue" className="grid gap-[var(--space-2)]">
         <div className="flex flex-wrap items-baseline justify-between gap-[var(--space-1)]">
           <PanelTitle>Berechnung</PanelTitle>
           <p role="status" className="font-bold text-fg-dim">
@@ -375,7 +372,7 @@ export function ResultPanel({
         )}
       </Panel>
       <WhatIf request={request} result={result} />
-      <Panel className="grid gap-[var(--space-2)] p-[var(--space-2)]">
+      <Panel className="grid gap-[var(--space-2)]">
         <PanelTitle>Produktionskette</PanelTitle>
         <Tabs defaultValue="flow" className="min-w-0">
           <TabsList
@@ -398,7 +395,7 @@ export function ResultPanel({
             {result.stages.length === 0 ? (
               <p>Keine laufenden Produktionsstufen.</p>
             ) : (
-              <ol className="grid gap-[var(--space-2)] xl:grid-cols-2">
+              <ol className="grid gap-[var(--space-3)] xl:grid-cols-2">
                 {productionOrder(result.stages).map((stage) => {
                   const id =
                     stage.kind === "recipe" ? stage.recipeId : stage.itemId;

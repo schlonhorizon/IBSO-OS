@@ -66,7 +66,7 @@ export function SearchTable({
   };
 
   return (
-    <Panel className="grid min-w-0 content-start gap-[var(--space-1)] p-[var(--space-2)]">
+    <Panel className="grid min-w-0 content-start gap-[var(--space-1)]">
       <PanelTitle>{title}</PanelTitle>
       <label htmlFor={inputId} className="text-sm text-fg-dim">
         Suchen

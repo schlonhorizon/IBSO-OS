@@ -35,7 +35,7 @@ export function ChartFrame({
   return (
     <Panel
       className={cn(
-        "grid min-w-0 content-start gap-[var(--space-2)] p-[var(--space-2)]",
+        "grid min-w-0 content-start gap-[var(--space-2)]",
         className,
       )}
     >

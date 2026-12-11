@@ -508,7 +508,7 @@ function ActiveLoginEffectField({
 
 export function CoinBalancePanel({ data }: { data: Account }) {
   return (
-    <Panel accent="orange" className="p-4 sm:p-6">
+    <Panel accent="orange">
       <PanelHeader>
         <PanelTitle>Münzkonto</PanelTitle>
         <Badge variant="accent" className="max-w-full text-left leading-tight">
@@ -572,7 +572,7 @@ export function CoinTransferPanel({
 }) {
   if (data.isOwn && !data.canAdjust) return null;
   return (
-    <Panel className="p-4 sm:p-6">
+    <Panel>
       <PanelHeader>
         <PanelTitle>Buchung veranlassen</PanelTitle>
       </PanelHeader>
@@ -590,7 +590,7 @@ export function CoinStatementPanel({
   entries: NonNullable<Account["statement"]>;
 }) {
   return (
-    <Panel className="p-4 sm:p-6">
+    <Panel>
       <PanelHeader>
         <PanelTitle>Kontoauszug</PanelTitle>
         <span className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-fg-faint">
@@ -604,7 +604,7 @@ export function CoinStatementPanel({
 
 export function CoinInventoryPanel({ data }: { data: Account }) {
   return (
-    <Panel className="p-4 sm:p-6">
+    <Panel>
       <PanelHeader>
         <PanelTitle>Inventar</PanelTitle>
         <span className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-fg-faint">

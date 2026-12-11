@@ -80,7 +80,7 @@ export function ActivityList({ items, isAdmin = false }: ActivityListProps) {
   }
   return (
     <section aria-label="Automatische Meldungen" className="space-y-4">
-      <Panel accent="blue" className="p-4 sm:p-5">
+      <Panel accent="blue">
         <PanelHeader className="mb-2 pb-2">
           <div className="flex items-center gap-2">
             <Radio
@@ -108,7 +108,7 @@ export function ActivityList({ items, isAdmin = false }: ActivityListProps) {
         <ul className="space-y-3">
           {items.map((item) => (
             <li key={item.id}>
-              <Card className="p-4 sm:p-5">
+              <Card>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">

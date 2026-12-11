@@ -70,7 +70,7 @@ export function StageCard({
 }) {
   const machine = gameData.machines[stage.machineId];
   return (
-    <Card className="grid content-start gap-[var(--space-2)] p-[var(--space-2)]">
+    <Card className="grid content-start gap-[var(--space-2)]">
       <div className="flex items-center gap-[var(--space-1)]">
         <ItemIcon
           id={stage.machineId}

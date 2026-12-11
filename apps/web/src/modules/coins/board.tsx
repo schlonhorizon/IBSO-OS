@@ -127,7 +127,7 @@ export function BoardPage() {
         />
       ) : (
         <>
-          <Panel accent="orange" className="p-4 sm:p-6">
+          <Panel accent="orange">
             <PanelHeader>
               <PanelTitle>Gesamtstand der Münzstelle</PanelTitle>
               <Badge variant="accent">Live-Daten-Tafel</Badge>
@@ -151,7 +151,7 @@ export function BoardPage() {
             </StatGrid>
           </Panel>
 
-          <Panel className="p-4 sm:p-6">
+          <Panel>
             <PanelHeader className="flex-wrap gap-3">
               <div className="flex items-center gap-2">
                 <Trophy
@@ -230,7 +230,7 @@ export function BoardPage() {
             )}
           </Panel>
 
-          <Panel accent="blue" className="p-4 sm:p-6">
+          <Panel accent="blue">
             <PanelHeader>
               <div className="flex items-center gap-2">
                 <Megaphone

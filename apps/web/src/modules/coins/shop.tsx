@@ -552,7 +552,7 @@ function ShopCard({
   }
 
   return (
-    <Card className="flex flex-col p-4 sm:p-6" data-shop-item={item.id}>
+    <Card className="flex flex-col" data-shop-item={item.id}>
       <CardHeader className="items-start">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">

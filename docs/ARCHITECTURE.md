@@ -217,6 +217,28 @@ Alle Regeln unten sind Leitlinien. Ausnahmen sind erlaubt, wenn sie an der Stell
 - **Raster:** 12 Spalten, Abstände in 8-px-Schritten über Tokens, linksbündig. Hierarchie über Größe, Gewicht und Weißraum.
 - **Struktur-Elemente aus dem Spiel:** Neonlinie unter dem Kopf, Fachwerk-Muster (`truss.svg`), Hero-Video auf der Normtafel.
 
+### Abstände
+
+Alle Abstände kommen aus den Tokens `--space-1` bis `--space-8` (8-px-Raster). `Panel`, `Card` und `Tile` bringen ihre Werte selbst mit; Module überschreiben sie nicht.
+
+| Zweck | Wert | Token |
+|---|---|---|
+| Innenabstand `Panel`/`Card` | 16 px Handy, 24 px ab `sm` | `--space-2` / `--space-3` |
+| Innenabstand `Tile` | 16 px rundum, links zusätzlich der Streifen (`--stripe`) | `--space-2` |
+| Lücke im Raster aus Panels/Cards | 24 px | `--space-3` |
+| Lücke im Raster aus Kacheln und Kennzahlen | 16 px | `--space-2` |
+| Abstand zwischen Abschnitten einer Seite | 32 px | `--space-4` |
+| Seitenrand | 16 px Handy, 24 px ab `sm` | `px-4 sm:px-6` im `main` |
+| Kopfzeile (`PanelHeader`, `CardHeader`) | 8 px bis zur Linie, 16 px danach | `--space-1` / `--space-2` |
+| Abschnittsüberschrift zu den Karten darunter | 8 px | `--space-1` |
+| Stapel im Karteninhalt | 16 px | `--space-2` |
+
+- **Kopfzeilen:** `PanelHeader` hat die starke Linie (3 px, `--border`), `CardHeader` die feine (1 px). Das ist gewollt, die Abstände sind gleich.
+- **Überschrift zu Karten: 8 px, nicht 12 px.** Es gibt kein 12-px-Token, und ein Zwischenwert würde das Raster aufweichen. Die Überschrift gehört zu den Karten darunter, 8 px halten sie zusammen, während die 16 px nach den Kopfzeilen im Inneren der Karten klar größer bleiben.
+- **Gleiche Innenkante:** Inhalt (Text, Listen, Kennzahlen) beginnt in jeder Karte an derselben Kante, der Innenabstand der Karte. Listenzeilen mit eigenem Rand oder Streifen sitzen bündig an dieser Kante.
+- **Ausnahmen:** Mikroabstände in Steuerelementen (Buttons, Badges, Tabellenzellen, Navigation der Kopfleiste, Abstände unter 16 px zwischen Text und Symbol), Boot, PIN-Pad, Mainframe-Anzeige, Tafeln, Druckansicht der Coins und die Kopfleiste (`px-2`/`px-3` am Handy, damit alle Einträge passen).
+- Die Messtests in `e2e/spacing.spec.ts` prüfen Lücken und Innenabstände auf Hub, Werke, Normen und Spielstand bei 1280 und 390 px.
+
 ### Effekte dosieren
 
 - **Glow und Neon:** bleiben Teil des Looks, aber als Akzent statt überall. Im Ruhezustand leuchten nur wenige Dinge pro Ansicht (z. B. Neonlinie unter dem Kopf, aktive Navigation, Hauptaktion). Mehr Leuchten ist gut in Bewegung und an besonderen Stellen: Hover, Fokus, Erfolgsmomente, Boot, PIN-Pad, Mainframe-Anzeige, Tafeln. Kein Glow auf Fließtext, Eingabefeldern im Ruhezustand oder ganzen Kartenrastern.

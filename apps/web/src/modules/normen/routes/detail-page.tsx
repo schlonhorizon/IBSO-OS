@@ -351,7 +351,7 @@ export function DetailPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <p className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
         <Link
           to={`/verzeichnis?reihe=${norm.seriesCode}`}

@@ -42,7 +42,7 @@ export function SaveUploadPanel({
 
   return (
     <Panel
-      className="grid min-w-0 gap-[var(--space-2)] p-[var(--space-2)]"
+      className="grid min-w-0 gap-[var(--space-2)]"
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();

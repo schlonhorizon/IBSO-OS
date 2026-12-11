@@ -25,7 +25,7 @@ export function ThreadCard({
   onReplyDeleted,
 }: ThreadCardProps) {
   return (
-    <Card className="p-4 sm:p-6">
+    <Card>
       <PostItem
         post={thread}
         currentProfile={currentProfile}

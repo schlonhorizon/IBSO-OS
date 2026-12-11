@@ -85,12 +85,9 @@ export function ProgressPanel({ progress }: { progress: GroupProgress }) {
   );
 
   return (
-    <div className="grid gap-[var(--space-2)]">
+    <div className="grid gap-[var(--space-3)]">
       <PlannerSaveUpload lastUpload={lastUpload} />
-      <Panel
-        accent="orange"
-        className="grid gap-[var(--space-2)] p-[var(--space-2)]"
-      >
+      <Panel accent="orange" className="grid gap-[var(--space-2)]">
         <PanelTitle>Weltraumaufzug</PanelTitle>
         <ChoiceField
           label="Letzte abgeschlossene Phase"
@@ -109,7 +106,7 @@ export function ProgressPanel({ progress }: { progress: GroupProgress }) {
           und Gebäude werden über die einzelnen Meilensteine freigeschaltet.
         </p>
       </Panel>
-      <Panel className="grid gap-[var(--space-2)] p-[var(--space-2)]">
+      <Panel className="grid gap-[var(--space-2)]">
         <PanelTitle>Freischaltungen der Gruppe</PanelTitle>
         <Field label="Freischaltungen suchen" htmlFor={searchId}>
           <Input

@@ -6,17 +6,19 @@ export interface PanelProps extends ComponentPropsWithoutRef<"section"> {
   accent?: "none" | "orange" | "blue";
 }
 
+/** Der Streifen ist dicker als der Rand; der Innenabstand gleicht das aus, damit der Inhalt auf derselben Kante wie bei Karten ohne Akzent beginnt. */
 const accentClasses: Record<NonNullable<PanelProps["accent"]>, string> = {
   none: "",
-  orange: "border-l-[length:var(--stripe)] border-l-orange",
-  blue: "border-l-[length:var(--stripe)] border-l-blue",
+  orange:
+    "border-l-[length:var(--stripe)] border-l-orange pl-[calc(var(--space-2)+var(--border)-var(--stripe))] sm:pl-[calc(var(--space-3)+var(--border)-var(--stripe))]",
+  blue: "border-l-[length:var(--stripe)] border-l-blue pl-[calc(var(--space-2)+var(--border)-var(--stripe))] sm:pl-[calc(var(--space-3)+var(--border)-var(--stripe))]",
 };
 
 export function Panel({ accent = "none", className, ...props }: PanelProps) {
   return (
     <section
       className={cn(
-        "min-w-0 bg-surface text-fg border-[length:var(--border)] border-line p-6",
+        "min-w-0 bg-surface text-fg border-[length:var(--border)] border-line p-[var(--space-2)] sm:p-[var(--space-3)]",
         accentClasses[accent],
         className,
       )}
@@ -32,7 +34,7 @@ export function PanelHeader({
   return (
     <div
       className={cn(
-        "mb-5 flex flex-wrap items-baseline justify-between gap-4 border-b-[length:var(--border)] border-line pb-3",
+        "mb-[var(--space-2)] flex flex-wrap items-baseline justify-between gap-[var(--space-2)] border-b-[length:var(--border)] border-line pb-[var(--space-1)]",
         className,
       )}
       {...props}
@@ -83,7 +85,7 @@ export function WidgetPanel({
     <Panel
       aria-labelledby={titleId}
       data-hub-card=""
-      className={cn("h-full p-4 sm:p-6", className)}
+      className={cn("h-full", className)}
       {...props}
     >
       <PanelHeader>

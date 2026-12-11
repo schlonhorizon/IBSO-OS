@@ -22,7 +22,7 @@ export function BuildingsTab({ stats }: { stats: Stats }) {
   );
 
   return (
-    <div className="grid min-w-0 gap-[var(--space-3)]">
+    <div className="grid min-w-0 gap-[var(--space-4)]">
       <div className="grid min-w-0 grid-cols-2 gap-[var(--space-2)] lg:grid-cols-4">
         <KpiTile label="Stehende Gebäude" value={formatNumber(standing)} />
         <KpiTile
@@ -41,7 +41,7 @@ export function BuildingsTab({ stats }: { stats: Stats }) {
           hint={`${formatNumber(stats.powerConsumers)} Verbraucher`}
         />
       </div>
-      <div className="grid min-w-0 gap-[var(--space-2)] xl:grid-cols-2">
+      <div className="grid min-w-0 gap-[var(--space-3)] xl:grid-cols-2">
         <DonutChart
           title="Gebäude gesamt"
           data={buildingShares(stats)}
@@ -94,7 +94,7 @@ export function BuildingsTab({ stats }: { stats: Stats }) {
           unit="Anzahl"
         />
       </div>
-      <div className="grid min-w-0 gap-[var(--space-2)] xl:grid-cols-2">
+      <div className="grid min-w-0 gap-[var(--space-3)] xl:grid-cols-2">
         <SearchTable
           title="Bautypen"
           labelHeader="Bautyp"
