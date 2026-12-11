@@ -8,12 +8,15 @@ export * from "./normen.ts";
 export * from "./reset.ts";
 export * from "./skins.ts";
 export {
+  type ContributedInfoTafel,
   type ContributedRankingRow,
   type ContributedTafel,
   cleanTafelText,
   defaultTafelDesign,
   normalizeTafelDesign,
   normalizeTafelFormat,
+  normalizeTafelInfo,
+  normalizeTafelTone,
   type TafelAuthor,
   type TafelCustomColor,
   type TafelCustomIcon,
@@ -24,12 +27,15 @@ export {
   type TafelNorm,
   type TafelProfile,
   type TafelSeries,
+  type TafelTone,
   tafelAuthorSchema,
   tafelCustomColors,
   tafelCustomIcons,
   tafelCustomPatterns,
   tafelDesignSchema,
   tafelFormats,
+  tafelInfoLimits,
+  tafelInfoSchema,
   tafelNormListSchema,
   tafelNormSchema,
   tafelProfileListSchema,
@@ -38,6 +44,7 @@ export {
   tafelSeriesSchema,
   tafelTextMaxLength,
   tafelTextSchema,
+  tafelTones,
 } from "./tafeln.ts";
 export {
   clearanceLevelSchema,

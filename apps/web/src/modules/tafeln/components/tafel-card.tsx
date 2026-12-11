@@ -22,6 +22,10 @@ import {
   WarnZapPictogram,
 } from "../icons";
 import { useTafeln } from "../state";
+import {
+  infoContentFromContribution,
+  renderInfoTafelContent,
+} from "./tafel-info";
 import { renderCustomTafelContent } from "./tafel-preview";
 
 const SNOWFLAKES = [
@@ -50,12 +54,32 @@ export interface TafelCardProps {
   onInteract?: () => void;
 }
 
-function renderInnerContent(entry: TafelEntry): {
+function renderInnerContent(
+  entry: TafelEntry,
+  reducedMotion: boolean,
+): {
   className: string;
   body: ReactNode;
   attrs?: Record<string, string>;
 } {
   if ("kind" in entry) {
+    if (entry.kind === "info") {
+      const rendered = renderInfoTafelContent(
+        infoContentFromContribution({ ...entry, kind: "info" }),
+        {
+          staticTicker: reducedMotion,
+        },
+      );
+      return {
+        ...rendered,
+        attrs: {
+          "data-tafel-kind": "info",
+          "data-tafel-format": entry.format,
+          "data-tafel-tone": entry.tone,
+          "data-tafel-source": entry.sourceId,
+        },
+      };
+    }
     if (entry.kind === "custom") {
       const rendered = renderCustomTafelContent({
         format: entry.format,
@@ -503,7 +527,10 @@ export function TafelCard({
 }: TafelCardProps) {
   const { copyBlueprint, reducedMotion } = useTafeln();
   const displayEntry = resolveTafelEntryOrFallback(entry);
-  const { className, body, attrs } = renderInnerContent(displayEntry);
+  const { className, body, attrs } = renderInnerContent(
+    displayEntry,
+    reducedMotion,
+  );
 
   const overlays = (
     <>

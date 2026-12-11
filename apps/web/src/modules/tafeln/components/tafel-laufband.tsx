@@ -74,7 +74,8 @@ export function TafelLaufband() {
     const now = Date.now();
     let nextExpiry: number | null = null;
     for (const item of contributions) {
-      if (item.kind !== "custom") continue;
+      if (item.kind !== "custom" && item.kind !== "info") continue;
+      if (item.expiresAt === undefined) continue;
       const ms = Date.parse(item.expiresAt);
       if (Number.isFinite(ms) && ms > now) {
         if (nextExpiry === null || ms < nextExpiry) {

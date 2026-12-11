@@ -159,6 +159,132 @@ export const tafelTextSchema = z
       ),
   );
 
+export const tafelTones = [
+  "green",
+  "yellow",
+  "neon",
+  "paper",
+  "orange",
+  "pink",
+  "blue",
+  "gradient",
+  "sky",
+  "accent",
+  "stripes",
+  "dots",
+  "blueprint",
+  "alert",
+  "stamp",
+  "dusk",
+  "belt",
+  "form",
+  "warn",
+  "snow",
+  "sunny",
+  "notice",
+  "forbid",
+] as const;
+export type TafelTone = (typeof tafelTones)[number];
+
+export const tafelInfoLimits = {
+  id: 80,
+  sourceId: 60,
+  kicker: 40,
+  title: 60,
+  text: 160,
+  value: 12,
+  href: 200,
+  avatar: 500,
+} as const;
+
+export function normalizeTafelTone(value: unknown): TafelTone {
+  return (tafelTones as readonly unknown[]).includes(value)
+    ? (value as TafelTone)
+    : "neon";
+}
+
+function limitedTafelText(max: number) {
+  return z
+    .string()
+    .transform(cleanTafelText)
+    .transform((text) => text.slice(0, max).trim());
+}
+
+function optionalTafelText(max: number) {
+  return limitedTafelText(max)
+    .optional()
+    .transform((text) => (text ? text : undefined));
+}
+
+const tafelInfoHrefSchema = z
+  .string()
+  .transform((href) => href.trim())
+  .transform((href) =>
+    href.startsWith("/") && !href.startsWith("//") && href.length <= 200
+      ? href
+      : undefined,
+  )
+  .optional();
+
+const tafelInfoAvatarSchema = z
+  .string()
+  .transform((src) => src.trim())
+  .transform((src) =>
+    src.startsWith("/") && !src.startsWith("//") ? src : undefined,
+  )
+  .optional();
+
+const tafelInfoExpiresSchema = z
+  .string()
+  .refine((value) => Number.isFinite(Date.parse(value)), {
+    message: "expiresAt muss ein gültiger Zeitstempel sein.",
+  })
+  .optional();
+
+/**
+ * Daten-Tafel „info“: Andere Module melden Text, Zahl und Foto; die Darstellung
+ * bleibt im Tafeln-Modul. Unbekannte Formate und Töne werden auf `m` bzw. `neon`
+ * zurückgesetzt, Texte bereinigt und gekürzt, nur interne Pfade als Link und
+ * Foto zugelassen.
+ */
+export const tafelInfoSchema = z.object({
+  id: limitedTafelText(tafelInfoLimits.id).pipe(z.string().min(1)),
+  sourceId: limitedTafelText(tafelInfoLimits.sourceId).pipe(z.string().min(1)),
+  format: z.enum(tafelFormats).catch("m"),
+  tone: z.enum(tafelTones).catch("neon"),
+  kicker: optionalTafelText(tafelInfoLimits.kicker),
+  title: limitedTafelText(tafelInfoLimits.title),
+  text: optionalTafelText(tafelInfoLimits.text),
+  value: optionalTafelText(tafelInfoLimits.value),
+  avatar: tafelInfoAvatarSchema,
+  href: tafelInfoHrefSchema,
+  expiresAt: tafelInfoExpiresSchema,
+});
+
+export function normalizeTafelInfo(
+  value: unknown,
+): ContributedInfoTafel | null {
+  const parsed = tafelInfoSchema.safeParse(value);
+  if (!parsed.success) {
+    return null;
+  }
+  const { data } = parsed;
+  return {
+    kind: "info",
+    id: data.id,
+    sourceId: data.sourceId,
+    format: data.format,
+    tone: data.tone,
+    ...(data.kicker !== undefined && { kicker: data.kicker }),
+    title: data.title,
+    ...(data.text !== undefined && { text: data.text }),
+    ...(data.value !== undefined && { value: data.value }),
+    ...(data.avatar !== undefined && { avatar: data.avatar }),
+    ...(data.href !== undefined && { href: data.href }),
+    ...(data.expiresAt !== undefined && { expiresAt: data.expiresAt }),
+  };
+}
+
 export interface ContributedRankingRow {
   rank: number;
   name: string;
@@ -186,4 +312,20 @@ export type ContributedTafel =
       title: string;
       rows: readonly ContributedRankingRow[];
       href?: string;
-    };
+    }
+  | ContributedInfoTafel;
+
+export interface ContributedInfoTafel {
+  kind: "info";
+  id: string;
+  sourceId: string;
+  format: TafelFormat;
+  tone: TafelTone;
+  kicker?: string;
+  title: string;
+  text?: string;
+  value?: string;
+  avatar?: string;
+  href?: string;
+  expiresAt?: string;
+}

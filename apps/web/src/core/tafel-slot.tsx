@@ -1,4 +1,9 @@
-import type { ContributedTafel, TafelDesign, TafelFormat } from "@ibso/shared";
+import type {
+  ContributedInfoTafel,
+  ContributedTafel,
+  TafelDesign,
+  TafelFormat,
+} from "@ibso/shared";
 import {
   type ComponentType,
   createContext,
@@ -10,12 +15,21 @@ import {
   useState,
 } from "react";
 
-export interface TafelPreviewProps {
+export interface TafelCustomPreviewProps {
+  kind?: "custom";
   format: TafelFormat;
   text: string;
   buyerName: string;
   design: TafelDesign;
 }
+
+/** Vorschau einer Daten-Tafel „info“ (z. B. beim Einstellen im eigenen Modul). */
+export interface TafelInfoPreviewProps {
+  kind: "info";
+  info: ContributedInfoTafel;
+}
+
+export type TafelPreviewProps = TafelCustomPreviewProps | TafelInfoPreviewProps;
 
 interface TafelSlotContextValue {
   contributions: readonly ContributedTafel[];
@@ -153,6 +167,29 @@ export function TafelPreview(props: TafelPreviewProps) {
   const Renderer = ctx?.PreviewRenderer ?? null;
   if (Renderer) {
     return <Renderer {...props} />;
+  }
+  if (props.kind === "info") {
+    return (
+      <div
+        className="tafel-world"
+        data-tafel-preview=""
+        data-tafel-kind="info"
+        data-tafel-format={props.info.format}
+      >
+        <div className="border-[length:var(--border)] border-strong bg-surface p-4 text-fg">
+          <p className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-fg-dim">
+            {props.info.kicker ?? "Info"} · Format{" "}
+            {props.info.format.toUpperCase()}
+          </p>
+          <p className="mt-2 wrap-anywhere text-base font-extrabold">
+            {props.info.title}
+          </p>
+          {props.info.text && (
+            <p className="mt-1 wrap-anywhere text-sm">{props.info.text}</p>
+          )}
+        </div>
+      </div>
+    );
   }
   const previewText = props.text.trim() || "Dein Tafeltext …";
   return (

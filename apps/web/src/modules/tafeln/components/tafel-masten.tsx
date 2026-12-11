@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   buildTafelnByFormat,
   hasTafelEntryData,
+  isPriorityContribution,
   ROTATION_PERIOD_MS,
   SLOT_FORMAT,
   SLOT_GLARE_CLASS,
@@ -15,6 +16,7 @@ import {
   type TafelEntryId,
   type TafelFormat,
   type TafelSlotKey,
+  tafelEntryExpiresMs,
 } from "../catalog";
 import { useTafeln } from "../state";
 import { TafelCard } from "./tafel-card";
@@ -92,17 +94,15 @@ function findEntryForSlot(
   );
 }
 
-function hasExpiredCustomEntry(
+function hasExpiredEntry(
   catalog: ReturnType<typeof buildTafelnByFormat>,
   nowMs: number,
 ): boolean {
   for (const format of ["s", "m", "l"] as const) {
     for (const entry of catalog[format]) {
-      if ("kind" in entry && entry.kind === "custom") {
-        const expiresMs = Date.parse(entry.expiresAt);
-        if (!Number.isFinite(expiresMs) || expiresMs <= nowMs) {
-          return true;
-        }
+      const expiresMs = tafelEntryExpiresMs(entry);
+      if (expiresMs !== null && expiresMs <= nowMs) {
+        return true;
       }
     }
   }
@@ -138,7 +138,7 @@ export function TafelMasten() {
   const seenContribIdsRef = useRef<Set<string>>(
     new Set(
       [...catalog.s, ...catalog.m, ...catalog.l]
-        .filter((entry) => "kind" in entry)
+        .filter(isPriorityContribution)
         .map((entry) => entry.id),
     ),
   );
@@ -149,9 +149,14 @@ export function TafelMasten() {
       m: [],
       l: [],
     };
+    const priorityIds = new Set<TafelEntryId>();
     for (const format of ["s", "m", "l"] as const) {
       for (const entry of catalog[format]) {
-        if ("kind" in entry && !seenContribIdsRef.current.has(entry.id)) {
+        if (!isPriorityContribution(entry)) {
+          continue;
+        }
+        priorityIds.add(entry.id);
+        if (!seenContribIdsRef.current.has(entry.id)) {
           seenContribIdsRef.current.add(entry.id);
           newByFormat[format].push(entry.id);
         }
@@ -164,6 +169,9 @@ export function TafelMasten() {
     if (formatsWithNew.length === 0) {
       return;
     }
+
+    const isPriorityId = (id: TafelEntryId | null) =>
+      id !== null && priorityIds.has(id);
 
     setSlots((prev) => {
       let changed = false;
@@ -178,10 +186,10 @@ export function TafelMasten() {
           ) {
             continue;
           }
-          if (!next[leftKey].currentId?.startsWith("contrib:")) {
+          if (!isPriorityId(next[leftKey].currentId)) {
             next[leftKey] = { ...next[leftKey], currentId: newId };
             changed = true;
-          } else if (!next[rightKey].currentId?.startsWith("contrib:")) {
+          } else if (!isPriorityId(next[rightKey].currentId)) {
             next[rightKey] = { ...next[rightKey], currentId: newId };
             changed = true;
           }
@@ -233,7 +241,7 @@ export function TafelMasten() {
 
     const timer = setInterval(() => {
       const now = Date.now();
-      const expired = hasExpiredCustomEntry(catalogRef.current, now);
+      const expired = hasExpiredEntry(catalogRef.current, now);
       if (expired) {
         setExpiryTick((tick) => tick + 1);
       }
