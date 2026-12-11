@@ -157,8 +157,9 @@ test("Feed: Beitrag (140/141 Zeichen), Antwort, Bearbeiten, Reaktionen, Reiterwe
   await expect(
     page.getByText(/hat die Akte von Grill aktualisiert/).first(),
   ).toBeVisible();
+  // Nur im Hauptbereich prüfen: die Tafel „Mitgehört“ zeigt den letzten Beitrag bewusst.
   await expect(
-    page.getByText(`Bearbeitet @Tom #1101 (${uniqueTag})`),
+    page.getByRole("main").getByText(`Bearbeitet @Tom #1101 (${uniqueTag})`),
   ).toHaveCount(0);
 
   // Zurück zum Menschen-Feed
