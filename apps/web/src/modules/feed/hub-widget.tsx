@@ -8,11 +8,9 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Panel,
-  PanelHeader,
-  PanelTitle,
   useToast,
 } from "../../ui";
+import { WidgetPanel } from "../../ui/panel";
 import {
   useCreateFeedPostMutation,
   useFeedPostsQuery,
@@ -67,24 +65,19 @@ export function FeedHubWidget() {
   }
 
   return (
-    <Panel accent="orange" className="h-full p-4 sm:p-6">
-      <PanelHeader>
-        <div className="flex items-center gap-2">
-          <MessageSquare
-            className="h-5 w-5 text-accent"
-            strokeWidth={2.25}
-            aria-hidden="true"
-          />
-          <PanelTitle>Funkverkehr</PanelTitle>
-        </div>
+    <WidgetPanel
+      accent="orange"
+      icon={MessageSquare}
+      title="Funkverkehr"
+      badge={
         <Badge
           variant={count > 0 ? "accent" : "neutral"}
           data-feed-hub-unread=""
         >
           {count > 0 ? unreadLabel(count) : "Alles gelesen"}
         </Badge>
-      </PanelHeader>
-
+      }
+    >
       <div className="space-y-4">
         {posts.isPending ? (
           <LoadingState label="Beiträge werden geladen …" />
@@ -143,6 +136,6 @@ export function FeedHubWidget() {
           </Button>
         </div>
       </div>
-    </Panel>
+    </WidgetPanel>
   );
 }

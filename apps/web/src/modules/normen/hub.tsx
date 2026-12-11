@@ -2,15 +2,8 @@ import type { Norm } from "@ibso/shared";
 import { ClipboardList } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import {
-  Button,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  Panel,
-  PanelHeader,
-  PanelTitle,
-} from "../../ui";
+import { Button, EmptyState, ErrorState, LoadingState } from "../../ui";
+import { WidgetPanel } from "../../ui/panel";
 import { useNormsQuery } from "./api";
 import { formatDateDe, latestNorms, normOfTheDay } from "./utils";
 
@@ -52,18 +45,7 @@ export function NormenHubWidget() {
   );
 
   return (
-    <Panel accent="orange" className="h-full p-4 sm:p-6">
-      <PanelHeader>
-        <div className="flex items-center gap-2">
-          <ClipboardList
-            className="h-5 w-5 text-accent"
-            strokeWidth={2.25}
-            aria-hidden="true"
-          />
-          <PanelTitle>Normenregister</PanelTitle>
-        </div>
-      </PanelHeader>
-
+    <WidgetPanel accent="orange" icon={ClipboardList} title="Normenregister">
       <div className="space-y-5">
         {norms.isPending ? (
           <LoadingState label="Normen werden geladen …" />
@@ -123,6 +105,6 @@ export function NormenHubWidget() {
           <Link to="/normen">Zur Normtafel</Link>
         </Button>
       </div>
-    </Panel>
+    </WidgetPanel>
   );
 }

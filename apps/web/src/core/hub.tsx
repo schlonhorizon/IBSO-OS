@@ -293,7 +293,7 @@ function HubCreateRow({ modules }: { modules: readonly WebModule[] }) {
     return null;
   }
   return (
-    <div data-hub-create="" className="space-y-3">
+    <div data-hub-create="" className="space-y-[var(--space-1)]">
       <h2
         id="hub-create"
         className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-fg-faint"
@@ -359,17 +359,17 @@ export function Hub({ modules = registeredModules, now }: HubProps) {
       <div
         className={
           sideWidgets.length > 0
-            ? "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_clamp(22rem,26vw,26rem)]"
+            ? "grid grid-cols-1 gap-[var(--space-3)] lg:grid-cols-[minmax(0,1fr)_clamp(22rem,26vw,26rem)]"
             : undefined
         }
       >
         <section
           aria-labelledby="hub-apps"
           data-hub-tiles=""
-          className="@container min-w-0 space-y-6"
+          className="@container min-w-0 space-y-[var(--space-3)]"
         >
           <HubCreateRow modules={modules} />
-          <div className="space-y-3">
+          <div className="space-y-[var(--space-1)]">
             <h2
               id="hub-apps"
               className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-fg-faint"
@@ -392,7 +392,7 @@ export function Hub({ modules = registeredModules, now }: HubProps) {
         </section>
 
         {sideWidgets.length > 0 && (
-          <div data-hub-side="" className="min-w-0 space-y-6">
+          <div data-hub-side="" className="min-w-0 space-y-[var(--space-3)]">
             {sideWidgets.map(({ moduleId, title, widget: Widget }) => (
               <div
                 key={moduleId}
@@ -409,14 +409,17 @@ export function Hub({ modules = registeredModules, now }: HubProps) {
       </div>
 
       {widgets.length > 0 && (
-        <section aria-labelledby="hub-widgets" className="space-y-3">
+        <section
+          aria-labelledby="hub-widgets"
+          className="space-y-[var(--space-1)]"
+        >
           <h2
             id="hub-widgets"
             className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-fg-faint"
           >
             Meldungen der Apps
           </h2>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-[var(--space-3)] md:grid-cols-2">
             {widgets.map(({ moduleId, title, widget: Widget, wide }) => (
               <div
                 key={moduleId}

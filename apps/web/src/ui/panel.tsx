@@ -1,4 +1,5 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { LucideIcon } from "lucide-react";
+import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { cn } from "./cn";
 
 export interface PanelProps extends ComponentPropsWithoutRef<"section"> {
@@ -51,5 +52,52 @@ export function PanelTitle({
       )}
       {...props}
     />
+  );
+}
+
+export interface WidgetPanelProps
+  extends Omit<PanelProps, "title" | "aria-labelledby"> {
+  /** Symbol der Kopfzeile (lucide). */
+  icon: LucideIcon;
+  title: ReactNode;
+  /** Id der Überschrift; gesetzt, benennt sie auch die Karte (`aria-labelledby`). */
+  titleId?: string;
+  /** Optionaler Zusatz rechts in der Kopfzeile, z. B. ein Badge. */
+  badge?: ReactNode;
+}
+
+/**
+ * Karte der Hub-Startseite: volle Höhe, einheitlicher Innenabstand und
+ * Kopfzeile aus Symbol, Titel und optionalem Zusatz mit Trennlinie.
+ */
+export function WidgetPanel({
+  icon: Icon,
+  title,
+  titleId,
+  badge,
+  className,
+  children,
+  ...props
+}: WidgetPanelProps) {
+  return (
+    <Panel
+      aria-labelledby={titleId}
+      data-hub-card=""
+      className={cn("h-full p-4 sm:p-6", className)}
+      {...props}
+    >
+      <PanelHeader>
+        <div className="flex items-center gap-2">
+          <Icon
+            className="h-5 w-5 text-accent"
+            strokeWidth={2.25}
+            aria-hidden="true"
+          />
+          <PanelTitle id={titleId}>{title}</PanelTitle>
+        </div>
+        {badge}
+      </PanelHeader>
+      {children}
+    </Panel>
   );
 }
