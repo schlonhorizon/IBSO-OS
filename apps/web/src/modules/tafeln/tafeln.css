@@ -2316,6 +2316,11 @@ button.tafel-laufband__chip:hover {
   text-transform: uppercase;
 }
 
+.tafel__icon--normiert,
+.tafel__icon--kekse {
+  margin-inline: var(--tafel-space-2xs);
+}
+
 .tafel__icon--normiert {
   width: var(--tafel-icon-gag);
   height: var(--tafel-icon-gag);
