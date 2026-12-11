@@ -9,7 +9,7 @@ import {
   type WerkOutput,
   werkStatusSchema,
 } from "@ibso/shared";
-import { and, asc, eq, isNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, type SQL, sql } from "drizzle-orm";
 import type { AppDatabase } from "../../db/client.ts";
 import { events, profiles } from "../../db/schema.ts";
 import { werke } from "./schema.ts";
@@ -218,6 +218,62 @@ export function wasCommissioned(db: AppDatabase, werkId: number) {
         data.deletedType === "werk.commissioned" &&
         data.deletedSubjectId === werkId,
     );
+}
+
+export interface RecentCommissioning {
+  werkId: number;
+  werkName: string;
+  /** Name des Verantwortlichen, sonst der Person, die den Wechsel ausgelöst hat. */
+  employeeName: string;
+  /** Zeitpunkt der tatsächlichen Inbetriebnahme (Ereignisprotokoll, nie `updatedAt`). */
+  at: string;
+}
+
+/**
+ * Inbetriebnahmen der letzten Stunden für die Daten-Tafel „Neu in Betrieb“.
+ * Maßgeblich ist der Zeitstempel des Ereignisses `werk.commissioned`; Werke,
+ * die es nicht mehr gibt, archiviert oder nicht mehr in Betrieb sind, fehlen.
+ */
+export function listRecentCommissionings(
+  db: AppDatabase,
+  withinHours: number,
+  nowMs = Date.now(),
+): RecentCommissioning[] {
+  const since = new Date(nowMs - withinHours * 3_600_000).toISOString();
+  const names = profileNames(db);
+  const result: RecentCommissioning[] = [];
+  const rows = db
+    .select()
+    .from(events)
+    .where(
+      and(eq(events.type, "werk.commissioned"), gte(events.createdAt, since)),
+    )
+    .orderBy(asc(events.createdAt), asc(events.id))
+    .all();
+  for (const event of rows) {
+    if (event.subjectType !== "werk" || event.subjectId === null) continue;
+    const row = db
+      .select()
+      .from(werke)
+      .where(eq(werke.id, event.subjectId))
+      .get();
+    if (!row || row.archivedAt !== null || row.status !== "in_betrieb")
+      continue;
+    const responsibleId =
+      typeof event.data.responsibleId === "number"
+        ? event.data.responsibleId
+        : event.actorId;
+    const employee =
+      responsibleId === null ? undefined : names.get(responsibleId);
+    if (!employee) continue;
+    result.push({
+      werkId: row.id,
+      werkName: row.name,
+      employeeName: employee.name,
+      at: event.createdAt,
+    });
+  }
+  return result.reverse();
 }
 
 export function setArchived(db: AppDatabase, id: number, archived: boolean) {
