@@ -36,7 +36,14 @@ export type TafelId =
   | "spaghetti"
   | "meldung"
   | "stempel"
-  | "ueberstunden";
+  | "ueberstunden"
+  | "wochenende"
+  | "flxwdns"
+  | "strom99"
+  | "hohoho"
+  | "fuerdich"
+  | "supervisor"
+  | "aufzug";
 
 export type TafelEntryId = TafelId | `contrib:${string}`;
 
@@ -56,7 +63,14 @@ export type TafelTone =
   | "blueprint"
   | "alert"
   | "stamp"
-  | "dusk";
+  | "dusk"
+  | "belt"
+  | "form"
+  | "warn"
+  | "snow"
+  | "sunny"
+  | "notice"
+  | "forbid";
 
 export const ALL_TAFEL_IDS: readonly TafelId[] = [
   "lkw",
@@ -75,6 +89,13 @@ export const ALL_TAFEL_IDS: readonly TafelId[] = [
   "meldung",
   "stempel",
   "ueberstunden",
+  "wochenende",
+  "flxwdns",
+  "strom99",
+  "hohoho",
+  "fuerdich",
+  "supervisor",
+  "aufzug",
 ] as const;
 
 export const ROTATION_PERIOD_MS = 12_000;
@@ -199,6 +220,13 @@ export type TafelEntry =
   | { id: "meldung"; format: "l"; tone: "alert"; isData: false }
   | { id: "stempel"; format: "l"; tone: "stamp"; isData: false; href?: string }
   | { id: "ueberstunden"; format: "l"; tone: "dusk"; isData: false }
+  | { id: "wochenende"; format: "m"; tone: "belt"; isData: false }
+  | { id: "flxwdns"; format: "s"; tone: "form"; isData: false }
+  | { id: "strom99"; format: "m"; tone: "warn"; isData: false }
+  | { id: "hohoho"; format: "l"; tone: "snow"; isData: false }
+  | { id: "fuerdich"; format: "m"; tone: "sunny"; isData: false }
+  | { id: "supervisor"; format: "l"; tone: "notice"; isData: false }
+  | { id: "aufzug"; format: "l"; tone: "forbid"; isData: false }
   | {
       id: `contrib:${string}`;
       kind: "custom";
@@ -470,6 +498,7 @@ export function buildTafelnByFormat(
   const s: TafelEntry[] = [
     { id: "lkw", format: "s", tone: "green", isData: false },
     { id: "drink", format: "s", tone: "yellow", isData: false },
+    { id: "flxwdns", format: "s", tone: "form", isData: false },
   ];
 
   const freshNorm = latestNorm(data.norms);
@@ -519,6 +548,9 @@ export function buildTafelnByFormat(
     { id: "beton", format: "m", tone: "blue", isData: false },
     { id: "zukunft", format: "m", tone: "gradient", isData: false },
     { id: "effizient", format: "m", tone: "sky", isData: false },
+    { id: "wochenende", format: "m", tone: "belt", isData: false },
+    { id: "strom99", format: "m", tone: "warn", isData: false },
+    { id: "fuerdich", format: "m", tone: "sunny", isData: false },
   );
 
   const freeList = seriesWithFreeNumbers(data.series, data.norms);
@@ -569,6 +601,9 @@ export function buildTafelnByFormat(
       href: neuHref,
     },
     { id: "ueberstunden", format: "l", tone: "dusk", isData: false },
+    { id: "hohoho", format: "l", tone: "snow", isData: false },
+    { id: "supervisor", format: "l", tone: "notice", isData: false },
+    { id: "aufzug", format: "l", tone: "forbid", isData: false },
   ];
 
   const byFormat: Record<TafelFormat, TafelEntry[]> = { s, m, l };
@@ -877,6 +912,44 @@ export function toLaufbandItem(entry: TafelEntry): LaufbandItem {
         id: entry.id,
         tone: entry.tone,
         text: "Überstunden sind eine Investition in deine Zukunft. Vor allem in unsere.",
+      };
+    case "wochenende":
+      return {
+        id: entry.id,
+        tone: entry.tone,
+        text: "Förderbänder kennen kein Wochenende. Warum verlangst du dann eins?",
+      };
+    case "flxwdns":
+      return {
+        id: entry.id,
+        tone: entry.tone,
+        text: "Heißt es jetzt FlxwDNS oder DNSFlxw? Niemand weiß!",
+      };
+    case "strom99":
+      return {
+        id: entry.id,
+        tone: entry.tone,
+        text: "Kein Strom? Die Ursache ist zu 99 % FlxwDNS.",
+      };
+    case "hohoho":
+      return { id: entry.id, tone: entry.tone, text: "Ho, Ho, Ho" };
+    case "fuerdich":
+      return {
+        id: entry.id,
+        tone: entry.tone,
+        text: "IBSO ist für dich da! Nur solange du arbeitest.",
+      };
+    case "supervisor":
+      return {
+        id: entry.id,
+        tone: entry.tone,
+        text: "Probleme? Wie machen wa's? Bei Fragen den Supervisor wenden.",
+      };
+    case "aufzug":
+      return {
+        id: entry.id,
+        tone: entry.tone,
+        text: "Der Spaceelevator darf nicht zu Vergnügungszwecken verwendet werden.",
       };
   }
 }

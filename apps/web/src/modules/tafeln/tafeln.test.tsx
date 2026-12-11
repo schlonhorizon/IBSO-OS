@@ -323,7 +323,7 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
     }
   });
 
-  it("wechselt S-Plätze auch ohne API-Daten (nur 2 S-Tafeln: lkw und drink) und erhält den 2-s-Versatz nach Wiedereinschalten", () => {
+  it("wechselt S-Plätze auch ohne API-Daten (3 feste S-Tafeln: lkw, drink und flxwdns) und erhält den 2-s-Versatz nach Wiedereinschalten", () => {
     mockMatchMedia({ wide: true, reducedMotion: false });
     const container = document.createElement("div");
     document.body.appendChild(container);
@@ -338,11 +338,11 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
       expect(slotId("left-s")).toBe("lkw");
       expect(slotId("right-s")).toBe("drink");
 
-      // Nach 12 s wechselt left-s auf drink (und flackert), right-s bleibt noch drink.
+      // Nach 12 s wechselt left-s auf flxwdns (und flackert), right-s bleibt noch drink.
       act(() => {
         vi.advanceTimersByTime(12_000);
       });
-      expect(slotId("left-s")).toBe("drink");
+      expect(slotId("left-s")).toBe("flxwdns");
       expect(slotId("right-s")).toBe("drink");
       expect(
         container.querySelector('[data-tafel-slot="left-s"] .tafel__flash'),
@@ -352,7 +352,7 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
       act(() => {
         vi.advanceTimersByTime(2_000);
       });
-      expect(slotId("left-s")).toBe("drink");
+      expect(slotId("left-s")).toBe("flxwdns");
       expect(slotId("right-s")).toBe("lkw");
 
       // Ausschalten, 30 s warten (alle alten Fälligkeiten abgelaufen), wieder einschalten.
@@ -671,7 +671,7 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
     expect(html).toContain('data-tafel-id="beton"');
   });
 
-  it("erfüllt WCAG AA (>= 4,5:1) Textkontrast auf allen 16 Tafel-Varianten und Laufband-Chips", () => {
+  it("erfüllt WCAG AA (>= 4,5:1) Textkontrast auf allen 23 Tafel-Varianten und Laufband-Chips", () => {
     const css = readFileSync(
       resolve(import.meta.dirname, "tafeln.css"),
       "utf8",
@@ -692,6 +692,14 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
     const paperStripeBg = blendToken(
       getHex("--tafel-stripe-dark"),
       getHex("--tafel-bg-paper"),
+    );
+    const formLineBg = blendToken(
+      getHex("--tafel-bg-form-line"),
+      getHex("--tafel-bg-form"),
+    );
+    const sunnyStripeBg = blendToken(
+      getHex("--tafel-pattern-light-strong"),
+      getHex("--tafel-bg-sunny"),
     );
     const dotsSpeckBg = blendToken(
       getHex("--tafel-bg-dots-speck"),
@@ -952,6 +960,72 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
         getHex("--tafel-neon"),
         getHex("--tafel-bg-dusk-top"),
       ],
+      // 17.–23. Gag-Tafeln
+      [
+        "wochenende: Text auf Förderband-Gelb",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-belt"),
+      ],
+      [
+        "flxwdns: Text auf Formularpapier",
+        getHex("--tafel-ink-form"),
+        getHex("--tafel-bg-form"),
+      ],
+      [
+        "flxwdns: Text auf Formularlinie",
+        getHex("--tafel-ink-form"),
+        formLineBg,
+      ],
+      [
+        "flxwdns: Stempel auf Formularpapier",
+        getHex("--tafel-ink-form-stamp"),
+        getHex("--tafel-bg-form"),
+      ],
+      [
+        "strom99: Text auf Warnschild-Gelb",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-warn"),
+      ],
+      [
+        "hohoho: Text auf Nachtblau unten",
+        getHex("--tafel-ink-light"),
+        getHex("--tafel-bg-snow"),
+      ],
+      [
+        "hohoho: Text auf Nachtblau oben",
+        getHex("--tafel-ink-light"),
+        getHex("--tafel-bg-snow-top"),
+      ],
+      [
+        "fuerdich: Text auf Türkis",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-sunny"),
+      ],
+      [
+        "fuerdich: Text auf Türkis-Streifen",
+        getHex("--tafel-ink-dark"),
+        sunnyStripeBg,
+      ],
+      [
+        "supervisor: Text auf Aushang-Grau",
+        getHex("--tafel-ink-notice"),
+        getHex("--tafel-bg-notice"),
+      ],
+      [
+        "supervisor: Kopfzeile",
+        getHex("--tafel-ink-light"),
+        getHex("--tafel-bg-notice-band"),
+      ],
+      [
+        "aufzug: Text auf Weiß",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-forbid"),
+      ],
+      [
+        "aufzug: Verbotsrot auf Weiß",
+        getHex("--tafel-ink-forbid"),
+        getHex("--tafel-bg-forbid"),
+      ],
       // Laufband-Kicker & Einblendung-Titel
       [
         "laufband: Kicker auf Dunkel",
@@ -984,12 +1058,12 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
       expect(file, `Dateiname "${file}"`).not.toMatch(forbiddenPattern);
     }
 
-    // Alle 16 Tafeln + Komponenten ohne Inline-Styles und ohne werbetypische Attribute.
+    // Alle 23 Tafeln + Komponenten ohne Inline-Styles und ohne werbetypische Attribute.
     const catalog = buildTafelnByFormat(FULL_DATA, {
       pickSeriesIndex: () => 0,
     });
     const allEntries = [...catalog.s, ...catalog.m, ...catalog.l];
-    expect(allEntries).toHaveLength(16);
+    expect(allEntries).toHaveLength(23);
 
     const client = new QueryClient();
     const html = renderToStaticMarkup(
@@ -1086,6 +1160,80 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
     expect(desktopMediaIdx).toBeGreaterThan(staticRuleIdx);
     expect(cssClean.slice(desktopMediaIdx, desktopMediaIdx + 140)).toContain(
       "display: none",
+    );
+  });
+
+  it("rendert die sieben Gag-Tafeln mit exaktem Wortlaut, ohne werbetypische Namen und mit Schnee nur über transform/opacity", () => {
+    const catalog = buildTafelnByFormat(EMPTY_TAFEL_DATA);
+    const expected = [
+      [
+        "wochenende",
+        "Förderbänder kennen kein Wochenende. Warum verlangst du dann eins?",
+      ],
+      ["flxwdns", "Heißt es jetzt FlxwDNS oder DNSFlxw? Niemand weiß!"],
+      ["strom99", "Kein Strom? Die Ursache ist zu 99 % FlxwDNS."],
+      ["hohoho", "Ho, Ho, Ho"],
+      ["fuerdich", "IBSO ist für dich da! Nur solange du arbeitest."],
+      [
+        "supervisor",
+        "Probleme? Wie machen wa's? Bei Fragen den Supervisor wenden.",
+      ],
+      [
+        "aufzug",
+        "Der Spaceelevator darf nicht zu Vergnügungszwecken verwendet werden.",
+      ],
+    ] as const;
+    const forbidden =
+      /(?:^|[-_./\s])(ad|ads|advert|advertising|banner|werbung|promo|popup)(?:$|[-_./\s])/i;
+    const all = [...catalog.s, ...catalog.m, ...catalog.l];
+
+    for (const [id, text] of expected) {
+      const entry = all.find((e) => e.id === id);
+      expect(entry, id).toBeDefined();
+      if (!entry) {
+        continue;
+      }
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      const root = createRoot(host);
+      act(() =>
+        root.render(
+          <MemoryRouter>
+            <QueryClientProvider client={new QueryClient()}>
+              <TafelnProvider initialData={EMPTY_TAFEL_DATA} initialEnabled>
+                <TafelCard entry={entry} />
+              </TafelnProvider>
+            </QueryClientProvider>
+          </MemoryRouter>,
+        ),
+      );
+      const card = host.querySelector(`[data-tafel-id="${id}"]`);
+      expect(card, id).not.toBeNull();
+      expect(card?.textContent, id).toContain(text);
+      expect(host.innerHTML, id).not.toMatch(/\sstyle=/i);
+      for (const attr of ["class", "id", "aria-label", "title", "alt"]) {
+        for (const match of host.innerHTML.matchAll(
+          new RegExp(`${attr}="([^"]*)"`, "gi"),
+        )) {
+          expect(match[1] ?? "", `${id} ${attr}`).not.toMatch(forbidden);
+        }
+      }
+      expect(host.innerHTML).not.toMatch(
+        /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u,
+      );
+      act(() => root.unmount());
+      host.remove();
+    }
+
+    expect(catalog.s.find((e) => e.id === "flxwdns")).toBeDefined();
+    const css = readFileSync(
+      resolve(import.meta.dirname, "tafeln.css"),
+      "utf8",
+    );
+    const snowKeyframes = css.match(/@keyframes tafel-snowfall \{[\s\S]*?\n\}/);
+    expect(snowKeyframes?.[0]).toBeDefined();
+    expect(snowKeyframes?.[0]).not.toMatch(
+      /\b(top|left|margin|width|height)\s*:/,
     );
   });
 

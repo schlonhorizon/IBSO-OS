@@ -285,3 +285,59 @@ export function SteelPictogram() {
     </svg>
   );
 }
+
+export function WarnZapPictogram() {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M32 3L63 59H1z" fill="var(--tafel-ink-dark)" />
+      <path d="M32 11L55 53H9z" fill="var(--tafel-bg-warn)" />
+      <path d="M36 20L24 38h8l-3 12 13-20h-8z" fill="var(--tafel-ink-dark)" />
+    </svg>
+  );
+}
+
+export function SunPictogram() {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <g className="tafel__sun-rays" fill="var(--tafel-ink-light)">
+        <path d="M30 1h4v12h-4zM30 51h4v12h-4zM1 30h12v4H1zM51 30h12v4H51z" />
+        <path d="M9.5 6.7l2.8-2.8 8.5 8.5-2.8 2.8zM43.2 40.4l2.8-2.8 8.5 8.5-2.8 2.8zM6.7 54.5l-2.8-2.8 8.5-8.5 2.8 2.8zM40.4 20.8l-2.8-2.8 8.5-8.5 2.8 2.8z" />
+      </g>
+      <circle cx="32" cy="32" r="13" fill="var(--tafel-ink-sunny-core)" />
+    </svg>
+  );
+}
+
+export function ArrowPictogram() {
+  return (
+    <svg viewBox="0 0 80 40" aria-hidden="true">
+      <path d="M0 14h50V2l30 18-30 18V26H0z" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function ForbidElevatorPictogram() {
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <rect
+        x="30"
+        y="24"
+        width="40"
+        height="52"
+        fill="none"
+        stroke="var(--tafel-ink-dark)"
+        strokeWidth="6"
+      />
+      <path d="M50 32l9 11h-18zM50 68l-9-11h18z" fill="var(--tafel-ink-dark)" />
+      <circle
+        cx="50"
+        cy="50"
+        r="43"
+        fill="none"
+        stroke="var(--tafel-ink-forbid)"
+        strokeWidth="9"
+      />
+      <path d="M20 80L80 20" stroke="var(--tafel-ink-forbid)" strokeWidth="9" />
+    </svg>
+  );
+}
