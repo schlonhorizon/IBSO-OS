@@ -118,6 +118,69 @@ test("Hub: Begrüßung, Datumszeile und App-Kacheln auf /, Klick führt zur App"
   ).toBeVisible();
 });
 
+test("Hub: Anlege-Zeile über den Kacheln, gleiche Einträge wie „+ Neu“, gleich hohe Kacheln", async ({
+  page,
+  isMobile,
+}) => {
+  await loginAsGrill(page, isMobile);
+  await page.goto("/");
+
+  const row = page.locator("[data-hub-create]");
+  await expect(row.getByRole("heading", { name: "Neu anlegen" })).toBeVisible();
+  const links = row.getByRole("link");
+  const labels = await links.allTextContents();
+  expect(labels.length).toBeGreaterThan(0);
+  for (const label of labels) {
+    expect(label).toMatch(/^\+ \S/);
+  }
+
+  // Dieselben Einträge in derselben Reihenfolge wie im Menü „+ Neu“.
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: "+ Neu", exact: true })
+    .click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem")).toHaveText(
+    labels.map((label) => label.slice(2).trim()),
+  );
+  await page.keyboard.press("Escape");
+
+  // Sichtbarer Fokus und echte Ziele.
+  await links.first().focus();
+  await expect(links.first()).toBeFocused();
+  await expect(links.first()).toHaveAttribute("href", /^\//);
+
+  // Flache Zeile (h-11) und bündig über der ersten Kachelspalte.
+  const tiles = page.locator("a[data-hub-tile]");
+  const firstLink = await links.first().boundingBox();
+  const firstTile = await tiles.first().boundingBox();
+  expect(firstLink && firstTile).toBeTruthy();
+  if (firstLink && firstTile) {
+    expect(firstLink.height).toBeLessThanOrEqual(48);
+    expect(Math.abs(firstLink.x - firstTile.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(firstLink.width - firstTile.width)).toBeLessThanOrEqual(1);
+    expect(firstLink.y + firstLink.height).toBeLessThanOrEqual(firstTile.y);
+  }
+
+  // Alle Kacheln gleich hoch, Titel ohne Umbruch.
+  for (const width of [1280, 1024, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const heights = await tiles.evaluateAll((nodes) =>
+      nodes.map((node) => Math.round(node.getBoundingClientRect().height)),
+    );
+    expect(new Set(heights).size).toBe(1);
+    const broken = await tiles.evaluateAll(
+      (nodes) =>
+        nodes.filter((node) => {
+          const title = node.querySelector<HTMLElement>("[class*='font-wide']");
+          return !title || title.scrollWidth > title.clientWidth;
+        }).length,
+    );
+    expect(broken).toBe(0);
+  }
+});
+
 test("Hub: Spielstand-Widget und Kachel-Kennzahl passen zum Archiv", async ({
   page,
   isMobile,

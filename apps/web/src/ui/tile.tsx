@@ -62,14 +62,21 @@ export function TileCode({
   );
 }
 
+export interface TileTitleProps extends ComponentPropsWithoutRef<"div"> {
+  /** Lange Wörter dürfen mitten im Wort umbrechen (Standard). Der Hub schaltet das ab. */
+  breakAnywhere?: boolean;
+}
+
 export function TileTitle({
   className,
+  breakAnywhere = true,
   ...props
-}: ComponentPropsWithoutRef<"div">) {
+}: TileTitleProps) {
   return (
     <div
       className={cn(
-        "mt-1 mb-2.5 wrap-anywhere text-[17px] font-extrabold font-wide leading-snug text-tile-ink",
+        "mt-1 mb-2.5 text-[17px] font-extrabold font-wide leading-snug text-tile-ink",
+        breakAnywhere && "wrap-anywhere",
         className,
       )}
       {...props}
