@@ -146,6 +146,16 @@ test("Hub: Anlege-Zeile über den Kacheln, gleiche Einträge wie „+ Neu“, gl
   );
   await page.keyboard.press("Escape");
 
+  // Radix gibt den Fokus in einem eigenen Timer an „+ Neu“ zurück. Erst
+  // abwarten, sonst überschreibt dieser Timer den Fokus, den der Test gleich
+  // selbst setzt (Issue #186).
+  await expect(menu).toBeHidden();
+  await expect(
+    page
+      .getByRole("banner")
+      .getByRole("button", { name: "+ Neu", exact: true }),
+  ).toBeFocused();
+
   // Sichtbarer Fokus und echte Ziele.
   await links.first().focus();
   await expect(links.first()).toBeFocused();

@@ -6,7 +6,11 @@ import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { WebModule } from "../modules";
 import { useCreateIntent } from "./create-intent";
-import { buildCreateEntries, CreateMenu } from "./create-menu";
+import {
+  buildCreateEntries,
+  CreateMenu,
+  keepFocusIfPlaced,
+} from "./create-menu";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -107,6 +111,31 @@ describe("CreateMenu", () => {
       "/werke?neu=1",
       "/feed?neu=1",
     ]);
+  });
+});
+
+describe("keepFocusIfPlaced", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("lässt den Fokus, wenn die Zielseite ihn schon gesetzt hat", () => {
+    const input = document.createElement("textarea");
+    document.body.append(input);
+    input.focus();
+    const event = new Event("focusScope.onUnmountAutoFocus", {
+      cancelable: true,
+    });
+    keepFocusIfPlaced(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("gibt den Fokus an „+ Neu“ zurück, wenn er sonst nirgends liegt", () => {
+    const event = new Event("focusScope.onUnmountAutoFocus", {
+      cancelable: true,
+    });
+    keepFocusIfPlaced(event);
+    expect(event.defaultPrevented).toBe(false);
   });
 });
 
