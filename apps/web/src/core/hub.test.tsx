@@ -292,7 +292,7 @@ describe("Hub", () => {
     const side = container.querySelector("[data-hub-side]");
     expect(side?.querySelector('[data-hub-widget="feed"]')).not.toBeNull();
     expect(side?.querySelector('[data-hub-widget="alpha"]')).toBeNull();
-    const apps = container.querySelector("#hub-apps")?.parentElement;
+    const apps = container.querySelector("section[data-hub-tiles]");
     expect(apps?.parentElement).toBe(side?.parentElement);
     expect(apps?.parentElement?.className).toContain("lg:grid-cols-");
     // Das Raster „Meldungen der Apps“ enthält nur das normale Widget.
@@ -415,5 +415,119 @@ describe("Hub", () => {
 
     expect(container.textContent).not.toContain("Meldungen der Apps");
     expect(container.querySelectorAll("a[data-hub-tile]")).toHaveLength(1);
+  });
+
+  it("richtet Kacheln nach der Breite des Kachelbereichs aus, nicht nach dem Fenster", () => {
+    render(createModules());
+
+    const area = container.querySelector("[data-hub-tiles]");
+    expect(area?.className).toContain("@container");
+    const grid = container.querySelector("a[data-hub-tile]")?.parentElement;
+    expect(grid?.className).toContain("grid-cols-2");
+    expect(grid?.className).toContain("@[36.5rem]:grid-cols-3");
+    expect(grid?.className).toContain("@[49rem]:grid-cols-4");
+    expect(grid?.className).not.toMatch(/(^|\s)(sm|md|lg|xl):grid-cols/);
+  });
+
+  it("gibt jeder Kachel dieselbe Struktur, auch ohne Kennzahl, und bricht Titel nicht im Wort", () => {
+    render(createModules());
+
+    const withMetric = container.querySelector('a[data-hub-tile="alpha"]');
+    const withoutMetric = container.querySelector('a[data-hub-tile="beta"]');
+    const shape = (tile: Element | null) =>
+      tile
+        ?.querySelector("span")
+        ?.children[0]?.hasAttribute("data-hub-tile-icon")
+        ? Array.from(tile.querySelectorAll("span[class], div")).map(
+            (node) => node.tagName + node.className,
+          )
+        : null;
+    // Gleiche Knoten und Klassen: Symbol, Titel und Kennzahl-Platz sind immer da.
+    expect(shape(withoutMetric)).toEqual(shape(withMetric));
+    for (const tile of [withMetric, withoutMetric]) {
+      const title = tile?.querySelector("div[class*='font-wide']");
+      expect(title?.className).toContain("whitespace-nowrap");
+      expect(title?.className).not.toContain("wrap-anywhere");
+    }
+    // Reihenfolge: Symbol, dann Titel, dann Kennzahl.
+    const parts = Array.from(
+      withMetric?.querySelectorAll("[data-hub-tile-icon], div") ?? [],
+    ).map((node) => node.textContent);
+    expect(parts[0]).toBe("");
+    expect(parts[1]).toBe("Alpha");
+    expect(parts[2]).toBe("4 in Betrieb");
+    expect(withoutMetric?.textContent).toBe("Beta");
+  });
+
+  it("schneidet eine zu lange Kennzahl einzeilig ab und legt den vollen Text in title", () => {
+    render(createModules());
+
+    const line = container.querySelector(
+      'a[data-hub-tile="alpha"] span.truncate',
+    );
+    expect(line?.getAttribute("title")).toBe("4 in Betrieb");
+    expect(
+      container
+        .querySelector('a[data-hub-tile="beta"] span.truncate')
+        ?.hasAttribute("title"),
+    ).toBe(false);
+  });
+
+  describe("Anlege-Zeile", () => {
+    const createModulesWithEntries = () => [
+      mod("alpha", "Alpha", {
+        nav: { label: "Alpha", order: 1 },
+        create: [
+          { label: "Neuer Plan", to: "/alpha/neu", order: 20 },
+          { label: "Neue Norm", to: "/alpha/norm", order: 10 },
+        ],
+      }),
+      mod("beta", "Beta", {
+        nav: { label: "Beta", order: 2 },
+        create: [{ label: "Neues Werk", to: "/beta/neu", order: 15 }],
+      }),
+    ];
+
+    it("zeigt unter „Neu anlegen“ je Menüeintrag einen echten Link mit „+“, in Menü-Reihenfolge", () => {
+      render(createModulesWithEntries());
+
+      const row = container.querySelector("[data-hub-create]");
+      expect(row?.querySelector("h2")?.textContent).toBe("Neu anlegen");
+      const links = Array.from(
+        row?.querySelectorAll<HTMLAnchorElement>("a") ?? [],
+      );
+      expect(links.map((link) => link.textContent)).toEqual([
+        "+ Neue Norm",
+        "+ Neues Werk",
+        "+ Neuer Plan",
+      ]);
+      expect(links.map((link) => link.getAttribute("href"))).toEqual([
+        "/alpha/norm",
+        "/beta/neu",
+        "/alpha/neu",
+      ]);
+      expect(links[0]?.className).toContain("h-11");
+    });
+
+    it("liegt im selben Raster wie die Kacheln, direkt davor", () => {
+      render(createModulesWithEntries());
+
+      const area = container.querySelector("[data-hub-tiles]");
+      const grids = Array.from(
+        area?.querySelectorAll("[class*='grid-cols-2']") ?? [],
+      );
+      expect(grids).toHaveLength(2);
+      expect(grids[0]?.className).toBe(grids[1]?.className);
+      expect(grids[0]?.compareDocumentPosition(grids[1])).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+
+    it("entfällt samt Überschrift, wenn kein Modul Einträge meldet", () => {
+      render(createModules());
+
+      expect(container.querySelector("[data-hub-create]")).toBeNull();
+      expect(container.textContent).not.toContain("Neu anlegen");
+    });
   });
 });

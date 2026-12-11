@@ -4,12 +4,15 @@ import {
   type ComponentType,
   type ReactNode,
   Suspense,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { Link } from "react-router";
 import { modules as registeredModules, type WebModule } from "../modules";
 import {
+  cn,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -19,6 +22,7 @@ import {
 } from "../ui";
 import { fetchSession } from "./api";
 import { sessionQueryKey } from "./auth/gate";
+import { buildCreateEntries, createMenuTriggerClass } from "./create-menu";
 import { ErrorBoundary } from "./error-boundary";
 import { greetingFor } from "./greeting";
 import { buildNavEntries } from "./shell";
@@ -207,26 +211,113 @@ function TileMetricFrame({ metric: Metric }: { metric: ComponentType }) {
   );
 }
 
+/**
+ * Das Raster für Anlege-Zeile und Kacheln. Die Spaltenzahl folgt der Breite
+ * des Kachelbereichs (Container Query auf `hub-tiles`), nicht dem Fenster:
+ * vier Spalten, sobald jede Kachel „Werksregister“ einzeilig fasst (11,5 rem),
+ * sonst drei, sonst zwei. Breite = n × 11,5 rem + (n − 1) × Abstand (1 rem).
+ * Unter 24 rem (zwei Spalten, schmaler als eine volle Kachel) schrumpfen
+ * Schrift und Innenabstand der Kachel, damit der Titel nicht umbricht.
+ */
+const hubGridClass =
+  "m-0 grid grid-cols-2 gap-[var(--space-2)] @[36.5rem]:grid-cols-3 @[49rem]:grid-cols-4";
+
+/** Kennzahl in einer Zeile; bei Platzmangel Auslassung und `title` mit dem vollen Text. */
+function TileMetricLine({ metric }: { metric?: ComponentType }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) {
+      return;
+    }
+    const sync = () => {
+      const text = node.textContent?.trim() ?? "";
+      if (text) {
+        node.title = text;
+      } else {
+        node.removeAttribute("title");
+      }
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(node, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <TileMeta className="mt-0.5 block h-4 justify-start font-mono leading-4">
+      <span ref={ref} className="block truncate">
+        {metric && <TileMetricFrame metric={metric} />}
+      </span>
+    </TileMeta>
+  );
+}
+
 function HubTile({ tile }: { tile: HubTileData }) {
   const Icon = tile.icon;
   return (
-    <Tile asChild>
+    <Tile
+      asChild
+      className="h-full @max-[24rem]:pr-3 @max-[24rem]:pl-5 @max-[20rem]:pr-2 @max-[20rem]:pl-4"
+    >
       <Link to={tile.to} data-hub-tile={tile.moduleId}>
-        <span className="flex items-center gap-3">
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center border-[length:var(--border-mid)] border-line bg-surface-2 text-accent">
+        <span className="flex flex-col items-start gap-2">
+          <span
+            data-hub-tile-icon=""
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center border-[length:var(--border-mid)] border-line bg-surface-2 text-accent"
+          >
             <Icon className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
           </span>
-          <span className="block min-w-0">
-            <TileTitle className="mb-0 text-base">{tile.title}</TileTitle>
-            {tile.metric && (
-              <TileMeta className="mt-0.5 justify-start font-mono">
-                <TileMetricFrame metric={tile.metric} />
-              </TileMeta>
-            )}
+          <span className="block w-full min-w-0">
+            <TileTitle
+              breakAnywhere={false}
+              className="mb-0 whitespace-nowrap text-base @max-[24rem]:text-sm @max-[20rem]:text-xs"
+            >
+              {tile.title}
+            </TileTitle>
+            <TileMetricLine metric={tile.metric} />
           </span>
         </span>
       </Link>
     </Tile>
+  );
+}
+
+/** Flache Zeile mit den Anlege-Aktionen, dieselben Einträge wie im Menü „+ Neu“. */
+function HubCreateRow({ modules }: { modules: readonly WebModule[] }) {
+  const entries = useMemo(() => buildCreateEntries(modules), [modules]);
+  if (entries.length === 0) {
+    return null;
+  }
+  return (
+    <div data-hub-create="" className="space-y-3">
+      <h2
+        id="hub-create"
+        className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-fg-faint"
+      >
+        Neu anlegen
+      </h2>
+      <ul aria-labelledby="hub-create" className={hubGridClass}>
+        {entries.map((entry) => (
+          <li key={entry.key} className="min-w-0 list-none">
+            <Link
+              to={entry.to}
+              data-hub-create-link=""
+              title={`+ ${entry.label}`}
+              className={cn(
+                createMenuTriggerClass,
+                "w-full min-w-0 justify-start overflow-hidden",
+              )}
+            >
+              <span className="truncate">+ {entry.label}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -272,25 +363,32 @@ export function Hub({ modules = registeredModules, now }: HubProps) {
             : undefined
         }
       >
-        <section aria-labelledby="hub-apps" className="min-w-0 space-y-3">
-          <h2
-            id="hub-apps"
-            className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-fg-faint"
-          >
-            Apps
-          </h2>
-          {tiles.length > 0 ? (
-            <div className="grid grid-cols-2 gap-[var(--space-2)] sm:grid-cols-3 xl:grid-cols-4">
-              {tiles.map((tile) => (
-                <HubTile key={tile.moduleId} tile={tile} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              title="Noch keine Apps eingehängt"
-              description="Module erscheinen hier, sobald sie sich mit einem Navigationseintrag in der Shell anmelden."
-            />
-          )}
+        <section
+          aria-labelledby="hub-apps"
+          data-hub-tiles=""
+          className="@container min-w-0 space-y-6"
+        >
+          <HubCreateRow modules={modules} />
+          <div className="space-y-3">
+            <h2
+              id="hub-apps"
+              className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-fg-faint"
+            >
+              Apps
+            </h2>
+            {tiles.length > 0 ? (
+              <div className={hubGridClass}>
+                {tiles.map((tile) => (
+                  <HubTile key={tile.moduleId} tile={tile} />
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                title="Noch keine Apps eingehängt"
+                description="Module erscheinen hier, sobald sie sich mit einem Navigationseintrag in der Shell anmelden."
+              />
+            )}
+          </div>
         </section>
 
         {sideWidgets.length > 0 && (
