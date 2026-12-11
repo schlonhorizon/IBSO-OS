@@ -200,3 +200,73 @@ describe("Inbetriebnahme eines Werks", () => {
     expect((await balance(tom, "tom")).balance).toBe(coinRules.reward.werk);
   });
 });
+
+describe("Route der letzten Inbetriebnahmen", () => {
+  type Entry = {
+    werkId: number;
+    werkName: string;
+    employeeName: string;
+    at: string;
+  };
+
+  async function recent(session: Session) {
+    const response = await session.request("/api/werke/inbetriebnahmen");
+    expect(response.status).toBe(200);
+    return (await response.json()) as Entry[];
+  }
+
+  async function commission(session: Session, responsibleId: number | null) {
+    const created = await session.request(
+      "/api/werke",
+      send("POST", { name: "Beton", responsibleId }),
+    );
+    const werk = (await created.json()) as { id: number };
+    await setStatus(session, werk.id, "in_betrieb", { responsibleId });
+    return werk.id;
+  }
+
+  it("ist ohne Inbetriebnahme leer", async () => {
+    const tom = await login("tom");
+    expect(await recent(tom)).toEqual([]);
+  });
+
+  it("liefert Werk, Verantwortlichen und den Zeitpunkt des Ereignisses", async () => {
+    const tom = await login("tom");
+    const grill = await login("grill");
+    const id = await commission(tom, grill.profile.id);
+    const [event] = commissionedEvents();
+    const [entry] = await recent(tom);
+    expect(entry).toEqual({
+      werkId: id,
+      werkName: "Beton",
+      employeeName: grill.profile.name,
+      at: event?.createdAt,
+    });
+  });
+
+  it("nimmt ohne Verantwortlichen den Auslöser", async () => {
+    const tom = await login("tom");
+    await commission(tom, null);
+    expect((await recent(tom))[0]?.employeeName).toBe(tom.profile.name);
+  });
+
+  it("richtet sich nach dem Ereignis, nicht nach updatedAt, und läuft nach 48 Stunden ab", async () => {
+    const tom = await login("tom");
+    const id = await commission(tom, tom.profile.id);
+    const old = new Date(Date.now() - 49 * 3_600_000).toISOString();
+    database.db.update(events).set({ createdAt: old }).run();
+    // Eine Bearbeitung ändert updatedAt, bringt die Inbetriebnahme aber nicht zurück.
+    await setStatus(tom, id, "in_betrieb", { responsibleId: tom.profile.id });
+    expect(await recent(tom)).toEqual([]);
+    const recentStamp = new Date(Date.now() - 47 * 3_600_000).toISOString();
+    database.db.update(events).set({ createdAt: recentStamp }).run();
+    expect(await recent(tom)).toHaveLength(1);
+  });
+
+  it("lässt archivierte oder nicht mehr laufende Werke weg", async () => {
+    const tom = await login("tom");
+    const id = await commission(tom, tom.profile.id);
+    await setStatus(tom, id, "stillgelegt", { responsibleId: tom.profile.id });
+    expect(await recent(tom)).toEqual([]);
+  });
+});

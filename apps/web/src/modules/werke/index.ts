@@ -3,6 +3,7 @@ import { createElement, lazy, Suspense } from "react";
 import type { WebModule } from "../../modules";
 import { LoadingState } from "../../ui";
 import { WerkeHubWidget, WerkeTileMetric } from "./hub";
+import { WerkeTafelProvider } from "./info-tafeln";
 import { WerkeListPage } from "./list-page";
 
 // Die Detailseite bringt die Spieldaten für die Produktwahl mit und lädt
@@ -29,6 +30,7 @@ export const manifest: WebModule = {
     widgetOrder: 30,
     tileMetric: WerkeTileMetric,
   },
+  shell: { Provider: WerkeTafelProvider },
   routes: [
     { path: "/werke", element: createElement(WerkeListPage) },
     {

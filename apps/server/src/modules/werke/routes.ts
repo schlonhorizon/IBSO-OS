@@ -29,6 +29,7 @@ import {
 import {
   createWerk,
   getWerk,
+  listRecentCommissionings,
   listWerke,
   readImage,
   setArchived,
@@ -91,6 +92,9 @@ function announceCommissioning(
   });
 }
 
+/** So lange zeigt die Daten-Tafel „Neu in Betrieb“ eine Inbetriebnahme. */
+const COMMISSIONING_WINDOW_HOURS = 48;
+
 function parseId(c: Context<AppEnv>) {
   const raw = c.req.param("id") ?? "";
   const id = /^\d{1,9}$/.test(raw) ? Number(raw) : 0;
@@ -143,6 +147,9 @@ export const router = new Hono<AppEnv>()
       c.json(
         getCapacity(c.var.db, c.req.valid("query").includePlanned === "true"),
       ),
+  )
+  .get("/inbetriebnahmen", (c) =>
+    c.json(listRecentCommissionings(c.var.db, COMMISSIONING_WINDOW_HOURS)),
   )
   .get("/:id", (c) => {
     try {
