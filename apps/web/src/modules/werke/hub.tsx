@@ -7,12 +7,10 @@ import {
   cn,
   ErrorState,
   LoadingState,
-  Panel,
-  PanelHeader,
-  PanelTitle,
   StatGrid,
   StatItem,
 } from "../../ui";
+import { WidgetPanel } from "../../ui/panel";
 import { useCapacityQuery, useWerkeQuery } from "./api";
 import { amount, StatusBadge } from "./capacity-view";
 
@@ -172,20 +170,16 @@ export function WerkeHubWidget() {
     [capacity.data],
   );
   return (
-    <Panel>
-      <PanelHeader>
-        <div className="flex items-center gap-2">
-          <Factory
-            className="h-5 w-5 text-accent"
-            strokeWidth={2.25}
-            aria-hidden="true"
-          />
-          <PanelTitle>Werksregister</PanelTitle>
-        </div>
-        {summary && summary.problems.length > 0 && (
+    <WidgetPanel
+      icon={Factory}
+      title="Werksregister"
+      badge={
+        summary &&
+        summary.problems.length > 0 && (
           <Badge variant="withdrawn">{summary.problems.length} Meldungen</Badge>
-        )}
-      </PanelHeader>
+        )
+      }
+    >
       <div className="space-y-4">
         {capacity.isPending ? (
           <LoadingState label="Kapazität wird berechnet …" />
@@ -205,6 +199,6 @@ export function WerkeHubWidget() {
           Zur Kapazitätsansicht
         </Link>
       </div>
-    </Panel>
+    </WidgetPanel>
   );
 }

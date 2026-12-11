@@ -598,3 +598,165 @@ test("Normtafel: ?hauptgruppe=neu öffnet den Dialog und verschwindet aus der Ad
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page).toHaveURL(/\/normen$/);
 });
+
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** Rechtecke der Elemente in Seitenkoordinaten (unabhängig vom Scrollen). */
+async function measureBoxes(page: Page, selector: string): Promise<Box[]> {
+  return page.locator(selector).evaluateAll((nodes) =>
+    nodes
+      .map((node) => node.getBoundingClientRect())
+      .filter((rect) => rect.width > 0)
+      .map((rect) => ({
+        left: rect.left + window.scrollX,
+        right: rect.right + window.scrollX,
+        top: rect.top + window.scrollY,
+        bottom: rect.bottom + window.scrollY,
+      })),
+  );
+}
+
+async function tokenPx(page: Page, name: string): Promise<number> {
+  return page.evaluate(
+    (token) =>
+      Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue(token),
+      ),
+    name,
+  );
+}
+
+/** Gruppiert Werte, die höchstens 1 px auseinanderliegen. */
+function cluster(values: number[]): number[] {
+  const sorted = [...values].sort((a, b) => a - b);
+  const groups: number[] = [];
+  for (const value of sorted) {
+    if (groups.length === 0 || value - (groups.at(-1) ?? 0) > 1) {
+      groups.push(value);
+    }
+  }
+  return groups;
+}
+
+/** Prüft Spaltenkanten sowie waagerechte und senkrechte Lücken eines Rasters. */
+function expectGrid(boxes: Box[], gap: number, maxColumns: number) {
+  expect(boxes.length).toBeGreaterThan(1);
+  const lefts = cluster(boxes.map((box) => box.left));
+  const rights = cluster(boxes.map((box) => box.right));
+  expect(lefts.length).toBeLessThanOrEqual(maxColumns);
+  expect(rights.length).toBeLessThanOrEqual(maxColumns);
+  const rows: Box[][] = [];
+  for (const box of [...boxes].sort((a, b) => a.top - b.top)) {
+    const row = rows.find(
+      (entry) => Math.abs((entry[0]?.top ?? 0) - box.top) <= 1,
+    );
+    if (row) {
+      row.push(box);
+    } else {
+      rows.push([box]);
+    }
+  }
+  for (const row of rows) {
+    const sorted = [...row].sort((a, b) => a.left - b.left);
+    for (const [index, box] of sorted.entries()) {
+      const next = sorted[index + 1];
+      if (next) {
+        expect(Math.abs(next.left - box.right - gap)).toBeLessThanOrEqual(1);
+      }
+    }
+  }
+  for (const [index, row] of rows.entries()) {
+    const next = rows[index + 1];
+    if (next) {
+      const bottom = Math.max(...row.map((box) => box.bottom));
+      const top = Math.min(...next.map((box) => box.top));
+      expect(Math.abs(top - bottom - gap)).toBeLessThanOrEqual(1);
+    }
+  }
+}
+
+test("Hub: Karten und Kacheln fluchten in Spalten, gleiche Lücken, gleicher Innenabstand, Hover ohne Sprung", async ({
+  page,
+  isMobile,
+}) => {
+  await loginAsGrill(page, isMobile);
+  await page.goto("/");
+  await expect(page.locator("[data-hub-card]").first()).toBeVisible();
+  const space2 = await tokenPx(page, "--space-2");
+  const space3 = await tokenPx(page, "--space-3");
+  const width = page.viewportSize()?.width ?? 0;
+
+  // Rasterzellen in „Meldungen der Apps“: Spalten (zwei ab md, sonst eine) und Lücken.
+  const cells = 'section[aria-labelledby="hub-widgets"] [data-hub-widget]';
+  await expect(page.locator(cells)).not.toHaveCount(0);
+  const cellBoxes = await measureBoxes(page, cells);
+  const columns = width >= 768 ? 2 : 1;
+  expectGrid(cellBoxes, space3, columns);
+  if (columns === 2) {
+    // Mindestens eine Reihe mit zwei Zellen, sonst prüft der Test die Lücke nicht.
+    expect(
+      cellBoxes.some((box) =>
+        cellBoxes.some(
+          (other) => other !== box && Math.abs(other.top - box.top) <= 1,
+        ),
+      ),
+    ).toBe(true);
+  }
+  // Die Karten liegen in den Zellen und decken deren Spalten ab. Zwei Karten in
+  // einer Zelle (Spielstand) fluchten mit den Spalten der Karten darüber.
+  const cardBoxes = await measureBoxes(
+    page,
+    'section[aria-labelledby="hub-widgets"] [data-hub-card]',
+  );
+  const lefts = cluster(cellBoxes.map((box) => box.left));
+  const rights = cluster(cellBoxes.map((box) => box.right));
+  for (const card of cardBoxes) {
+    expect(lefts.some((left) => Math.abs(left - card.left) <= 1)).toBe(true);
+    expect(rights.some((right) => Math.abs(right - card.right) <= 1)).toBe(
+      true,
+    );
+  }
+
+  // App-Kacheln und Anlege-Zeile: Lücke aus der Abstandsskala.
+  expectGrid(await measureBoxes(page, "a[data-hub-tile]"), space2, 4);
+  expectGrid(await measureBoxes(page, "a[data-hub-create-link]"), space2, 4);
+
+  // Innenabstand: Rand der Karte bis Symbol und Titel ist bei allen Karten gleich.
+  const paddings = await page.locator("[data-hub-card]").evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const rect = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      const title = node.querySelector("h2");
+      const row = title?.parentElement?.getBoundingClientRect();
+      return {
+        left:
+          (row?.left ?? 0) -
+          rect.left -
+          Number.parseFloat(style.borderLeftWidth),
+        top:
+          (row?.top ?? 0) - rect.top - Number.parseFloat(style.borderTopWidth),
+      };
+    }),
+  );
+  expect(paddings.length).toBeGreaterThanOrEqual(4);
+  for (const padding of paddings) {
+    expect(
+      Math.abs(padding.left - (paddings[0]?.left ?? 0)),
+    ).toBeLessThanOrEqual(1);
+    expect(Math.abs(padding.top - (paddings[0]?.top ?? 0))).toBeLessThanOrEqual(
+      1,
+    );
+  }
+
+  // Hover: nichts springt.
+  const before = await measureBoxes(page, "[data-hub-card], a[data-hub-tile]");
+  await page.locator("[data-hub-card]").first().hover();
+  await page.locator("a[data-hub-tile]").first().hover();
+  const after = await measureBoxes(page, "[data-hub-card], a[data-hub-tile]");
+  expect(after).toEqual(before);
+});

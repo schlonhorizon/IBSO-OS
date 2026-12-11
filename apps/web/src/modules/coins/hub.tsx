@@ -10,12 +10,10 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Panel,
-  PanelHeader,
-  PanelTitle,
   StatGrid,
   StatItem,
 } from "../../ui";
+import { WidgetPanel } from "../../ui/panel";
 import { coinKeys, fetchAccount, fetchBoard, noticePollMs } from "./api";
 import { sortRanking } from "./board";
 
@@ -55,19 +53,12 @@ export function CoinsHubWidget() {
   );
 
   return (
-    <Panel accent="orange" className="h-full p-4 sm:p-6">
-      <PanelHeader>
-        <div className="flex items-center gap-2">
-          <Trophy
-            className="h-5 w-5 text-accent"
-            strokeWidth={2.25}
-            aria-hidden="true"
-          />
-          <PanelTitle>Münzstelle</PanelTitle>
-        </div>
-        <Badge variant="accent">Live-Daten-Tafel</Badge>
-      </PanelHeader>
-
+    <WidgetPanel
+      accent="orange"
+      icon={Trophy}
+      title="Münzstelle"
+      badge={<Badge variant="accent">Live-Daten-Tafel</Badge>}
+    >
       <div className="space-y-4">
         {account.isError ? (
           <ErrorState
@@ -162,6 +153,6 @@ export function CoinsHubWidget() {
           </Button>
         </div>
       </div>
-    </Panel>
+    </WidgetPanel>
   );
 }
