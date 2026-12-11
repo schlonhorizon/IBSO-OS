@@ -112,14 +112,14 @@ describe("Tafeln-Katalog & Daten-Tafeln", () => {
     const catalog = buildTafelnByFormat(EMPTY_TAFEL_DATA, { now: SAMPLE_DATE });
     const ids = [...catalog.s, ...catalog.m, ...catalog.l].map((t) => t.id);
 
-    expect(ids).toHaveLength(12);
+    expect(ids).toHaveLength(19);
     expect(ids).not.toContain("fresh");
     expect(ids).not.toContain("emptygroup");
     expect(ids).not.toContain("mdm");
     expect(ids).not.toContain("frei");
   });
 
-  it("liefert alle 16 Tafeln der alten Seite bei vollständigen Daten", () => {
+  it("liefert alle 23 Tafeln bei vollständigen Daten", () => {
     const catalog = buildTafelnByFormat(SAMPLE_DATA, {
       now: SAMPLE_DATE,
       pickSeriesIndex: () => 0,
@@ -127,10 +127,45 @@ describe("Tafeln-Katalog & Daten-Tafeln", () => {
     });
     const ids = [...catalog.s, ...catalog.m, ...catalog.l].map((t) => t.id);
 
-    expect(catalog.s).toHaveLength(4);
-    expect(catalog.m).toHaveLength(6);
-    expect(catalog.l).toHaveLength(6);
+    expect(catalog.s).toHaveLength(5);
+    expect(catalog.m).toHaveLength(9);
+    expect(catalog.l).toHaveLength(9);
     expect(new Set(ids)).toEqual(new Set(ALL_TAFEL_IDS));
+  });
+
+  it("führt die sieben Gag-Tafeln mit festem Format, Wortlaut und ohne Daten", () => {
+    const catalog = buildTafelnByFormat(EMPTY_TAFEL_DATA, { now: SAMPLE_DATE });
+    const expected = [
+      [
+        "wochenende",
+        "m",
+        "Förderbänder kennen kein Wochenende. Warum verlangst du dann eins?",
+      ],
+      ["flxwdns", "s", "Heißt es jetzt FlxwDNS oder DNSFlxw? Niemand weiß!"],
+      ["strom99", "m", "Kein Strom? Die Ursache ist zu 99 % FlxwDNS."],
+      ["hohoho", "l", "Ho, Ho, Ho"],
+      ["fuerdich", "m", "IBSO ist für dich da! Nur solange du arbeitest."],
+      [
+        "supervisor",
+        "l",
+        "Probleme? Wie machen wa's? Bei Fragen den Supervisor wenden.",
+      ],
+      [
+        "aufzug",
+        "l",
+        "Der Spaceelevator darf nicht zu Vergnügungszwecken verwendet werden.",
+      ],
+    ] as const;
+    const items = buildLaufbandItems(catalog);
+
+    for (const [id, format, text] of expected) {
+      expect(ALL_TAFEL_IDS).toContain(id);
+      const entry = catalog[format].find((e) => e.id === id);
+      expect(entry, id).toBeDefined();
+      expect(entry?.format).toBe(format);
+      expect(entry?.isData).toBe(false);
+      expect(items.find((item) => item.id === id)?.text).toBe(text);
+    }
   });
 
   it("ermittelt neueste Norm, Mitarbeiter des Monats, freie Nummern und leere Hauptgruppe", () => {
@@ -269,32 +304,30 @@ describe("Tafeln-Katalog & Daten-Tafeln", () => {
 
   it("verhindert doppelte Tafeln bei Startplatzierung und wechselt trotzdem bei genau 2 S-Tafeln", () => {
     const catalog = buildTafelnByFormat(EMPTY_TAFEL_DATA);
-    expect(catalog.s.map((t) => t.id)).toEqual(["lkw", "drink"]);
+    expect(catalog.s.map((t) => t.id)).toEqual(["lkw", "drink", "flxwdns"]);
+
+    // Die Zwei-Tafeln-Rotation bleibt ein Sonderfall: eine Liste mit genau 2 Einträgen.
+    const pair = catalog.s.slice(0, 2);
 
     // Erstplatzierung ohne aktuelle Tafel vermeidet den Partner.
-    const chosen = selectTafelForSlot(catalog.s, 0, "lkw");
+    const chosen = selectTafelForSlot(pair, 0, "lkw");
     expect(chosen?.id).toBe("drink");
 
     // Rotation mit genau 2 S-Tafeln: Partnerprüfung darf den Wechsel nicht einfrieren.
-    let leftId = selectTafelForSlot(catalog.s, 0, null)?.id ?? null;
-    let rightId = selectTafelForSlot(catalog.s, 1, leftId)?.id ?? null;
+    let leftId = selectTafelForSlot(pair, 0, null)?.id ?? null;
+    let rightId = selectTafelForSlot(pair, 1, leftId)?.id ?? null;
     expect([leftId, rightId]).toEqual(["lkw", "drink"]);
 
     let leftStep = 0;
     let rightStep = 1;
     for (let round = 0; round < 3; round++) {
       leftStep += 1;
-      const nextLeft = selectTafelForSlot(catalog.s, leftStep, rightId, leftId);
+      const nextLeft = selectTafelForSlot(pair, leftStep, rightId, leftId);
       expect(nextLeft?.id).not.toBe(leftId);
       leftId = nextLeft?.id ?? null;
 
       rightStep += 1;
-      const nextRight = selectTafelForSlot(
-        catalog.s,
-        rightStep,
-        leftId,
-        rightId,
-      );
+      const nextRight = selectTafelForSlot(pair, rightStep, leftId, rightId);
       expect(nextRight?.id).not.toBe(rightId);
       rightId = nextRight?.id ?? null;
 

@@ -5,20 +5,38 @@ import { cn } from "../../../ui";
 import { resolveTafelEntryOrFallback, type TafelEntry } from "../catalog";
 import {
   AlertPictogram,
+  ArrowPictogram,
   BeltPictogram,
   ClockPictogram,
   CubePictogram,
+  ForbidElevatorPictogram,
   HollyPictogram,
   JugPictogram,
   RadiationPictogram,
   StampPictogram,
   StarPictogram,
   SteelPictogram,
+  SunPictogram,
   ThumbPictogram,
   TruckPictogram,
+  WarnZapPictogram,
 } from "../icons";
 import { useTafeln } from "../state";
 import { renderCustomTafelContent } from "./tafel-preview";
+
+const SNOWFLAKES = [
+  "f1",
+  "f2",
+  "f3",
+  "f4",
+  "f5",
+  "f6",
+  "f7",
+  "f8",
+  "f9",
+  "f10",
+];
+const GLITTER = ["g1", "g2", "g3", "g4", "g5"];
 
 export interface TafelCardProps {
   entry: TafelEntry;
@@ -360,6 +378,112 @@ function renderInnerContent(entry: TafelEntry): {
               Überstunden sind eine Investition in deine Zukunft.
             </p>
             <p className="tafel__txt tafel__txt--neon">Vor allem in unsere.</p>
+          </>
+        ),
+      };
+    case "wochenende":
+      return {
+        className: "tafel tafel--belt tafel--col tafel--center",
+        body: (
+          <>
+            <span className="tafel__belt" aria-hidden="true" />
+            <p className="tafel__txt tafel__txt--belt">
+              Förderbänder kennen kein Wochenende. Warum verlangst du dann eins?
+            </p>
+            <span className="tafel__belt" aria-hidden="true" />
+          </>
+        ),
+      };
+    case "flxwdns":
+      return {
+        className: "tafel tafel--form tafel--stack",
+        body: (
+          <>
+            <p className="tafel__txt tafel__txt--form">
+              Heißt es jetzt FlxwDNS oder DNSFlxw? Niemand weiß!
+            </p>
+            <span className="tafel__formstamp">UNGEKLÄRT</span>
+          </>
+        ),
+      };
+    case "strom99":
+      return {
+        className: "tafel tafel--warn tafel--col tafel--center",
+        body: (
+          <>
+            <span className="tafel__icon tafel__icon--zap">
+              <WarnZapPictogram />
+            </span>
+            <p className="tafel__txt tafel__txt--20">
+              Kein Strom? Die Ursache ist zu 99 % FlxwDNS.
+            </p>
+          </>
+        ),
+      };
+    case "hohoho":
+      return {
+        className: "tafel tafel--snow tafel--col tafel--center",
+        body: (
+          <>
+            <img
+              className="tafel__photo"
+              src="/team/rudolf.jpg"
+              alt="Schneemann mit Schal"
+            />
+            <p className="tafel__txt tafel__txt--ho">Ho, Ho, Ho</p>
+            <span className="tafel__snow" aria-hidden="true">
+              {SNOWFLAKES.map((id) => (
+                <span key={id} className="tafel__flake" />
+              ))}
+              {GLITTER.map((id) => (
+                <span key={id} className="tafel__glitter" />
+              ))}
+            </span>
+          </>
+        ),
+      };
+    case "fuerdich":
+      return {
+        className: "tafel tafel--sunny tafel--row",
+        body: (
+          <>
+            <span className="tafel__icon tafel__icon--sun">
+              <SunPictogram />
+            </span>
+            <p className="tafel__txt tafel__txt--20">
+              IBSO ist für dich da!{" "}
+              <small className="tafel__fine">Nur solange du arbeitest.</small>
+            </p>
+          </>
+        ),
+      };
+    case "supervisor":
+      return {
+        className: "tafel tafel--notice tafel--col",
+        body: (
+          <>
+            <span className="tafel__notice-head">Aushang</span>
+            <p className="tafel__txt tafel__txt--notice">
+              Probleme? Wie machen wa&apos;s? Bei Fragen den Supervisor wenden.
+            </p>
+            <span className="tafel__icon tafel__icon--arrow">
+              <ArrowPictogram />
+            </span>
+          </>
+        ),
+      };
+    case "aufzug":
+      return {
+        className: "tafel tafel--forbid tafel--col tafel--center",
+        body: (
+          <>
+            <span className="tafel__icon tafel__icon--forbid">
+              <ForbidElevatorPictogram />
+            </span>
+            <p className="tafel__txt tafel__txt--forbid">
+              Der Spaceelevator darf nicht zu Vergnügungszwecken verwendet
+              werden.
+            </p>
           </>
         ),
       };

@@ -36,6 +36,13 @@
   --tafel-ink-stamp: #155c33;
   --tafel-ink-stamp-kicker: #176b3b;
   --tafel-ink-truck: #1b7a38;
+  --tafel-ink-form: #1a2a4a;
+  --tafel-ink-form-stamp: #b3261e;
+  --tafel-ink-sunny-core: #ff5a1f;
+  --tafel-ink-notice: #12263f;
+  --tafel-ink-forbid: #c4121c;
+  --tafel-snow-flake: #ffffff;
+  --tafel-snow-glitter: #ffd86b;
 
   /* Hintergrundfarben der 16 Tafel-Varianten */
   --tafel-bg-green: #86df98;
@@ -63,6 +70,18 @@
   --tafel-bg-stamp: #f5f0e1;
   --tafel-bg-dusk: #262769;
   --tafel-bg-dusk-top: #3f3ea0;
+  --tafel-bg-belt: #ffd200;
+  --tafel-bg-belt-black: #0d0e0f;
+  --tafel-bg-form: #f5f5f2;
+  --tafel-bg-form-line: rgb(60 90 150 / 0.22);
+  --tafel-bg-warn: #ffd400;
+  --tafel-bg-snow: #12274d;
+  --tafel-bg-snow-top: #1f4a86;
+  --tafel-bg-snow-edge: #c8102e;
+  --tafel-bg-sunny: #19d3f3;
+  --tafel-bg-notice: #e8ecf1;
+  --tafel-bg-notice-band: #12263f;
+  --tafel-bg-forbid: #ffffff;
 
   /* Piktogramm-Farbtokens */
   --tafel-ico-jug-cap: #4d8bd8;
@@ -118,6 +137,13 @@
   --tafel-glow-blueprint: 0 0 22px rgb(20 56 115 / 0.6);
   --tafel-glow-alert: 0 0 22px rgb(185 38 22 / 0.55);
   --tafel-glow-stamp: 0 0 20px rgb(245 240 225 / 0.45);
+  --tafel-glow-belt: 0 0 20px rgb(255 210 0 / 0.5);
+  --tafel-glow-form: 0 0 18px rgb(245 245 242 / 0.4);
+  --tafel-glow-warn: 0 0 22px rgb(255 212 0 / 0.55);
+  --tafel-glow-snow: 0 0 22px rgb(80 150 255 / 0.5);
+  --tafel-glow-sunny: 0 0 22px rgb(25 211 243 / 0.55);
+  --tafel-glow-notice: 0 0 18px rgb(232 236 241 / 0.4);
+  --tafel-glow-forbid: 0 0 22px rgb(196 18 28 / 0.5);
   --tafel-glow-dusk:
     0 0 4px rgb(255 194 122 / 0.9), 0 0 18px rgb(255 102 0 / 0.5);
 
@@ -173,6 +199,16 @@
   --tafel-custom-icon-m: 32px;
   --tafel-custom-icon-l: 48px;
   --tafel-rank-trophy: 20px;
+  --tafel-belt-h: 22px;
+  --tafel-icon-zap: 64px;
+  --tafel-icon-sun: 76px;
+  --tafel-icon-arrow-w: 96px;
+  --tafel-icon-arrow-h: 48px;
+  --tafel-icon-forbid: 120px;
+  --tafel-photo-size: 150px;
+  --tafel-flake-size: 6px;
+  --tafel-flake-fall: 520px;
+  --tafel-glitter-size: 8px;
   --tafel-preview-w: 242px;
   --tafel-preview-l-h: 320px;
 
@@ -196,6 +232,14 @@
   --tafel-dur-truss: 6s;
   --tafel-dur-gradient: 9s;
   --tafel-dur-dusk: 8s;
+  --tafel-dur-belt: 1.4s;
+  --tafel-dur-zap: 1.6s;
+  --tafel-dur-flake: 7s;
+  --tafel-dur-flake-slow: 10s;
+  --tafel-dur-glitter: 2.4s;
+  --tafel-dur-sun: 14s;
+  --tafel-dur-nudge: 1.8s;
+  --tafel-dur-forbid: 3s;
   --tafel-delay-glare-0: 0s;
   --tafel-delay-glare-1: -1.15s;
   --tafel-delay-glare-2: -2.35s;
@@ -832,8 +876,281 @@ button.tafel:hover {
   background: var(--tafel-bar-accent);
 }
 
+.tafel--belt {
+  background: var(--tafel-bg-belt);
+  color: var(--tafel-ink-dark);
+  box-shadow: var(--tafel-glow-belt);
+  gap: var(--tafel-space-lg);
+}
+
+.tafel--form {
+  background: var(--tafel-bg-form);
+  color: var(--tafel-ink-form);
+  box-shadow: var(--tafel-glow-form);
+}
+
+.tafel--warn {
+  background: var(--tafel-bg-warn);
+  color: var(--tafel-ink-dark);
+  box-shadow:
+    inset 0 0 0 var(--tafel-space-xs) var(--tafel-ink-dark),
+    var(--tafel-glow-warn);
+  gap: var(--tafel-space-md);
+}
+
+.tafel--snow {
+  background: var(--tafel-bg-snow);
+  color: var(--tafel-ink-light);
+  border: var(--tafel-border-mid) solid var(--tafel-bg-snow-edge);
+  box-shadow: var(--tafel-glow-snow);
+  gap: var(--tafel-space-12);
+}
+
+.tafel--sunny {
+  background: var(--tafel-bg-sunny);
+  color: var(--tafel-ink-dark);
+  box-shadow: var(--tafel-glow-sunny);
+  align-items: center;
+  gap: var(--tafel-space-card);
+}
+
+.tafel--notice {
+  background: var(--tafel-bg-notice);
+  color: var(--tafel-ink-notice);
+  box-shadow: var(--tafel-glow-notice);
+  justify-content: space-between;
+  gap: var(--tafel-space-lg);
+}
+
+.tafel--forbid {
+  background: var(--tafel-bg-forbid);
+  color: var(--tafel-ink-dark);
+  box-shadow:
+    inset 0 0 0 var(--tafel-space-sm) var(--tafel-ink-forbid),
+    var(--tafel-glow-forbid);
+  gap: var(--tafel-space-md);
+}
+
+.tafel__belt {
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  align-self: stretch;
+  height: var(--tafel-belt-h);
+  background: var(--tafel-bg-belt);
+  border-top: var(--tafel-border-mid) solid var(--tafel-bg-belt-black);
+  border-bottom: var(--tafel-border-mid) solid var(--tafel-bg-belt-black);
+}
+
+.tafel__belt::before {
+  content: "";
+  position: absolute;
+  inset: 0 -60px;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--tafel-bg-belt-black) 0 14px,
+    var(--tafel-bg-belt) 14px 28px
+  );
+  animation: tafel-drift-28 var(--tafel-dur-belt) linear infinite;
+}
+
+.tafel__txt--belt {
+  font-size: 1.1875rem;
+  text-align: center;
+}
+
+.tafel__txt--form {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.tafel__formstamp {
+  align-self: flex-end;
+  padding: var(--tafel-space-2xs) var(--tafel-space-sm);
+  border: var(--tafel-border-mid) solid var(--tafel-ink-form-stamp);
+  color: var(--tafel-ink-form-stamp);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  transform: rotate(-6deg);
+}
+
+.tafel__icon--zap {
+  width: var(--tafel-icon-zap);
+  height: var(--tafel-icon-zap);
+  animation: tafel-zap var(--tafel-dur-zap) steps(1) infinite;
+}
+
+.tafel__icon--sun {
+  width: var(--tafel-icon-sun);
+  height: var(--tafel-icon-sun);
+}
+
+.tafel__sun-rays {
+  transform-origin: 32px 32px;
+  animation: tafel-spin var(--tafel-dur-sun) linear infinite;
+}
+
+.tafel__fine {
+  display: block;
+  margin-top: var(--tafel-space-xs);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.tafel__photo {
+  flex: none;
+  width: var(--tafel-photo-size);
+  height: var(--tafel-photo-size);
+  object-fit: cover;
+  border: var(--tafel-border-mid) solid var(--tafel-ink-light);
+}
+
+.tafel__txt--ho {
+  font-size: 2rem;
+  line-height: 1.1;
+  text-shadow: var(--tafel-space-2xs) var(--tafel-space-2xs) 0
+    var(--tafel-bg-snow-edge);
+}
+
+.tafel__snow {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tafel__flake {
+  position: absolute;
+  top: calc(var(--tafel-flake-size) * -2);
+  width: var(--tafel-flake-size);
+  height: var(--tafel-flake-size);
+  background: var(--tafel-snow-flake);
+  opacity: 0;
+  animation: tafel-snowfall var(--tafel-dur-flake) linear infinite;
+}
+
+.tafel__flake:nth-child(even) {
+  animation-duration: var(--tafel-dur-flake-slow);
+}
+
+.tafel__flake:nth-child(1) {
+  left: 6%;
+  animation-delay: calc(var(--tafel-dur-flake) * -0.1);
+}
+.tafel__flake:nth-child(2) {
+  left: 17%;
+  animation-delay: calc(var(--tafel-dur-flake) * -0.55);
+}
+.tafel__flake:nth-child(3) {
+  left: 28%;
+  animation-delay: calc(var(--tafel-dur-flake) * -0.85);
+}
+.tafel__flake:nth-child(4) {
+  left: 39%;
+  animation-delay: calc(var(--tafel-dur-flake) * -0.3);
+}
+.tafel__flake:nth-child(5) {
+  left: 50%;
+  animation-delay: calc(var(--tafel-dur-flake) * -0.7);
+}
+.tafel__flake:nth-child(6) {
+  left: 61%;
+  animation-delay: calc(var(--tafel-dur-flake) * -0.45);
+}
+.tafel__flake:nth-child(7) {
+  left: 72%;
+  animation-delay: calc(var(--tafel-dur-flake) * -0.95);
+}
+.tafel__flake:nth-child(8) {
+  left: 82%;
+  animation-delay: calc(var(--tafel-dur-flake) * -0.2);
+}
+.tafel__flake:nth-child(9) {
+  left: 90%;
+  animation-delay: calc(var(--tafel-dur-flake) * -0.65);
+}
+.tafel__flake:nth-child(10) {
+  left: 96%;
+  animation-delay: calc(var(--tafel-dur-flake) * -0.4);
+}
+
+.tafel__glitter {
+  position: absolute;
+  width: var(--tafel-glitter-size);
+  height: var(--tafel-glitter-size);
+  background: var(--tafel-snow-glitter);
+  opacity: 0;
+  animation: tafel-glitter var(--tafel-dur-glitter) ease-in-out infinite;
+}
+
+.tafel__glitter:nth-child(11) {
+  top: 14%;
+  left: 12%;
+  animation-delay: calc(var(--tafel-dur-glitter) * -0.1);
+}
+.tafel__glitter:nth-child(12) {
+  top: 30%;
+  left: 84%;
+  animation-delay: calc(var(--tafel-dur-glitter) * -0.5);
+}
+.tafel__glitter:nth-child(13) {
+  top: 52%;
+  left: 20%;
+  animation-delay: calc(var(--tafel-dur-glitter) * -0.8);
+}
+.tafel__glitter:nth-child(14) {
+  top: 70%;
+  left: 78%;
+  animation-delay: calc(var(--tafel-dur-glitter) * -0.3);
+}
+.tafel__glitter:nth-child(15) {
+  top: 86%;
+  left: 44%;
+  animation-delay: calc(var(--tafel-dur-glitter) * -0.65);
+}
+
+.tafel__notice-head {
+  align-self: stretch;
+  padding: var(--tafel-space-2xs) var(--tafel-space-sm);
+  background: var(--tafel-bg-notice-band);
+  color: var(--tafel-ink-light);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.tafel__txt--notice {
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+
+.tafel__icon--arrow {
+  width: var(--tafel-icon-arrow-w);
+  height: var(--tafel-icon-arrow-h);
+  align-self: flex-end;
+  color: var(--tafel-bg-notice-band);
+  animation: tafel-nudge var(--tafel-dur-nudge) ease-in-out infinite alternate;
+}
+
+.tafel__icon--forbid {
+  width: var(--tafel-icon-forbid);
+  height: var(--tafel-icon-forbid);
+  animation: tafel-forbid var(--tafel-dur-forbid) ease-in-out infinite alternate;
+}
+
+.tafel__txt--forbid {
+  font-size: 1.125rem;
+  text-align: center;
+  color: var(--tafel-ink-dark);
+}
+
 /* ---------- Bewegte Hintergründe ---------- */
-.tafel > :not(.tafel__glare):not(.tafel__bar):not(.tafel__flash) {
+.tafel
+  > :not(.tafel__glare):not(.tafel__bar):not(.tafel__flash):not(.tafel__snow) {
   position: relative;
   z-index: 1;
 }
@@ -898,6 +1215,55 @@ button.tafel:hover {
 @keyframes tafel-pan-x {
   to {
     transform: translateX(-50%);
+  }
+}
+@keyframes tafel-zap {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes tafel-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes tafel-snowfall {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  10%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--tafel-flake-fall));
+  }
+}
+@keyframes tafel-glitter {
+  0%,
+  100% {
+    opacity: 0;
+    transform: rotate(45deg) scale(0.2);
+  }
+  50% {
+    opacity: 1;
+    transform: rotate(45deg) scale(1);
+  }
+}
+@keyframes tafel-nudge {
+  to {
+    transform: translateX(var(--tafel-space-xl));
+  }
+}
+@keyframes tafel-forbid {
+  to {
+    transform: scale(1.06);
   }
 }
 @keyframes tafel-pan-y {
@@ -978,6 +1344,41 @@ button.tafel:hover {
   );
   animation: tafel-pan-x var(--tafel-dur-gradient) ease-in-out infinite
     alternate;
+}
+
+.tafel--belt::before,
+.tafel--form::before,
+.tafel--warn::before,
+.tafel--notice::before,
+.tafel--forbid::before {
+  background: none;
+  animation: none;
+}
+
+.tafel--form::before {
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 23px,
+    var(--tafel-bg-form-line) 23px 24px
+  );
+}
+
+.tafel--snow::before {
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    var(--tafel-bg-snow-top) 0%,
+    var(--tafel-bg-snow) 100%
+  );
+  animation: none;
+}
+
+.tafel--sunny::before {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--tafel-pattern-light-strong) 0 18px,
+    transparent 18px 36px
+  );
 }
 
 .tafel--dusk::before {
@@ -1526,6 +1927,42 @@ button.tafel-laufband__chip:hover {
   border-color: var(--tafel-neon);
 }
 
+.tafel-laufband__chip--belt {
+  background: var(--tafel-bg-belt);
+  color: var(--tafel-ink-dark);
+  border-color: var(--tafel-ink-dark);
+}
+.tafel-laufband__chip--form {
+  background: var(--tafel-bg-form);
+  color: var(--tafel-ink-form);
+  border-color: var(--tafel-ink-form-stamp);
+}
+.tafel-laufband__chip--warn {
+  background: var(--tafel-bg-warn);
+  color: var(--tafel-ink-dark);
+  border-color: var(--tafel-ink-dark);
+}
+.tafel-laufband__chip--snow {
+  background: var(--tafel-bg-snow);
+  color: var(--tafel-ink-light);
+  border-color: var(--tafel-bg-snow-edge);
+}
+.tafel-laufband__chip--sunny {
+  background: var(--tafel-bg-sunny);
+  color: var(--tafel-ink-dark);
+  border-color: var(--tafel-ink-dark);
+}
+.tafel-laufband__chip--notice {
+  background: var(--tafel-bg-notice);
+  color: var(--tafel-ink-notice);
+  border-color: var(--tafel-bg-notice-band);
+}
+.tafel-laufband__chip--forbid {
+  background: var(--tafel-bg-forbid);
+  color: var(--tafel-ink-dark);
+  border-color: var(--tafel-ink-forbid);
+}
+
 .tafel-laufband--static {
   padding: var(--tafel-space-sm) var(--tafel-space-lg);
   display: flex;
@@ -1611,8 +2048,17 @@ button.tafel-laufband__chip:hover {
   .tafel.tafel--custom::before,
   .tafel__glare,
   .tafel__flash,
+  .tafel__belt::before,
+  .tafel__icon--zap,
+  .tafel__icon--arrow,
+  .tafel__icon--forbid,
+  .tafel__sun-rays,
   .tafel-laufband__track {
     animation: none;
+  }
+
+  .tafel__snow {
+    display: none;
   }
 
   .tafel__bar,
