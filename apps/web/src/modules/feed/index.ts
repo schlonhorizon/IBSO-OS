@@ -3,6 +3,7 @@ import type { WebModule } from "../../modules";
 import { FeedHubWidget, FeedTileMetric } from "./hub-widget";
 import { FeedPage } from "./routes/feed-page";
 import { ThreadPage } from "./routes/thread-page";
+import { FeedTafelProvider } from "./tafel";
 import { FeedHeaderControl } from "./unread-control";
 
 export const manifest: WebModule = {
@@ -29,5 +30,9 @@ export const manifest: WebModule = {
     // Kein Navigationseintrag (nur Icon in der Kopfzeile): Kachel direkt nach Normensystem.
     tile: { to: "/feed", order: 1.5 },
   },
-  shell: { headerControl: FeedHeaderControl, headerControlAlwaysVisible: true },
+  shell: {
+    Provider: FeedTafelProvider,
+    headerControl: FeedHeaderControl,
+    headerControlAlwaysVisible: true,
+  },
 };
