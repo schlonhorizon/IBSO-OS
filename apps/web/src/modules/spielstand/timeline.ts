@@ -114,30 +114,4 @@ export function intervals(points: ReadonlyArray<TimelinePoint>): Interval[] {
   });
 }
 
-export interface Change {
-  index: number;
-  kind: "phase" | "tier";
-  from: number;
-  to: number;
-}
-
-/** Wechsel von Phase oder Tier zwischen zwei Messpunkten (Index = der neuere Punkt). */
-export function changes(points: ReadonlyArray<TimelinePoint>): Change[] {
-  const result: Change[] = [];
-  points.forEach((point, index) => {
-    const before = points[index - 1];
-    if (!before) return;
-    if (point.phase !== before.phase)
-      result.push({
-        index,
-        kind: "phase",
-        from: before.phase,
-        to: point.phase,
-      });
-    if (point.tier !== before.tier)
-      result.push({ index, kind: "tier", from: before.tier, to: point.tier });
-  });
-  return result;
-}
-
 export { formatSigned as signed } from "../../ui/charts";

@@ -31,8 +31,8 @@ export {
 } from "./stacked-bar";
 export { StepBar, type StepBarProps } from "./step-bar";
 export {
+  TIME_CHART_HEIGHT,
   TimeChart,
-  type TimeChartMarker,
   type TimeChartPoint,
   type TimeChartProps,
   type TimeChartSeries,

@@ -1,5 +1,6 @@
 import { act, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
+import { vi } from "vitest";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -30,3 +31,28 @@ export const unhover = (el: Element) => fire(el, "pointerout");
 export const focusIn = (el: Element) => fire(el, "focusin");
 export const click = (el: Element) => fire(el, "click");
 export const focusOut = (el: Element) => fire(el, "focusout");
+
+export /** Ersatz für ResizeObserver, damit Tests eine Breite vorgeben können. */
+function stubResizeObserver() {
+  const callbacks: Array<(width: number) => void> = [];
+  class FakeObserver {
+    private readonly callback: ResizeObserverCallback;
+    constructor(callback: ResizeObserverCallback) {
+      this.callback = callback;
+      callbacks.push((width) =>
+        this.callback(
+          [{ contentRect: { width } } as ResizeObserverEntry],
+          this as unknown as ResizeObserver,
+        ),
+      );
+    }
+    observe() {}
+    disconnect() {}
+    unobserve() {}
+  }
+  vi.stubGlobal("ResizeObserver", FakeObserver);
+  return (width: number) =>
+    act(() => {
+      for (const cb of callbacks) cb(width);
+    });
+}

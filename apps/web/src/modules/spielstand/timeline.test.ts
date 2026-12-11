@@ -3,7 +3,6 @@ import type { ArchivedSave } from "./api";
 import { stats as baseStats, makeSave } from "./fixture";
 import {
   buildTimeline,
-  changes,
   intervals,
   phaseNumber,
   signed,
@@ -75,12 +74,13 @@ describe("Zeitverlauf", () => {
     expect(names[playerKeys[1] as string]).toBe("Spieler B");
   });
 
-  it("erkennt Phasen- und Tier-Wechsel", () => {
+  it("liest Phase und Tier je Messpunkt für die Stufenlinie", () => {
     const { points } = buildTimeline([first, second]);
-    expect(changes(points)).toEqual([
-      { index: 1, kind: "phase", from: 2, to: 3 },
-      { index: 1, kind: "tier", from: 6, to: 7 },
+    expect(points.map((point) => [point.phase, point.tier])).toEqual([
+      [2, 6],
+      [3, 7],
     ]);
+    expect(phaseNumber("GP_Project_Assembly_Phase_3")).toBe(3);
     expect(phaseNumber(null)).toBe(0);
   });
 

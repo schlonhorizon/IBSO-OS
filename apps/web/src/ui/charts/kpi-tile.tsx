@@ -40,7 +40,7 @@ export function KpiTile({
           : undefined
       }
     >
-      <div className="wrap-anywhere text-[11px] font-bold uppercase tracking-[0.1em] text-tile-dim">
+      <div className="wrap-anywhere text-xs font-bold uppercase tracking-[0.1em] text-tile-dim">
         {label}
       </div>
       <div className="wrap-anywhere font-mono text-3xl font-bold leading-none tabular-nums text-tile-ink">

@@ -22,7 +22,6 @@ import { TOTALS } from "./derive";
 import type { ArchiveSummary } from "./save-status";
 import {
   buildTimeline,
-  changes,
   type Interval,
   intervals,
   type Metric,
@@ -238,10 +237,6 @@ export function TimelineTab({
     label: stamp(point.savedAt),
     time: point.time,
   }));
-  const markers = changes(points).map((change) => ({
-    index: change.index,
-    label: `${change.kind === "phase" ? "Phase" : "Tier"} ${change.from} → ${change.to}`,
-  }));
   const list = intervals(points);
   const select = (id: string | number) =>
     navigate(`/spielstand/${id}?tab=ueberblick`);
@@ -279,7 +274,6 @@ export function TimelineTab({
         ];
   const common = {
     points: chartPoints,
-    markers,
     onSelect: select,
   };
 
@@ -327,43 +321,47 @@ export function TimelineTab({
             ` ${data.skipped} Stand ohne Statistik fehlt im Verlauf.`}
         </p>
       </Panel>
-      <TimeChart
-        {...common}
-        title={`${meta.label} über die Zeit`}
-        series={totalSeries}
-        unit={meta.unit}
-      />
-      <TimeChart
-        {...common}
-        title="Phase und Tier"
-        step
-        unit="Stufe"
-        series={[
-          {
-            id: "phase",
-            label: "Phase",
-            values: points.map((point) => point.phase),
-          },
-          {
-            id: "tier",
-            label: "HUB-Stufe (Tier)",
-            values: points.map((point) => point.tier),
-          },
-        ]}
-      />
-      <TimeChart
-        {...common}
-        title="Gebäude je Spieler (gestapelt)"
-        stacked
-        unit="Gebäude"
-        series={playerSeries}
-      />
-      <TimeChart
-        {...common}
-        title="Gebäude je Spieler (einzeln)"
-        unit="Gebäude"
-        series={playerSeries}
-      />
+      <div className="grid min-w-0 gap-[var(--space-3)] lg:grid-cols-2">
+        <TimeChart
+          {...common}
+          title={`${meta.label} über die Zeit`}
+          series={totalSeries}
+          unit={meta.unit}
+        />
+        <TimeChart
+          {...common}
+          title="Phase und Tier"
+          step
+          unit="Stufe"
+          series={[
+            {
+              id: "phase",
+              label: "Phase",
+              values: points.map((point) => point.phase),
+            },
+            {
+              id: "tier",
+              label: "HUB-Stufe (Tier)",
+              values: points.map((point) => point.tier),
+            },
+          ]}
+        />
+      </div>
+      <div className="grid min-w-0 gap-[var(--space-3)] lg:grid-cols-2">
+        <TimeChart
+          {...common}
+          title="Gebäude je Spieler (gestapelt)"
+          stacked
+          unit="Gebäude"
+          series={playerSeries}
+        />
+        <TimeChart
+          {...common}
+          title="Gebäude je Spieler (einzeln)"
+          unit="Gebäude"
+          series={playerSeries}
+        />
+      </div>
       <Growth
         key={points.at(0)?.id}
         data={{ ...data, playerKeys: [...data.playerKeys, UNASSIGNED_KEY] }}
