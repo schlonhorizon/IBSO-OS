@@ -57,7 +57,7 @@ export interface ShellSlots {
   overlay?: ComponentType;
 }
 
-export type HubWidgetSize = "normal" | "wide";
+export type HubWidgetSize = "normal" | "wide" | "side";
 
 /**
  * Beitrag eines Moduls zur Startseite (Hub). Der Kern rendert nur, was Module
@@ -65,7 +65,7 @@ export type HubWidgetSize = "normal" | "wide";
  */
 export interface ModuleHub {
   /**
-   * Kopfbereich über der ganzen Startseite (volle Breite, über Lagebericht und
+   * Kopfbereich über der ganzen Startseite (volle Breite, über Begrüßung und
    * Kacheln). Der Kern rendert genau einen: den ersten angemeldeten in der
    * Modulreihenfolge. Eigener Ladezustand und Fehlerrahmen.
    */
@@ -74,7 +74,11 @@ export interface ModuleHub {
   widget?: ComponentType;
   /** Position im Widget-Raster (aufsteigend, Standard 100). */
   widgetOrder?: number;
-  /** `wide` belegt auf breiten Bildschirmen die ganze Rasterzeile. Standard `normal`. */
+  /**
+   * `wide` belegt auf breiten Bildschirmen die ganze Rasterzeile; `side` steht ab `lg`
+   * in der schmalen Spalte neben den App-Kacheln (unter `lg` direkt unter den Apps).
+   * Standard `normal`.
+   */
   widgetSize?: HubWidgetSize;
   /** Kleine Kennzahl in der App-Kachel des Moduls (z. B. „4 in Betrieb“). */
   tileMetric?: ComponentType;

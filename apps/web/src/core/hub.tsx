@@ -20,7 +20,7 @@ import {
 import { fetchSession } from "./api";
 import { sessionQueryKey } from "./auth/gate";
 import { ErrorBoundary } from "./error-boundary";
-import { MainframeStatusLine } from "./mainframe-status";
+import { greetingFor } from "./greeting";
 import { buildNavEntries } from "./shell";
 
 /** Standardposition eines Widgets, das keine `widgetOrder` angibt. */
@@ -39,6 +39,8 @@ export interface HubWidgetData {
   title: string;
   widget: ComponentType;
   wide: boolean;
+  /** Schmale Seitenspalte neben den App-Kacheln (ab `lg`). */
+  side: boolean;
 }
 
 /**
@@ -125,6 +127,7 @@ export function buildHubWidgets(
               title: module.title,
               widget: module.hub.widget,
               wide: module.hub.widgetSize === "wide",
+              side: module.hub.widgetSize === "side",
               order: module.hub.widgetOrder ?? DEFAULT_WIDGET_ORDER,
               index,
             },
@@ -209,14 +212,14 @@ function HubTile({ tile }: { tile: HubTileData }) {
   return (
     <Tile asChild>
       <Link to={tile.to} data-hub-tile={tile.moduleId}>
-        <span className="flex h-full min-h-24 flex-col justify-between gap-2">
-          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center border-[length:var(--border-mid)] border-line bg-surface-2 text-accent">
+        <span className="flex items-center gap-3">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center border-[length:var(--border-mid)] border-line bg-surface-2 text-accent">
             <Icon className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
           </span>
           <span className="block min-w-0">
-            <TileTitle className="mt-2 mb-0 text-base">{tile.title}</TileTitle>
+            <TileTitle className="mb-0 text-base">{tile.title}</TileTitle>
             {tile.metric && (
-              <TileMeta className="mt-1 justify-start font-mono">
+              <TileMeta className="mt-0.5 justify-start font-mono">
                 <TileMetricFrame metric={tile.metric} />
               </TileMeta>
             )}
@@ -229,7 +232,7 @@ function HubTile({ tile }: { tile: HubTileData }) {
 
 export interface HubProps {
   modules?: readonly WebModule[];
-  /** Stichtag des Lageberichts; ohne Angabe das heutige Datum. */
+  /** Zeitpunkt für Datum und Begrüßung; ohne Angabe jetzt. */
   now?: Date;
 }
 
@@ -241,52 +244,71 @@ export function Hub({ modules = registeredModules, now }: HubProps) {
     enabled: false,
   });
   const name = session.data?.name;
+  const greeting = greetingFor(today);
 
   const tiles = useMemo(() => buildHubTiles(modules), [modules]);
-  const widgets = useMemo(() => buildHubWidgets(modules), [modules]);
+  const allWidgets = useMemo(() => buildHubWidgets(modules), [modules]);
+  const sideWidgets = allWidgets.filter((widget) => widget.side);
+  const widgets = allWidgets.filter((widget) => !widget.side);
   const Hero = useMemo(() => pickHubHero(modules), [modules]);
 
   return (
     <div className="space-y-8">
       {Hero && <HeroFrame hero={Hero} />}
-      <section className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="min-w-0 space-y-3">
-          <p className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
-            INTERGALAKTISCHE BAUSTANDARD ORGANISATION
-          </p>
-          <h1 className="wrap-anywhere text-3xl font-black font-wider uppercase leading-[0.95] tracking-[-0.02em] text-fg sm:text-5xl">
-            Lagebericht vom{" "}
-            <time dateTime={isoDay(today)}>
-              {reportDateFormat.format(today)}
-            </time>
-          </h1>
-          <p className="wrap-anywhere text-base text-fg-dim">
-            {name ? `Guten Tag, ${name}.` : "Guten Tag."}
-          </p>
-        </div>
-        <MainframeStatusLine />
+      <section className="min-w-0 space-y-3">
+        <p className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
+          Lagebericht vom{" "}
+          <time dateTime={isoDay(today)}>{reportDateFormat.format(today)}</time>
+        </p>
+        <h1 className="wrap-anywhere text-3xl font-black font-wider uppercase leading-[0.95] tracking-[-0.02em] text-fg sm:text-5xl">
+          {name ? `${greeting}, ${name}` : greeting}
+        </h1>
       </section>
 
-      <section aria-labelledby="hub-apps" className="space-y-3">
-        <h2
-          id="hub-apps"
-          className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-fg-faint"
-        >
-          Apps
-        </h2>
-        {tiles.length > 0 ? (
-          <div className="grid grid-cols-2 gap-[var(--space-2)] sm:grid-cols-3 lg:grid-cols-4">
-            {tiles.map((tile) => (
-              <HubTile key={tile.moduleId} tile={tile} />
+      <div
+        className={
+          sideWidgets.length > 0
+            ? "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_clamp(22rem,26vw,26rem)]"
+            : undefined
+        }
+      >
+        <section aria-labelledby="hub-apps" className="min-w-0 space-y-3">
+          <h2
+            id="hub-apps"
+            className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-fg-faint"
+          >
+            Apps
+          </h2>
+          {tiles.length > 0 ? (
+            <div className="grid grid-cols-2 gap-[var(--space-2)] sm:grid-cols-3 xl:grid-cols-4">
+              {tiles.map((tile) => (
+                <HubTile key={tile.moduleId} tile={tile} />
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              title="Noch keine Apps eingehängt"
+              description="Module erscheinen hier, sobald sie sich mit einem Navigationseintrag in der Shell anmelden."
+            />
+          )}
+        </section>
+
+        {sideWidgets.length > 0 && (
+          <div data-hub-side="" className="min-w-0 space-y-6">
+            {sideWidgets.map(({ moduleId, title, widget: Widget }) => (
+              <div
+                key={moduleId}
+                data-hub-widget={moduleId}
+                className="min-w-0"
+              >
+                <WidgetFrame title={title}>
+                  <Widget />
+                </WidgetFrame>
+              </div>
             ))}
           </div>
-        ) : (
-          <EmptyState
-            title="Noch keine Apps eingehängt"
-            description="Module erscheinen hier, sobald sie sich mit einem Navigationseintrag in der Shell anmelden."
-          />
         )}
-      </section>
+      </div>
 
       {widgets.length > 0 && (
         <section aria-labelledby="hub-widgets" className="space-y-3">
