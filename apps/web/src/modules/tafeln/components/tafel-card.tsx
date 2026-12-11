@@ -1,13 +1,20 @@
 import { Trophy } from "lucide-react";
-import type { ReactNode, RefObject } from "react";
+import { Fragment, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { cn } from "../../../ui";
-import { resolveTafelEntryOrFallback, type TafelEntry } from "../catalog";
+import {
+  GAG_TEXTS,
+  resolveTafelEntryOrFallback,
+  type TafelEntry,
+} from "../catalog";
 import {
   AlertPictogram,
   ArrowPictogram,
   BeltPictogram,
+  CheckStampPictogram,
   ClockPictogram,
+  CoinPictogram,
+  CookiePictogram,
   CubePictogram,
   ForbidElevatorPictogram,
   HollyPictogram,
@@ -42,6 +49,7 @@ const SNOWFLAKES = [
   "f9",
   "f10",
 ];
+const GAG_SNOWFLAKES = SNOWFLAKES.slice(0, 6);
 const GLITTER = ["g1", "g2", "g3", "g4", "g5"];
 
 export interface TafelCardProps {
@@ -516,6 +524,132 @@ function renderInnerContent(entry: TafelEntry): {
           </>
         ),
       };
+    case "normiert": {
+      const t = GAG_TEXTS.normiert;
+      return {
+        className: "tafel tafel--normiert tafel--stack",
+        body: (
+          <>
+            <span className="tafel__head">
+              <span className="tafel__kicker">{t.kicker}</span>
+              <span className="tafel__icon tafel__icon--normiert">
+                <CheckStampPictogram />
+              </span>
+            </span>{" "}
+            <span className="tafel__txt tafel__txt--small">{t.text}</span>{" "}
+            <span className="tafel__headline">{t.headline}</span>
+          </>
+        ),
+      };
+    }
+    case "weihnacht": {
+      const t = GAG_TEXTS.weihnacht;
+      return {
+        className: "tafel tafel--weihnacht tafel--stack",
+        body: (
+          <>
+            <span className="tafel__head tafel__head--gap">
+              <span className="tafel__kicker tafel__kicker--band">
+                {t.kicker}
+              </span>
+              <span className="tafel__icon tafel__icon--hollysm">
+                <HollyPictogram />
+              </span>
+            </span>{" "}
+            <span className="tafel__txt tafel__txt--small">{t.text}</span>{" "}
+            <span className="tafel__headline">{t.headline}</span>{" "}
+            <span className="tafel__lines">
+              {t.akas.map((aka, index) => (
+                <Fragment key={aka}>
+                  {index > 0 && " "}
+                  <span className="tafel__txt tafel__txt--mid">{aka}</span>
+                </Fragment>
+              ))}
+            </span>
+            <span className="tafel__snow" aria-hidden="true">
+              {GAG_SNOWFLAKES.map((id) => (
+                <span key={id} className="tafel__flake" />
+              ))}
+            </span>
+          </>
+        ),
+      };
+    }
+    case "kekse": {
+      const t = GAG_TEXTS.kekse;
+      return {
+        className: "tafel tafel--kekse tafel--stack",
+        body: (
+          <>
+            <span className="tafel__head">
+              <span className="tafel__kicker">{t.kicker}</span>
+              <span className="tafel__icon tafel__icon--kekse">
+                <CookiePictogram />
+              </span>
+            </span>{" "}
+            <span className="tafel__headline tafel__headline--kekse">
+              {t.headline}
+            </span>{" "}
+            <span className="tafel__txt tafel__txt--mid tafel__txt--kekse">
+              {t.text}
+            </span>
+          </>
+        ),
+      };
+    }
+    case "gruender": {
+      const t = GAG_TEXTS.gruender;
+      return {
+        className: "tafel tafel--gruender tafel--stack",
+        body: (
+          <>
+            <span className="tafel__head">
+              <span className="tafel__kicker">{t.kicker}</span>
+              <span className="tafel__icon tafel__icon--gruender">
+                <StarPictogram />
+              </span>
+            </span>{" "}
+            <span className="tafel__txt tafel__txt--small">{t.text}</span>{" "}
+            <span className="tafel__headline">{t.headline}</span>{" "}
+            <span className="tafel__txt tafel__txt--mid">{t.sub}</span>{" "}
+            <span className="tafel__txt tafel__txt--small">{t.fine}</span>
+          </>
+        ),
+      };
+    }
+    case "galaxie": {
+      const t = GAG_TEXTS.galaxie;
+      return {
+        className: "tafel tafel--galaxie tafel--stack",
+        body: (
+          <>
+            <span className="tafel__kicker">{t.kicker}</span>{" "}
+            <span className="tafel__headline">{t.headline}</span>{" "}
+            <span className="tafel__txt tafel__txt--mid tafel__txt--galaxie">
+              {t.sub}
+            </span>
+          </>
+        ),
+      };
+    }
+    case "muenzhandel": {
+      const t = GAG_TEXTS.muenzhandel;
+      return {
+        className: "tafel tafel--muenzhandel tafel--stack",
+        body: (
+          <>
+            <span className="tafel__head">
+              <span className="tafel__kicker">{t.kicker}</span>
+              <span className="tafel__icon tafel__icon--muenze">
+                <CoinPictogram />
+              </span>
+            </span>{" "}
+            <span className="tafel__headline">{t.headline}</span>{" "}
+            <span className="tafel__gagstamp">{t.stamp}</span>
+          </>
+        ),
+      };
+    }
   }
 }
 

@@ -290,6 +290,17 @@ Siehe Bauplan im Backlog-Dokument. Kurz: letzter Export → Import auf `ibso-nex
 
 Der Feed stellt über den Kern einen Aktions-Slot für Beitragsentwürfe bereit. Der Coins-Provider belegt ihn mit der Empfänger- und Betragsauswahl. Ein eigenständiger Beitrag oder eine Antwort in der Form `@Tom +20 Coins` löst die Überweisung aus. Der Abonnent von `feed.post_created` erhält den Text nur bei der Zustellung. Beitrag, Ereignis, Buchungen und Ergebnishinweis werden in derselben SQLite-Transaktion gespeichert. Der Feed liest den Hinweis aus dem Erstellungsereignis, auch wenn der Text später bearbeitet wird.
 
+### Gag-Tafeln im Tafeln-Modul (#173, #190)
+
+Feste Gag-Tafeln ohne Daten stehen in `modules/tafeln/catalog.ts` (`buildTafelnByFormat`) und werden in `components/tafel-card.tsx` gezeichnet. Aktuell gibt es 29 Tafeln, davon vier Daten-Tafeln (`fresh`, `emptygroup`, `mdm`, `frei`). Ohne Daten bleiben 25: Format S drei, M elf, L elf; mit allen Daten S fünf, M 13, L 11. Teil 3 (#190) ergänzt sechs Tafeln: `normiert`, `kekse`, `galaxie`, `muenzhandel` (Format M) sowie `weihnacht`, `gruender` (Format L).
+
+- **Wortlaut:** Er steht Zeichen für Zeichen in `GAG_TEXTS` (Quelle für Karte und Laufband) und wird nie „korrigiert“; auch scheinbare Tippfehler gehören zum Gag. Eine Änderung braucht einen neuen Auftrag von Leon. Tests vergleichen den vollständig zusammengesetzten Text exakt (`catalog.test.ts`, `tafeln.test.tsx`).
+- **Aufbau:** Kopfzeile (`tafel__kicker`), Text (`tafel__txt--small` bzw. `--mid`), Headline (`tafel__headline`), optional Stempel (`tafel__gagstamp`) und ein eckiges SVG-Symbol (`aria-hidden`; neu: Haken, Keks, Münze; Stechpalme und Stern sind wiederverwendet). Die Zeilen sind durch Leerzeichen getrennt, so dass `textContent` für Screenreader einen zusammenhängenden Satz ergibt.
+- **Optik:** je Tafel ein eigener Ton (`normiert`, `weihnacht`, `kekse`, `gruender`, `galaxie`, `muenzhandel`, Typ `TafelGagTone` in `catalog.ts`), alle Farben nur über `--tafel-*`-Tokens in `tafeln.css`. Bewegung nur über `transform`/`opacity` mit Rückfall bei `prefers-reduced-motion`.
+- **Lange Wörter:** Die Schriftstufen aus #189 (`use-fit-words.ts`, `data-fit`) verkleinern Text, bis das längste Wort in eine Zeile passt; nie wird mitten im Wort umgebrochen (z. B. „Ooobeeermaaat“, „Schlononius“).
+- **Rotation:** Die Kandidaten je Format sind die Listen aus dem Katalog; `selectTafelForSlot` vermeidet weiter Wiederholung am gleichen Platz und Doppelung mit dem Partnerplatz.
+- **Prüfung:** Kontrasttest für alle Varianten (`tafeln.test.tsx`), Überlauf für S/M/L bei 1280 und 390 px im Prüfstand (`e2e/tafeln.spec.ts`, `/tafeln/pruefstand`).
+
 ### Erweiterungspunkt im Tafeln-Modul
 
 Die Shell umschließt alle Modul-Provider mit `TafelSlotProvider` (`apps/web/src/core/tafel-slot.tsx`). Andere Module melden dort über `useRegisterTafelContributions(sourceId, entries)` reine Tafel-Daten an (z. B. gekaufte 24-h-Tafeln im Format `s`/`m`/`l` und die Münztafel-Rangliste als Daten-Tafel), ohne dass Importe zwischen `tafeln` und anderen Modulen entstehen. Das Tafeln-Modul liest alle Beiträge über `useTafelContributions()` aus und bleibt allein für Darstellung, 12-s-Wechsel, Ablaufprüfung und Ein/Aus-Schalter zuständig. Über denselben Kern-Slot registriert `tafeln` seine Karten-Vorschau (`<TafelPreview>`), damit Gestaltungsdialoge anderer Module die echte Tafel-Vorschau mit `--tafel-*`-Tokens nutzen können.

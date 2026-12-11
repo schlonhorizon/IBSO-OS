@@ -352,3 +352,55 @@ export function ForbidElevatorPictogram() {
     </svg>
   );
 }
+
+export function CheckStampPictogram() {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <path
+        d="M4 4h56v56H4zM10 10v44h44V10z"
+        fill="currentColor"
+        fillRule="evenodd"
+      />
+      <path d="M15 33l8-8 7 7 15-17 8 8-23 26z" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function CookiePictogram() {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <path
+        d="M6 6h34v10h10v10h10v32H6z"
+        fill="var(--tafel-ico-cookie-body)"
+        stroke="var(--tafel-ico-cookie-chip)"
+        strokeWidth="3"
+        strokeLinejoin="miter"
+      />
+      <path
+        d="M16 18h8v8h-8zM30 30h8v8h-8zM14 42h8v8h-8zM44 42h8v8h-8zM28 16h6v6h-6z"
+        fill="var(--tafel-ico-cookie-chip)"
+      />
+    </svg>
+  );
+}
+
+export function CoinPictogram() {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <path
+        d="M20 3h24l17 17v24L44 61H20L3 44V20z"
+        fill="var(--tafel-ico-coin-face)"
+        stroke="var(--tafel-ico-coin-edge)"
+        strokeWidth="4"
+        strokeLinejoin="miter"
+      />
+      <path
+        d="M20 20h24v24H20z"
+        fill="none"
+        stroke="var(--tafel-ico-coin-edge)"
+        strokeWidth="4"
+      />
+      <path d="M29 26h6v12h-6z" fill="var(--tafel-ico-coin-edge)" />
+    </svg>
+  );
+}

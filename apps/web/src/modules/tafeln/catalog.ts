@@ -45,7 +45,24 @@ export type TafelId =
   | "hohoho"
   | "fuerdich"
   | "supervisor"
-  | "aufzug";
+  | "aufzug"
+  | "normiert"
+  | "weihnacht"
+  | "kekse"
+  | "gruender"
+  | "galaxie"
+  | "muenzhandel";
+
+/** Töne der festen Gag-Tafeln aus Teil 3 (Beiträge anderer Module nutzen weiter `TafelTone`). */
+export type TafelGagTone =
+  | "normiert"
+  | "weihnacht"
+  | "kekse"
+  | "gruender"
+  | "galaxie"
+  | "muenzhandel";
+
+export type TafelEntryTone = TafelTone | TafelGagTone;
 
 export type TafelEntryId = TafelId | `contrib:${string}`;
 
@@ -73,7 +90,93 @@ export const ALL_TAFEL_IDS: readonly TafelId[] = [
   "fuerdich",
   "supervisor",
   "aufzug",
+  "normiert",
+  "weihnacht",
+  "kekse",
+  "gruender",
+  "galaxie",
+  "muenzhandel",
 ] as const;
+
+/**
+ * Wortlaut der Gag-Tafeln aus Teil 3 (#190), Zeichen für Zeichen von Leon vorgegeben.
+ * Nichts korrigieren: auch scheinbare Tippfehler gehören zum Gag.
+ */
+export const GAG_TEXTS = {
+  normiert: {
+    kicker: "NORMPRÜFUNG",
+    text: "Bei genormten Gebäuden sagen wir:",
+    headline: "„Das voll okay!“",
+  },
+  weihnacht: {
+    kicker: "WEIHNACHTSANGELEGENHEITEN",
+    text: "Für alle weihnachtlichen Angelegenheiten wende dich bitten",
+    headline: "Grill Grell Groll",
+    akas: [
+      "aka Shmaden Shmugi",
+      "aka John Mosin",
+      "aka Madlynn",
+      "aka oder so",
+      "aka Ooobeeermaaat Gyeeelll",
+    ],
+  },
+  kekse: {
+    kicker: "KEKSVERLUST",
+    headline: "Lost some cookies,",
+    text: "no worries I've lost10",
+  },
+  gruender: {
+    kicker: "EHRENTAFEL",
+    text: "Ehre gebührt dem Gründungsmitglied",
+    headline: "Schlononius Lostius Grillus",
+    sub: "dem 14.",
+    fine: "fr fr no cap dem Wahnsinnigen fr und Kannibalen fr no cap fr dem 3.",
+  },
+  galaxie: {
+    kicker: "LAGEBERICHT GALAXIE",
+    headline: "Die ganze Galaxie steht hinter der IBSO",
+    sub: "außer „die gRüNen“",
+  },
+  muenzhandel: {
+    kicker: "IBSO COINS",
+    headline: "Komm in die Gruppe und trade deine IBSO Coins",
+    stamp: "Coming soon",
+  },
+} as const;
+
+/** Zusammenhängender Text einer Gag-Tafel: Zeilen durch Leerzeichen getrennt (Screenreader, Laufband). */
+export function gagTafelParts(id: TafelGagTone): string[] {
+  switch (id) {
+    case "normiert": {
+      const t = GAG_TEXTS.normiert;
+      return [t.kicker, t.text, t.headline];
+    }
+    case "weihnacht": {
+      const t = GAG_TEXTS.weihnacht;
+      return [t.kicker, t.text, t.headline, ...t.akas];
+    }
+    case "kekse": {
+      const t = GAG_TEXTS.kekse;
+      return [t.kicker, t.headline, t.text];
+    }
+    case "gruender": {
+      const t = GAG_TEXTS.gruender;
+      return [t.kicker, t.text, t.headline, t.sub, t.fine];
+    }
+    case "galaxie": {
+      const t = GAG_TEXTS.galaxie;
+      return [t.kicker, t.headline, t.sub];
+    }
+    case "muenzhandel": {
+      const t = GAG_TEXTS.muenzhandel;
+      return [t.kicker, t.headline, t.stamp];
+    }
+  }
+}
+
+export function gagTafelText(id: TafelGagTone): string {
+  return gagTafelParts(id).join(" ");
+}
 
 export const ROTATION_PERIOD_MS = 12_000;
 
@@ -204,6 +307,12 @@ export type TafelEntry =
   | { id: "fuerdich"; format: "m"; tone: "sunny"; isData: false }
   | { id: "supervisor"; format: "l"; tone: "notice"; isData: false }
   | { id: "aufzug"; format: "l"; tone: "forbid"; isData: false }
+  | { id: "normiert"; format: "m"; tone: "normiert"; isData: false }
+  | { id: "weihnacht"; format: "l"; tone: "weihnacht"; isData: false }
+  | { id: "kekse"; format: "m"; tone: "kekse"; isData: false }
+  | { id: "gruender"; format: "l"; tone: "gruender"; isData: false }
+  | { id: "galaxie"; format: "m"; tone: "galaxie"; isData: false }
+  | { id: "muenzhandel"; format: "m"; tone: "muenzhandel"; isData: false }
   | {
       id: `contrib:${string}`;
       kind: "custom";
@@ -246,7 +355,7 @@ export type TafelEntry =
 
 export interface LaufbandItem {
   id: TafelEntryId;
-  tone: TafelTone;
+  tone: TafelEntryTone;
   kicker?: string;
   text: string;
   avatar?: string | null;
@@ -581,6 +690,10 @@ export function buildTafelnByFormat(
     { id: "wochenende", format: "m", tone: "belt", isData: false },
     { id: "strom99", format: "m", tone: "warn", isData: false },
     { id: "fuerdich", format: "m", tone: "sunny", isData: false },
+    { id: "normiert", format: "m", tone: "normiert", isData: false },
+    { id: "kekse", format: "m", tone: "kekse", isData: false },
+    { id: "galaxie", format: "m", tone: "galaxie", isData: false },
+    { id: "muenzhandel", format: "m", tone: "muenzhandel", isData: false },
   );
 
   const freeList = seriesWithFreeNumbers(data.series, data.norms);
@@ -634,6 +747,8 @@ export function buildTafelnByFormat(
     { id: "hohoho", format: "l", tone: "snow", isData: false },
     { id: "supervisor", format: "l", tone: "notice", isData: false },
     { id: "aufzug", format: "l", tone: "forbid", isData: false },
+    { id: "weihnacht", format: "l", tone: "weihnacht", isData: false },
+    { id: "gruender", format: "l", tone: "gruender", isData: false },
   ];
 
   const byFormat: Record<TafelFormat, TafelEntry[]> = { s, m, l };
@@ -1018,6 +1133,20 @@ export function toLaufbandItem(entry: TafelEntry): LaufbandItem {
         tone: entry.tone,
         text: "Der Spaceelevator darf nicht zu Vergnügungszwecken verwendet werden.",
       };
+    case "normiert":
+    case "weihnacht":
+    case "kekse":
+    case "gruender":
+    case "galaxie":
+    case "muenzhandel": {
+      const [kicker, ...rest] = gagTafelParts(entry.id);
+      return {
+        id: entry.id,
+        tone: entry.tone,
+        kicker,
+        text: rest.join(" "),
+      };
+    }
   }
 }
 

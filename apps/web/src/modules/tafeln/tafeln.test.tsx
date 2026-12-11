@@ -671,7 +671,7 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
     expect(html).toContain('data-tafel-id="beton"');
   });
 
-  it("erfüllt WCAG AA (>= 4,5:1) Textkontrast auf allen 23 Tafel-Varianten und Laufband-Chips", () => {
+  it("erfüllt WCAG AA (>= 4,5:1) Textkontrast auf allen 29 Tafel-Varianten und Laufband-Chips", () => {
     const css = readFileSync(
       resolve(import.meta.dirname, "tafeln.css"),
       "utf8",
@@ -1026,6 +1026,88 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
         getHex("--tafel-ink-forbid"),
         getHex("--tafel-bg-forbid"),
       ],
+      // 24.–29. Gag-Tafeln Teil 3 (#190)
+      [
+        "normiert: Text auf Prüfgrün",
+        getHex("--tafel-ink-normiert"),
+        getHex("--tafel-bg-normiert"),
+      ],
+      [
+        "weihnacht: Text auf Dunkelgrün",
+        getHex("--tafel-ink-light"),
+        getHex("--tafel-bg-weihnacht"),
+      ],
+      [
+        "weihnacht: Aka-Zeilen auf Dunkelgrün",
+        getHex("--tafel-ink-weihnacht-soft"),
+        getHex("--tafel-bg-weihnacht"),
+      ],
+      [
+        "weihnacht: Kopfzeile auf Rotband",
+        getHex("--tafel-ink-light"),
+        getHex("--tafel-bg-weihnacht-band"),
+      ],
+      [
+        "kekse: Text auf Zettelpapier",
+        getHex("--tafel-ink-kekse"),
+        getHex("--tafel-bg-kekse"),
+      ],
+      [
+        "kekse: Text auf Zettellinie",
+        getHex("--tafel-ink-kekse"),
+        getHex("--tafel-bg-kekse-line"),
+      ],
+      [
+        "gruender: Text auf Orange",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-gruender"),
+      ],
+      [
+        "gruender: Kopfzeile auf Gold",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-gruender-gold"),
+      ],
+      [
+        "galaxie: Text auf Nachtblau unten",
+        getHex("--tafel-ink-light"),
+        getHex("--tafel-bg-galaxie"),
+      ],
+      [
+        "galaxie: Text auf Nachtblau oben",
+        getHex("--tafel-ink-light"),
+        getHex("--tafel-bg-galaxie-top"),
+      ],
+      [
+        "galaxie: Text auf Sternenpunkt",
+        getHex("--tafel-ink-light"),
+        blendToken(
+          getHex("--tafel-bg-galaxie-star"),
+          getHex("--tafel-bg-galaxie-top"),
+        ),
+      ],
+      [
+        "galaxie: Grünzeile auf Nachtblau unten",
+        getHex("--tafel-ink-galaxie-green"),
+        getHex("--tafel-bg-galaxie"),
+      ],
+      [
+        "galaxie: Grünzeile auf Nachtblau oben",
+        getHex("--tafel-ink-galaxie-green"),
+        getHex("--tafel-bg-galaxie-top"),
+      ],
+      [
+        "galaxie: Grünzeile auf Sternenpunkt",
+        getHex("--tafel-ink-galaxie-green"),
+        blendToken(
+          getHex("--tafel-bg-galaxie-star"),
+          getHex("--tafel-bg-galaxie-top"),
+        ),
+      ],
+      [
+        "muenzhandel: Text auf Münz-Orange",
+        getHex("--tafel-ink-dark"),
+        getHex("--tafel-bg-muenz"),
+      ],
       // Laufband-Kicker & Einblendung-Titel
       [
         "laufband: Kicker auf Dunkel",
@@ -1058,12 +1140,12 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
       expect(file, `Dateiname "${file}"`).not.toMatch(forbiddenPattern);
     }
 
-    // Alle 23 Tafeln + Komponenten ohne Inline-Styles und ohne werbetypische Attribute.
+    // Alle 29 Tafeln + Komponenten ohne Inline-Styles und ohne werbetypische Attribute.
     const catalog = buildTafelnByFormat(FULL_DATA, {
       pickSeriesIndex: () => 0,
     });
     const allEntries = [...catalog.s, ...catalog.m, ...catalog.l];
-    expect(allEntries).toHaveLength(23);
+    expect(allEntries).toHaveLength(29);
 
     const client = new QueryClient();
     const html = renderToStaticMarkup(
@@ -1501,6 +1583,125 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
       expect(content, `${file} darf tafeln nicht importieren`).not.toMatch(
         /from\s+["'][^"']*\/tafeln(?:\/|["'])/,
       );
+    }
+  });
+});
+
+const GAG3_EXPECTED = [
+  [
+    "normiert",
+    "m",
+    "NORMPRÜFUNG Bei genormten Gebäuden sagen wir: „Das voll okay!“",
+  ],
+  [
+    "weihnacht",
+    "l",
+    "WEIHNACHTSANGELEGENHEITEN Für alle weihnachtlichen Angelegenheiten wende dich bitten Grill Grell Groll aka Shmaden Shmugi aka John Mosin aka Madlynn aka oder so aka Ooobeeermaaat Gyeeelll",
+  ],
+  ["kekse", "m", "KEKSVERLUST Lost some cookies, no worries I've lost10"],
+  [
+    "gruender",
+    "l",
+    "EHRENTAFEL Ehre gebührt dem Gründungsmitglied Schlononius Lostius Grillus dem 14. fr fr no cap dem Wahnsinnigen fr und Kannibalen fr no cap fr dem 3.",
+  ],
+  [
+    "galaxie",
+    "m",
+    "LAGEBERICHT GALAXIE Die ganze Galaxie steht hinter der IBSO außer „die gRüNen“",
+  ],
+  [
+    "muenzhandel",
+    "m",
+    "IBSO COINS Komm in die Gruppe und trade deine IBSO Coins Coming soon",
+  ],
+] as const;
+
+describe("Gag-Tafeln Teil 3 (#190)", () => {
+  it("rendert jede neue Tafel mit dem Wortlaut Zeichen für Zeichen als zusammenhängenden Text", () => {
+    const catalog = buildTafelnByFormat(EMPTY_TAFEL_DATA);
+    const all = [...catalog.s, ...catalog.m, ...catalog.l];
+    const forbidden =
+      /(?:^|[-_./\s])(ad|ads|advert|advertising|banner|werbung|promo|popup)(?:$|[-_./\s])/i;
+
+    for (const [id, format, text] of GAG3_EXPECTED) {
+      const entry = all.find((e) => e.id === id);
+      expect(entry, id).toBeDefined();
+      expect(entry?.format).toBe(format);
+      if (!entry) continue;
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      const root = createRoot(host);
+      act(() =>
+        root.render(
+          <MemoryRouter>
+            <QueryClientProvider client={new QueryClient()}>
+              <TafelnProvider initialData={EMPTY_TAFEL_DATA} initialEnabled>
+                <TafelCard entry={entry} />
+              </TafelnProvider>
+            </QueryClientProvider>
+          </MemoryRouter>,
+        ),
+      );
+      const card = host.querySelector(`[data-tafel-id="${id}"]`);
+      expect(card, id).not.toBeNull();
+      expect(card?.textContent, id).toBe(text);
+      for (const svg of host.querySelectorAll("svg")) {
+        expect(svg.getAttribute("aria-hidden"), id).toBe("true");
+      }
+      expect(host.innerHTML, id).not.toMatch(/\sstyle=/i);
+      expect(host.innerHTML, id).not.toMatch(
+        /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u,
+      );
+      for (const attr of ["class", "id", "aria-label", "title", "alt"]) {
+        for (const match of host.innerHTML.matchAll(
+          new RegExp(`${attr}="([^"]*)"`, "gi"),
+        )) {
+          expect(match[1] ?? "", `${id} ${attr}`).not.toMatch(forbidden);
+        }
+      }
+      act(() => root.unmount());
+      host.remove();
+    }
+  });
+
+  it("zeigt Stechpalme und Stern wieder, ohne feste Farbwerte in den neuen Symbolen", () => {
+    const iconsSource = readFileSync(
+      resolve(import.meta.dirname, "icons.tsx"),
+      "utf8",
+    );
+    expect(iconsSource).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(/i);
+    const cardSource = readFileSync(
+      resolve(import.meta.dirname, "components/tafel-card.tsx"),
+      "utf8",
+    );
+    expect(cardSource).toContain("HollyPictogram");
+    expect(cardSource).toContain("StarPictogram");
+  });
+
+  it("bewegt die neuen Tafeln nur über transform/opacity und stellt sie bei reduzierter Bewegung ruhig", () => {
+    const css = readFileSync(
+      resolve(import.meta.dirname, "tafeln.css"),
+      "utf8",
+    );
+    for (const name of ["stampin", "wobble", "shine", "coin", "twinkle"]) {
+      const block = css.match(
+        new RegExp(`@keyframes tafel-${name} \\{[\\s\\S]*?\\n\\}`),
+      );
+      expect(block?.[0], name).toBeDefined();
+      expect(block?.[0], name).not.toMatch(
+        /\b(top|left|margin|width|height)\s*:/,
+      );
+    }
+    const reduced = css.slice(
+      css.indexOf("@media (prefers-reduced-motion: reduce)"),
+    );
+    for (const cls of [
+      ".tafel__icon--normiert",
+      ".tafel__icon--kekse",
+      ".tafel__icon--gruender",
+      ".tafel__icon--muenze",
+    ]) {
+      expect(reduced, cls).toContain(cls);
     }
   });
 });

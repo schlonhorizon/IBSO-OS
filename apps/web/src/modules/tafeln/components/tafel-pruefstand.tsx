@@ -110,6 +110,18 @@ function sampleEntry(id: (typeof ALL_TAFEL_IDS)[number]): TafelEntry {
       return { id, format: "l", tone: "notice", isData: false };
     case "aufzug":
       return { id, format: "l", tone: "forbid", isData: false };
+    case "normiert":
+      return { id, format: "m", tone: "normiert", isData: false };
+    case "weihnacht":
+      return { id, format: "l", tone: "weihnacht", isData: false };
+    case "kekse":
+      return { id, format: "m", tone: "kekse", isData: false };
+    case "gruender":
+      return { id, format: "l", tone: "gruender", isData: false };
+    case "galaxie":
+      return { id, format: "m", tone: "galaxie", isData: false };
+    case "muenzhandel":
+      return { id, format: "m", tone: "muenzhandel", isData: false };
   }
 }
 
