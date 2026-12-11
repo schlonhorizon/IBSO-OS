@@ -46,7 +46,7 @@ export function WerkContextBar({
     <Panel
       accent="blue"
       aria-label="Werk-Kontext"
-      className="grid gap-[var(--space-1)] p-[var(--space-2)]"
+      className="grid gap-[var(--space-1)]"
     >
       {werk ? (
         <p className="wrap-anywhere font-bold">

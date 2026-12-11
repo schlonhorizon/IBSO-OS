@@ -16,7 +16,7 @@ export function CollectTab({ stats }: { stats: Stats }) {
   const kills = toData(stats.kills);
 
   return (
-    <div className="grid min-w-0 gap-[var(--space-3)]">
+    <div className="grid min-w-0 gap-[var(--space-4)]">
       <div className="grid min-w-0 grid-cols-1 gap-[var(--space-2)] sm:grid-cols-2 lg:grid-cols-3">
         <KpiTile
           label="Somersloops"
@@ -61,7 +61,7 @@ export function CollectTab({ stats }: { stats: Stats }) {
           accent="neutral"
         />
       </div>
-      <div className="grid min-w-0 gap-[var(--space-2)] xl:grid-cols-2">
+      <div className="grid min-w-0 gap-[var(--space-3)] xl:grid-cols-2">
         <BarList
           title="Energieschnecken je Farbe"
           data={slugs.map(({ id, tone }) => ({
@@ -94,7 +94,7 @@ export function CollectTab({ stats }: { stats: Stats }) {
           unit="Stück"
         />
       </div>
-      <div className="grid min-w-0 gap-[var(--space-2)] xl:grid-cols-2">
+      <div className="grid min-w-0 gap-[var(--space-3)] xl:grid-cols-2">
         <SearchTable
           title="Hergestellte Teile"
           labelHeader="Teil"

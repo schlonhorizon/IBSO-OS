@@ -369,7 +369,7 @@ export function CapacityView({
   const filtered = Boolean(controls.q.trim() || controls.filter !== "alle");
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {capacity.data && <PowerBalance power={capacity.data.power} />}
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] md:items-end">

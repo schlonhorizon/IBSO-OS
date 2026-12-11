@@ -23,9 +23,9 @@ export function OverviewTab({ save }: { save: ArchivedSave }) {
   const sink = sinkSummary(stats?.sinkPoints ?? []);
 
   return (
-    <div className="grid min-w-0 gap-[var(--space-3)]">
-      <div className="grid min-w-0 gap-[var(--space-2)] lg:grid-cols-2">
-        <Panel className="grid min-w-0 content-start gap-[var(--space-2)] p-[var(--space-2)]">
+    <div className="grid min-w-0 gap-[var(--space-4)]">
+      <div className="grid min-w-0 gap-[var(--space-3)] lg:grid-cols-2">
+        <Panel className="grid min-w-0 content-start gap-[var(--space-2)]">
           <PanelTitle>Raumaufzug und HUB</PanelTitle>
           <StepBar
             label="Abgeschlossene Phase"
@@ -41,7 +41,7 @@ export function OverviewTab({ save }: { save: ArchivedSave }) {
             Verfügbar bis Stufe {snapshot.highestAvailableTier}.
           </p>
         </Panel>
-        <Panel className="grid min-w-0 content-start gap-[var(--space-2)] p-[var(--space-2)]">
+        <Panel className="grid min-w-0 content-start gap-[var(--space-2)]">
           <PanelTitle>AWESOME Sink</PanelTitle>
           {stats && stats.sinkPoints.length > 0 ? (
             <KpiTile

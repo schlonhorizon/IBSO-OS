@@ -504,10 +504,7 @@ export function Calculator({
 
   return (
     <div className="grid gap-[var(--space-2)]">
-      <Panel
-        accent="orange"
-        className="grid gap-[var(--space-2)] p-[var(--space-2)]"
-      >
+      <Panel accent="orange" className="grid gap-[var(--space-2)]">
         <PanelTitle>{opened ? opened.name : "Produktionsauftrag"}</PanelTitle>
         {werkContext &&
           calculation &&

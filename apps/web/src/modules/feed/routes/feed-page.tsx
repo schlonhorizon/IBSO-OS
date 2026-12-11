@@ -97,7 +97,7 @@ export function FeedPage() {
 
       {activeTab === "menschen" ? (
         <div className="space-y-6">
-          <Panel accent="orange" className="p-4 sm:p-6">
+          <Panel accent="orange">
             <PanelHeader className="mb-3 pb-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 {currentProfile && (

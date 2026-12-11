@@ -58,8 +58,8 @@ export function PlayersTab({
     ranking.find((entry) => entry.name === name)?.points;
 
   return (
-    <div className="grid min-w-0 gap-[var(--space-3)]">
-      <div className="grid min-w-0 gap-[var(--space-2)] sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid min-w-0 gap-[var(--space-4)]">
+      <div className="grid min-w-0 gap-[var(--space-3)] sm:grid-cols-2 xl:grid-cols-4">
         {players.map((player, index) => (
           <PlayerCard
             key={player.accountKey ?? `${player.name}-${index}`}
@@ -108,7 +108,7 @@ export function PlayersTab({
           };
         })}
       />
-      <div className="grid min-w-0 gap-[var(--space-2)] xl:grid-cols-2">
+      <div className="grid min-w-0 gap-[var(--space-3)] xl:grid-cols-2">
         <BarList
           title="Rangliste Minispiel"
           unit="Punkte"
@@ -122,7 +122,7 @@ export function PlayersTab({
             ),
           }))}
         />
-        <Panel className="grid min-w-0 content-start gap-[var(--space-1)] p-[var(--space-2)]">
+        <Panel className="grid min-w-0 content-start gap-[var(--space-1)]">
           <PanelTitle>Spielervergleich</PanelTitle>
           <div className="min-w-0 overflow-x-auto">
             <table

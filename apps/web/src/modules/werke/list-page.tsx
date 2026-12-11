@@ -167,7 +167,7 @@ export function WerkeListPage() {
   const items = werke.data ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="space-y-2">
         <p className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-accent">
           Konstruktion

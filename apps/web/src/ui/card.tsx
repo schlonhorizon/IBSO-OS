@@ -18,7 +18,7 @@ export function Card({
   return (
     <Comp
       className={cn(
-        "block min-w-0 bg-surface text-fg border-[length:var(--border)] border-line p-6",
+        "block min-w-0 bg-surface text-fg border-[length:var(--border)] border-line p-[var(--space-2)] sm:p-[var(--space-3)]",
         interactive &&
           "no-underline hover:no-underline fx-transition hover:fx-lift hover:border-strong hover:fx-shadow-hard focus-visible:fx-glow-focus",
         className,
@@ -35,7 +35,7 @@ export function CardHeader({
   return (
     <div
       className={cn(
-        "mb-4 flex flex-wrap items-start justify-between gap-4 border-b border-line-soft pb-3",
+        "mb-[var(--space-2)] flex flex-wrap items-start justify-between gap-[var(--space-2)] border-b border-line-soft pb-[var(--space-1)]",
         className,
       )}
       {...props}
@@ -69,7 +69,9 @@ export function CardContent({
   className,
   ...props
 }: ComponentPropsWithoutRef<"div">) {
-  return <div className={cn("space-y-3", className)} {...props} />;
+  return (
+    <div className={cn("space-y-[var(--space-2)]", className)} {...props} />
+  );
 }
 
 export function CardFooter({
@@ -79,7 +81,7 @@ export function CardFooter({
   return (
     <div
       className={cn(
-        "mt-5 flex flex-wrap items-center gap-3 border-t border-line-soft pt-4",
+        "mt-[var(--space-3)] flex flex-wrap items-center gap-[var(--space-2)] border-t border-line-soft pt-[var(--space-2)]",
         className,
       )}
       {...props}

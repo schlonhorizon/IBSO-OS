@@ -120,7 +120,7 @@ export function BoardPage() {
   }
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-wider text-2xl font-black uppercase leading-none tracking-[-0.02em] text-fg sm:text-4xl">
           Normtafel
@@ -247,7 +247,7 @@ export function BoardPage() {
                   <div className="fx-neonline" aria-hidden="true" />
                 </div>
 
-                <CollapsibleContent className="flex flex-col gap-3">
+                <CollapsibleContent className="flex flex-col gap-4">
                   {items.map((item) => (
                     <Tile key={item.code} asChild>
                       <Link to={`/verzeichnis?reihe=${item.code}`}>

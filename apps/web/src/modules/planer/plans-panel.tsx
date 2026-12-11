@@ -281,11 +281,11 @@ export function PlansPanel({
         </p>
       )}
       {query.data.length ? (
-        <ul className="grid gap-[var(--space-2)] lg:grid-cols-2">
+        <ul className="grid gap-[var(--space-3)] lg:grid-cols-2">
           {query.data.map(
             ({ id, name, createdAt, creatorName, totals, canDelete }) => (
               <li className="min-w-0" key={id}>
-                <Card className="grid h-full gap-[var(--space-2)] p-[var(--space-2)]">
+                <Card className="grid h-full gap-[var(--space-2)]">
                   <div>
                     <CardTitle>{name}</CardTitle>
                     <p className="wrap-anywhere text-sm text-fg-dim">

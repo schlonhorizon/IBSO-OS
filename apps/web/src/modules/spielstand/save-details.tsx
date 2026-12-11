@@ -21,7 +21,7 @@ function Table({
   columns?: [string, string];
 }) {
   return (
-    <Panel className="grid min-w-0 gap-[var(--space-1)] p-[var(--space-2)]">
+    <Panel className="grid min-w-0 gap-[var(--space-1)]">
       <PanelTitle>{title}</PanelTitle>
       {rows.length === 0 ? (
         <p className="text-sm text-fg-dim">Keine Einträge.</p>

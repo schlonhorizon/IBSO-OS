@@ -89,8 +89,8 @@ export function ArchiveTab({
   const session = client.getQueryData<SessionProfile>(sessionQueryKey);
 
   return (
-    <div className="grid min-w-0 gap-[var(--space-3)]">
-      <Panel className="grid min-w-0 gap-[var(--space-2)] p-[var(--space-2)]">
+    <div className="grid min-w-0 gap-[var(--space-4)]">
+      <Panel className="grid min-w-0 gap-[var(--space-2)]">
         <PanelTitle>Archiv</PanelTitle>
         <p className="text-sm text-fg-dim">
           {saves.length} {saves.length === 1 ? "Spielstand" : "Spielstände"},

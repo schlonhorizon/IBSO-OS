@@ -91,7 +91,7 @@ function Growth({
   const max = Math.max(1, ...rows.map((row) => Math.abs(row.delta)));
 
   return (
-    <Panel className="grid min-w-0 content-start gap-[var(--space-2)] p-[var(--space-2)]">
+    <Panel className="grid min-w-0 content-start gap-[var(--space-2)]">
       <PanelTitle>Zuwachs je Zeitraum</PanelTitle>
       <Field label="Zeitraum zwischen zwei Ständen" htmlFor="growth-interval">
         <Select value={String(current.to.id)} onValueChange={setPicked}>
@@ -278,8 +278,8 @@ export function TimelineTab({
   };
 
   return (
-    <div className="grid min-w-0 gap-[var(--space-3)]">
-      <Panel className="grid min-w-0 gap-[var(--space-2)] p-[var(--space-2)] md:grid-cols-2 md:items-end">
+    <div className="grid min-w-0 gap-[var(--space-4)]">
+      <Panel className="grid min-w-0 gap-[var(--space-2)] md:grid-cols-2 md:items-end">
         <Field label="Kennzahl" htmlFor="timeline-metric">
           <Select
             value={metric}

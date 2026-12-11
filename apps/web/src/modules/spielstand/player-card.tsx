@@ -70,7 +70,7 @@ export function PlayerCard({
   return (
     <Panel
       accent="orange"
-      className="grid min-w-0 content-start gap-[var(--space-2)] p-[var(--space-2)]"
+      className="grid min-w-0 content-start gap-[var(--space-2)]"
     >
       <div className="flex min-w-0 items-center gap-[var(--space-1)]">
         <SeriesSwatch uid={uid} tone={tone} />

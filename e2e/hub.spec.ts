@@ -734,10 +734,9 @@ test("Hub: Karten und Kacheln fluchten in Spalten, gleiche Lücken, gleicher Inn
       const title = node.querySelector("h2");
       const row = title?.parentElement?.getBoundingClientRect();
       return {
-        left:
-          (row?.left ?? 0) -
-          rect.left -
-          Number.parseFloat(style.borderLeftWidth),
+        // Von der Außenkante: Akzentkarten haben einen dickeren Streifen, ihr
+        // Innenabstand gleicht ihn aus, der Inhalt beginnt auf derselben Kante.
+        left: (row?.left ?? 0) - rect.left,
         top:
           (row?.top ?? 0) - rect.top - Number.parseFloat(style.borderTopWidth),
       };

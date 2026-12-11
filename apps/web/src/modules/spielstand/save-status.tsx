@@ -38,7 +38,7 @@ export function SaveStatus({
   return (
     <Panel
       accent={age.stale ? "orange" : "blue"}
-      className="grid min-w-0 gap-[var(--space-2)] p-[var(--space-2)] md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:items-start"
+      className="grid min-w-0 gap-[var(--space-2)] md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:items-start"
     >
       <div className="grid min-w-0 gap-[var(--space-1)]">
         <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-fg-dim">

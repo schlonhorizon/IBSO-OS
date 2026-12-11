@@ -126,7 +126,7 @@ export function PlannerPage() {
   }
 
   return (
-    <section className="mx-auto grid min-w-0 max-w-6xl gap-[var(--space-2)]">
+    <section className="mx-auto grid min-w-0 max-w-6xl gap-[var(--space-4)]">
       <h1 className="wrap-anywhere text-3xl font-black font-wider uppercase tracking-tight">
         Fabrikplaner
       </h1>

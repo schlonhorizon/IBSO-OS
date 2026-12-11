@@ -55,7 +55,7 @@ export function SavePage() {
     client.getQueryData<SessionProfile>(sessionQueryKey)?.isAdmin === true;
 
   return (
-    <div className="grid min-w-0 gap-[var(--space-3)]">
+    <div className="grid min-w-0 gap-[var(--space-4)]">
       <h1 className="text-3xl font-black font-wider uppercase text-fg sm:text-5xl">
         Spielstand
       </h1>
