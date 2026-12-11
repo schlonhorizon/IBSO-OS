@@ -182,11 +182,9 @@ describe("Modul Team", () => {
     expect(img?.getAttribute("alt")).toContain("Rudolf");
     expect(img?.hasAttribute("style")).toBe(false);
     expect(html).not.toContain("gruppe-studio");
-    expect(doc.querySelector("figcaption")?.textContent).toContain(
-      "Mitarbeiter ehrenhalber",
-    );
-    expect(html.lastIndexOf("gruppe-hq.webp")).toBeGreaterThan(
-      html.lastIndexOf("/profil/"),
+    expect(doc.querySelector("figcaption")).toBeNull();
+    expect(html.indexOf("gruppe-hq.webp")).toBeLessThan(
+      html.indexOf("/profil/"),
     );
   });
 
