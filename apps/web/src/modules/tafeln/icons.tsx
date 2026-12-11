@@ -308,6 +308,17 @@ export function SunPictogram() {
   );
 }
 
+export function QuestionPictogram() {
+  return (
+    <svg viewBox="0 0 40 60" aria-hidden="true">
+      <path
+        d="M4 4h32v28H24v8h-8V24h12v-8H12v8H4zM16 46h8v10h-8z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
 export function ArrowPictogram() {
   return (
     <svg viewBox="0 0 80 40" aria-hidden="true">

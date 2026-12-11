@@ -203,6 +203,8 @@
   --tafel-belt-h: 22px;
   --tafel-icon-zap: 64px;
   --tafel-icon-sun: 76px;
+  --tafel-icon-question-w: 2.25rem;
+  --tafel-icon-question-h: 3.375rem;
   --tafel-icon-arrow-w: 96px;
   --tafel-icon-arrow-h: 48px;
   --tafel-icon-forbid: 120px;
@@ -1128,6 +1130,27 @@ button.tafel:hover {
 .tafel__txt--notice {
   font-size: 1.375rem;
   line-height: 1.2;
+}
+
+.tafel__line {
+  display: block;
+}
+
+.tafel__line--nowrap {
+  white-space: nowrap;
+}
+
+.tafel__icon--question {
+  width: var(--tafel-icon-question-w);
+  height: var(--tafel-icon-question-h);
+  align-self: flex-start;
+  color: var(--tafel-bg-notice-band);
+}
+
+.tafel__icon--question svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .tafel__icon--arrow {

@@ -1010,7 +1010,7 @@ export function toLaufbandItem(entry: TafelEntry): LaufbandItem {
       return {
         id: entry.id,
         tone: entry.tone,
-        text: "Probleme? Wie machen wa's? Bei Fragen den Supervisor wenden.",
+        text: "Probleme? Wie machen wa's? Bei Fragen an den Supervisor wenden.",
       };
     case "aufzug":
       return {

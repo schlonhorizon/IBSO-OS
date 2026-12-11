@@ -148,7 +148,7 @@ describe("Tafeln-Katalog & Daten-Tafeln", () => {
       [
         "supervisor",
         "l",
-        "Probleme? Wie machen wa's? Bei Fragen den Supervisor wenden.",
+        "Probleme? Wie machen wa's? Bei Fragen an den Supervisor wenden.",
       ],
       [
         "aufzug",

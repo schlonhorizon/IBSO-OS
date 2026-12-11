@@ -12,6 +12,7 @@ import {
   ForbidElevatorPictogram,
   HollyPictogram,
   JugPictogram,
+  QuestionPictogram,
   RadiationPictogram,
   StampPictogram,
   StarPictogram,
@@ -487,8 +488,17 @@ function renderInnerContent(
         body: (
           <>
             <span className="tafel__notice-head">Aushang</span>
+            <span className="tafel__icon tafel__icon--question">
+              <QuestionPictogram />
+            </span>
             <p className="tafel__txt tafel__txt--notice">
-              Probleme? Wie machen wa&apos;s? Bei Fragen den Supervisor wenden.
+              <span className="tafel__line tafel__line--nowrap">Probleme?</span>{" "}
+              <span className="tafel__line tafel__line--nowrap">
+                Wie machen wa&apos;s?
+              </span>{" "}
+              <span className="tafel__line">
+                Bei Fragen an den Supervisor wenden.
+              </span>
             </p>
             <span className="tafel__icon tafel__icon--arrow">
               <ArrowPictogram />

@@ -1176,7 +1176,7 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
       ["fuerdich", "IBSO ist für dich da! Nur solange du arbeitest."],
       [
         "supervisor",
-        "Probleme? Wie machen wa's? Bei Fragen den Supervisor wenden.",
+        "Probleme? Wie machen wa's? Bei Fragen an den Supervisor wenden.",
       ],
       [
         "aufzug",
@@ -1210,6 +1210,19 @@ describe("Modul Tafeln – Oberfläche, Schalter, Wechsel & Regeln", () => {
       const card = host.querySelector(`[data-tafel-id="${id}"]`);
       expect(card, id).not.toBeNull();
       expect(card?.textContent, id).toContain(text);
+      if (id === "supervisor") {
+        const lines = [...host.querySelectorAll(".tafel__line")].map(
+          (el) => el.textContent,
+        );
+        expect(lines).toEqual([
+          "Probleme?",
+          "Wie machen wa's?",
+          "Bei Fragen an den Supervisor wenden.",
+        ]);
+        const icon = host.querySelector(".tafel__icon--question svg");
+        expect(icon?.getAttribute("aria-hidden")).toBe("true");
+        expect(icon?.innerHTML).not.toMatch(/#[0-9a-f]{3,8}\b|rgb/i);
+      }
       expect(host.innerHTML, id).not.toMatch(/\sstyle=/i);
       for (const attr of ["class", "id", "aria-label", "title", "alt"]) {
         for (const match of host.innerHTML.matchAll(
