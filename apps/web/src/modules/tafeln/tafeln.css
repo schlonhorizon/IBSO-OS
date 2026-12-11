@@ -218,8 +218,16 @@
   /* Dauern & Verzögerungen */
   --tafel-dur-flicker: 0.45s;
   --tafel-dur-sheen: 7s;
-  --tafel-dur-laufband: 56s;
-  --tafel-dur-ticker: 14s;
+  --tafel-laufband-speed: 24px; /* Pixel pro Sekunde, unabhängig von der Zahl der Einträge */
+  --tafel-laufband-dur-fallback: 80s;
+
+  /* Schriftstufen gegen Wortbrüche (Maßstab je Stufe, siehe use-fit-words) */
+  --tafel-fit-1: 0.88;
+  --tafel-fit-2: 0.77;
+  --tafel-fit-3: 0.67;
+  --tafel-fit-4: 0.58;
+  --tafel-fit-5: 0.5;
+  --tafel-fit-6: 0.43;
   --tafel-dur-bar-12: 12s;
   --tafel-dur-bar-14: 14s;
   --tafel-dur-bar-16: 16s;
@@ -650,7 +658,6 @@ button.tafel:hover {
   font-size: 3rem;
   line-height: 0.95;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
 }
 
 .tafel__big--long {
@@ -1591,8 +1598,6 @@ button.tafel:hover {
 }
 
 .tafel__custom-text {
-  overflow-wrap: anywhere;
-  word-break: break-word;
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -1737,7 +1742,6 @@ button.tafel:hover {
   font-stretch: 125%;
   line-height: 0.95;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
 }
 
 .tafel-info__value--s {
@@ -1756,7 +1760,6 @@ button.tafel:hover {
 .tafel-info__title {
   font-weight: 800;
   line-height: 1.12;
-  overflow-wrap: anywhere;
 }
 
 .tafel-info__title--m {
@@ -1771,7 +1774,6 @@ button.tafel:hover {
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  overflow-wrap: anywhere;
   line-height: 1.2;
 }
 
@@ -1785,46 +1787,37 @@ button.tafel:hover {
   -webkit-line-clamp: 6;
 }
 
-/* Laufschrift (Format s): nur transform, Text beginnt außerhalb und läuft heraus */
-.tafel-info__ticker {
+/* Format s: feststehender Text, zu lange Texte enden mit „…“ */
+.tafel-info__line {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
   font-size: 1.0625rem;
   font-weight: 800;
   line-height: 1.2;
 }
 
-.tafel-info__ticker-text {
-  display: inline-block;
-  padding-left: 100%;
-  animation: tafel-info-ticker var(--tafel-dur-ticker) linear infinite;
+/* Schrift in Stufen verkleinern, bis das längste Wort in eine Zeile passt */
+[data-fit="1"] {
+  zoom: var(--tafel-fit-1);
 }
-
-@keyframes tafel-info-ticker {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-100%);
-  }
+[data-fit="2"] {
+  zoom: var(--tafel-fit-2);
 }
-
-/* Statisch (Bewegung reduzieren): kein Lauf, Text mit Auslassungspunkten abgeschnitten */
-.tafel-info__ticker--static {
-  text-overflow: ellipsis;
+[data-fit="3"] {
+  zoom: var(--tafel-fit-3);
 }
-
-.tafel-info__ticker--static .tafel-info__ticker-text {
-  display: inline;
-  padding-left: 0;
-  animation: none;
+[data-fit="4"] {
+  zoom: var(--tafel-fit-4);
 }
-
-.tafel-info__ticker:hover .tafel-info__ticker-text,
-.tafel-info__ticker:focus-within .tafel-info__ticker-text {
-  animation-play-state: paused;
+[data-fit="5"] {
+  zoom: var(--tafel-fit-5);
+}
+[data-fit="6"] {
+  zoom: var(--tafel-fit-6);
 }
 
 /* ---------- Live-Vorschau im Gestaltungsdialog & Farb-/Muster-Kacheln ---------- */
@@ -1927,7 +1920,9 @@ button.tafel:hover {
   display: flex;
   align-items: stretch;
   width: max-content;
-  animation: tafel-laufband-scroll var(--tafel-dur-laufband) linear infinite;
+  animation: tafel-laufband-scroll
+    var(--tafel-laufband-dur, var(--tafel-laufband-dur-fallback)) linear
+    infinite;
 }
 
 .tafel-laufband:hover .tafel-laufband__track,
@@ -2213,18 +2208,38 @@ button.tafel-laufband__chip:hover {
     display: none;
   }
 
-  .tafel-info__ticker {
-    text-overflow: ellipsis;
-  }
-
-  .tafel-info__ticker-text {
-    display: inline;
-    padding-left: 0;
-    animation: none;
-  }
-
   .tafel__bar,
   .tafel__flash {
     display: none;
   }
+}
+
+/* ---------- Prüfstand: alle Tafeln in schmalster Mastbreite ---------- */
+.tafel-pruefstand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tafel-space-lg);
+  padding: var(--tafel-space-lg);
+}
+
+.tafel-pruefstand__title {
+  margin: 0;
+  color: var(--tafel-ink-light);
+  font-size: var(--text-base);
+}
+
+.tafel-pruefstand__grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--tafel-space-lg);
+}
+
+.tafel-pruefstand__slot {
+  width: var(--tafel-mast-width);
+  flex: none;
+}
+
+.tafel-pruefstand__slot.tafel-mast__slot--l {
+  height: var(--tafel-slot-l-min);
 }

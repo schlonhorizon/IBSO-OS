@@ -150,7 +150,7 @@ describe("Werke-Tafel „Freie Kapazität“", () => {
     expect(tafel?.format).toBe("l");
     expect(tafel?.href).toBe("/werke/1");
     expect(wording(tafel)).toBe(
-      "Werk Betonwerk hat noch 460 Beton pro Minute frei. Jetzt buchen. Besichtigung nach Absprache.",
+      "Betonwerk hat noch 460 Beton pro Minute frei. Jetzt buchen. Besichtigung nach Absprache.",
     );
   });
 
@@ -167,7 +167,7 @@ describe("Werke-Tafel „Freie Kapazität“", () => {
       "werke:freie-kapazitaet",
     );
     expect(tafel?.text).toBe(
-      "Werk Gewaltig Langes Betonwerk Nord hat noch 50 Beton pro Minute frei. Jetzt buchen. Besichtigung nach Absprache.",
+      "Gewaltig Langes Betonwerk Nord hat noch 50 Beton pro Minute frei. Jetzt buchen. Besichtigung nach Absprache.",
     );
   });
 
@@ -206,7 +206,7 @@ describe("Werke-Tafel „Neu in Betrieb“", () => {
     expect(tafel?.format).toBe("m");
     expect(tafel?.href).toBe("/werke/7");
     expect(wording(tafel)).toBe(
-      "Werk Betonwerk ist in Betrieb. Glückwunsch, Tom Grill.",
+      "Betonwerk ist in Betrieb. Glückwunsch, Tom Grill.",
     );
     expect(tafel?.expiresAt).toBe(hoursAgo(1 - 48));
     if (!tafel) throw new Error("Tafel fehlt");

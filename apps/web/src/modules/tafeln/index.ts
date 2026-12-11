@@ -5,6 +5,7 @@ import type { WebModule } from "../../modules";
 import { TafelEinblendung } from "./components/tafel-einblendung";
 import { TafelLaufband } from "./components/tafel-laufband";
 import { TafelMasten } from "./components/tafel-masten";
+import { TafelPruefstand } from "./components/tafel-pruefstand";
 import { TafelToggle } from "./components/tafel-toggle";
 import { TafelnProvider } from "./state";
 
@@ -21,7 +22,7 @@ export const manifest: WebModule = {
   id: "tafeln",
   title: "Tafeln",
   icon: Presentation,
-  routes: [],
+  routes: [{ path: "/tafeln/pruefstand", Component: TafelPruefstand }],
   shell: {
     Provider: TafelnProvider,
     headerControl: TafelToggle,

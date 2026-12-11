@@ -34,13 +34,13 @@ export function infoContentFromContribution(
 
 /**
  * Darstellung einer Daten-Tafel „info“ (Karte und Vorschau teilen sie).
- * Format s: einzeilige Laufschrift; `staticTicker` (Bewegung reduzieren) zeigt
- * den Text statisch und mit Auslassungspunkten abgeschnitten.
+ * Format s: feststehender Text, bei Überlänge per Zeilenbegrenzung mit „…“
+ * gekürzt; der volle Text steht im DOM (Screenreader) und im `title`.
  */
-export function renderInfoTafelContent(
-  info: InfoTafelContent,
-  options: { staticTicker?: boolean } = {},
-): { className: string; body: ReactNode } {
+export function renderInfoTafelContent(info: InfoTafelContent): {
+  className: string;
+  body: ReactNode;
+} {
   const { format } = info;
   const layoutClass =
     format === "l" ? "tafel--col tafel--center" : "tafel--stack";
@@ -85,14 +85,8 @@ export function renderInfoTafelContent(
                 {info.value}
               </span>
             )}
-            <span
-              className={cn(
-                "tafel-info__ticker",
-                options.staticTicker && "tafel-info__ticker--static",
-              )}
-              title={line}
-            >
-              <span className="tafel-info__ticker-text">{line}</span>
+            <span className="tafel-info__line" title={line}>
+              {line}
             </span>
           </span>
         </>
