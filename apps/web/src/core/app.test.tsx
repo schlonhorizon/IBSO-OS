@@ -53,13 +53,14 @@ function renderApp(
 }
 
 describe("App & Shell", () => {
-  it("zeigt auf / den Hub mit Lagebericht, Begrüßung und Mainframe-Status ohne eingehängte Module", () => {
+  it("zeigt auf / den Hub mit Datumszeile und Begrüßung, Mainframe-Status nur in der Kopfleiste, ohne eingehängte Module", () => {
     const html = renderApp(["/"], []);
 
     expect(html).toMatch(
-      /<h1[^>]*>Lagebericht vom <time dateTime="\d{4}-\d{2}-\d{2}">[^<]+<\/time><\/h1>/,
+      /Lagebericht vom <time dateTime="\d{4}-\d{2}-\d{2}">[^<]+<\/time>/,
     );
-    expect(html).toContain("Guten Tag, Tom.");
+    expect(html).toMatch(/<h1[^>]*>Guten (Morgen|Tag|Abend), Tom<\/h1>/);
+    expect(html).not.toContain('data-slot="mainframe-line"');
     expect(html).toContain("Noch keine Apps eingehängt");
     expect(html).not.toContain("Meldungen der Apps");
     expect(html).toContain("MAINFRAME IBSO-01");

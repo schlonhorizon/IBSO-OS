@@ -9,10 +9,6 @@ import type { WebModule } from "../modules";
 import { sessionQueryKey } from "./auth/gate";
 import { buildHubTiles, buildHubWidgets, Hub, pickHubHero } from "./hub";
 
-vi.mock("./mainframe-status", () => ({
-  MainframeStatusLine: () => <div data-slot="mainframe-line" />,
-}));
-
 const NOW = new Date(2026, 11, 10, 9, 30);
 
 function Metric() {
@@ -180,6 +176,17 @@ describe("Hub-Metadaten der Module", () => {
     ]);
   });
 
+  it("erkennt Widgets für die Seitenspalte", () => {
+    const widgets = buildHubWidgets([
+      mod("feed", "Feed", { hub: { widget: Widget, widgetSize: "side" } }),
+      mod("alpha", "Alpha", { hub: { widget: Widget } }),
+    ]);
+    expect(widgets.map((w) => [w.moduleId, w.side, w.wide])).toEqual([
+      ["feed", true, false],
+      ["alpha", false, false],
+    ]);
+  });
+
   it("legt Kacheln und Widgets ohne Hub-Feld nicht an", () => {
     expect(buildHubWidgets([mod("a", "A")])).toEqual([]);
     expect(buildHubTiles([mod("a", "A")])).toHaveLength(1);
@@ -204,22 +211,24 @@ describe("Hub", () => {
     document.body.innerHTML = "";
   });
 
-  function render(modules: readonly WebModule[]) {
+  function render(modules: readonly WebModule[], at: Date = NOW, named = true) {
     const client = new QueryClient();
-    client.setQueryData(sessionQueryKey, {
-      id: 1,
-      slug: "tom",
-      name: "Tom",
-      photo: "/team/tom.jpg",
-      isAdmin: false,
-      pinMustChange: false,
-    });
+    if (named) {
+      client.setQueryData(sessionQueryKey, {
+        id: 1,
+        slug: "tom",
+        name: "Tom",
+        photo: "/team/tom.jpg",
+        isAdmin: false,
+        pinMustChange: false,
+      });
+    }
     const root = createRoot(container);
     act(() => {
       root.render(
         <MemoryRouter>
           <QueryClientProvider client={client}>
-            <Hub modules={modules} now={NOW} />
+            <Hub modules={modules} now={at} />
           </QueryClientProvider>
         </MemoryRouter>,
       );
@@ -227,19 +236,23 @@ describe("Hub", () => {
     return root;
   }
 
-  it("zeigt Lagebericht, Begrüßung, Mainframe-Status und App-Kacheln mit Links", () => {
+  it("zeigt Begrüßung nach Tageszeit, Datumszeile und App-Kacheln mit Links, ohne Mainframe-Zeile", () => {
     render(createModules());
 
+    // NOW ist 09:30 Uhr: Morgen.
     expect(container.querySelector("h1")?.textContent).toBe(
+      "Guten Morgen, Tom",
+    );
+    const time = container.querySelector("time");
+    expect(time?.getAttribute("datetime")).toBe("2026-12-10");
+    expect(time?.parentElement?.textContent).toBe(
       "Lagebericht vom 10. Dezember 2026",
     );
-    expect(container.querySelector("time")?.getAttribute("datetime")).toBe(
-      "2026-12-10",
+    expect(time?.parentElement?.className).toContain("text-accent");
+    expect(container.textContent).not.toContain(
+      "INTERGALAKTISCHE BAUSTANDARD ORGANISATION",
     );
-    expect(container.textContent).toContain("Guten Tag, Tom.");
-    expect(
-      container.querySelector('[data-slot="mainframe-line"]'),
-    ).not.toBeNull();
+    expect(container.querySelector('[data-slot="mainframe-line"]')).toBeNull();
 
     const tiles = Array.from(
       container.querySelectorAll<HTMLAnchorElement>("a[data-hub-tile]"),
@@ -252,6 +265,40 @@ describe("Hub", () => {
     expect(tiles[1]?.textContent).toContain("Alpha");
     // Zwei Spalten auf dem Handy.
     expect(tiles[0]?.parentElement?.className).toContain("grid-cols-2");
+  });
+
+  it("grüßt nach Tageszeit und lässt ohne Profilnamen den Namen weg", () => {
+    render(createModules(), new Date(2026, 11, 10, 14, 0));
+    expect(container.querySelector("h1")?.textContent).toBe("Guten Tag, Tom");
+    document.body.innerHTML = "";
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    render(createModules(), new Date(2026, 11, 10, 20, 0), false);
+    expect(container.querySelector("h1")?.textContent).toBe("Guten Abend");
+  });
+
+  it("stellt Seitenspalten-Widgets neben die Apps und lässt das Raster darunter", () => {
+    render([
+      mod("alpha", "Alpha", { hub: { widget: Widget, widgetOrder: 20 } }),
+      mod("feed", "Feed", {
+        nav: undefined,
+        hub: {
+          widget: () => <p>Funk</p>,
+          widgetSize: "side",
+          tile: { to: "/feed", order: 5 },
+        },
+      }),
+    ]);
+    const side = container.querySelector("[data-hub-side]");
+    expect(side?.querySelector('[data-hub-widget="feed"]')).not.toBeNull();
+    expect(side?.querySelector('[data-hub-widget="alpha"]')).toBeNull();
+    const apps = container.querySelector("#hub-apps")?.parentElement;
+    expect(apps?.parentElement).toBe(side?.parentElement);
+    expect(apps?.parentElement?.className).toContain("lg:grid-cols-");
+    // Das Raster „Meldungen der Apps“ enthält nur das normale Widget.
+    const grid = container.querySelector("#hub-widgets")?.parentElement;
+    expect(grid?.querySelector('[data-hub-widget="alpha"]')).not.toBeNull();
+    expect(grid?.querySelector('[data-hub-widget="feed"]')).toBeNull();
   });
 
   it("zeigt die angemeldete Kennzahl in der Kachel und das Widget im Raster", () => {
@@ -290,7 +337,7 @@ describe("Hub", () => {
     expect(tile?.textContent).toContain("Kennzahl nicht verfügbar");
   });
 
-  it("rendert genau einen Hero ganz oben, über dem Lagebericht", () => {
+  it("rendert genau einen Hero ganz oben, über der Begrüßung", () => {
     const modules = [
       mod("alpha", "Alpha", { hub: { hero: HeroA } }),
       mod("beta", "Beta", { hub: { hero: HeroB } }),

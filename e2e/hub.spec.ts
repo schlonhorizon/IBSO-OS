@@ -39,10 +39,11 @@ async function loginAsGrill(page: Page, isMobile: boolean) {
   ).toBeVisible();
 }
 
+const greetingPattern = /^Guten (Morgen|Tag|Abend), Grill$/;
 const heroHeading = "Das Normsystem für echte Macher!";
 const normtafelHeading = "Normtafel";
 
-test("Hub: Lagebericht, Begrüßung und App-Kacheln auf /, Klick führt zur App", async ({
+test("Hub: Begrüßung, Datumszeile und App-Kacheln auf /, Klick führt zur App", async ({
   page,
   isMobile,
 }) => {
@@ -50,14 +51,19 @@ test("Hub: Lagebericht, Begrüßung und App-Kacheln auf /, Klick führt zur App"
   await page.goto("/");
 
   await expect(
-    page.getByRole("heading", {
-      name: /^Lagebericht vom \d{1,2}\. \S+ \d{4}$/,
-    }),
+    page.getByRole("heading", { name: greetingPattern }),
   ).toBeVisible();
-  await expect(page.getByText("Guten Tag, Grill.")).toBeVisible();
-  await expect(page.locator('[data-slot="mainframe-line"]')).toContainText(
-    /^MAINFRAME IBSO-01 · /,
-  );
+  await expect(
+    page.getByText(/^Lagebericht vom \d{1,2}\. \S+ \d{4}$/),
+  ).toBeVisible();
+  // Keine Mainframe-Zeile im Hub; die Kopfleiste zeigt sie weiter.
+  await expect(page.locator('[data-slot="mainframe-line"]')).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("banner")
+      .getByText(/MAINFRAME IBSO-01/)
+      .first(),
+  ).toBeVisible();
   // Der Hub gehört zu „/“: Video-Kopf des Normen-Moduls ganz oben, nicht die Normtafel.
   await expect(page.getByRole("heading", { name: heroHeading })).toBeVisible();
   await expect(
@@ -177,7 +183,7 @@ test("Normtafel unter /normen: Direktaufruf, Navigation und Zurück zum Hub", as
   }
   await expect(page).toHaveURL(/\/$/);
   await expect(
-    page.getByRole("heading", { name: /^Lagebericht vom/ }),
+    page.getByRole("heading", { name: greetingPattern }),
   ).toBeVisible();
 });
 
@@ -252,6 +258,47 @@ test("Hub: Coins-Widget zeigt Kontostand und Rangliste passend zu den Coins-APIs
   await page.goto("/");
   await widget.getByRole("link", { name: "Zum IBSO-Shop" }).click();
   await expect(page).toHaveURL(/\/shop$/);
+});
+
+test("Hub: Funkverkehr steht ab lg neben den Apps, darunter untereinander, ohne seitliches Scrollen", async ({
+  page,
+  isMobile,
+}) => {
+  await loginAsGrill(page, isMobile);
+  await page.goto("/");
+
+  const apps = page.locator("#hub-apps");
+  const side = page.locator("[data-hub-side]");
+  await expect(side.locator('[data-hub-widget="feed"]')).toBeVisible();
+  const appsBox = await apps.boundingBox();
+  const sideBox = await side.boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  if (width >= 1024) {
+    // Nebeneinander: Funkverkehr rechts, schmale Spalte (22 bis 26 rem).
+    expect(
+      (sideBox?.x ?? 0) >= (appsBox?.x ?? 0) + (appsBox?.width ?? 0) - 1,
+    ).toBe(true);
+    expect(sideBox?.width ?? 0).toBeGreaterThanOrEqual(22 * 16 - 1);
+    expect(sideBox?.width ?? 0).toBeLessThanOrEqual(26 * 16 + 1);
+  } else {
+    // Untereinander: erst Apps, dann Funkverkehr.
+    expect(
+      (sideBox?.y ?? 0) >= (appsBox?.y ?? 0) + (appsBox?.height ?? 0) - 1,
+    ).toBe(true);
+  }
+  const widget = page.locator('[data-hub-widget="feed"]');
+  expect(
+    await widget.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    ),
+  ).toBe(true);
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
 });
 
 test("Hub: Feed-Widget postet, aktualisiert die Liste und begrenzt auf 140 Zeichen", async ({
@@ -396,10 +443,10 @@ test("Hub: Video-Kopf oben mit neuen Texten, Knöpfe führen zu Generator und Ha
   await expect(hero).toContainText(
     "Jetzt neu: IBSO-OS! Alle Normen plus Fabrikplaner, Werksregister, Social Media, Shop, Statistiken und mehr in einem System!",
   );
-  // Der Kopf liegt über dem Lagebericht.
+  // Der Kopf liegt über der Begrüßung.
   const heroBox = await hero.boundingBox();
   const reportBox = await page
-    .getByRole("heading", { name: /^Lagebericht vom/ })
+    .getByRole("heading", { name: greetingPattern })
     .boundingBox();
   expect((heroBox?.y ?? 1) + (heroBox?.height ?? 0)).toBeLessThanOrEqual(
     (reportBox?.y ?? 0) + 1,
